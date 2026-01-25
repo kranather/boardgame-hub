@@ -19,7 +19,8 @@ export const Layout = ({ children }) => {
   useEffect(() => {
     const fetchNotifications = async () => {
       try {
-        const response = await api().get('/notifications?unread_only=true');
+        const apiInstance = api();
+        const response = await apiInstance.get('/notifications?unread_only=true');
         setNotifications(response.data);
       } catch (error) {
         console.error('Failed to fetch notifications');
@@ -28,7 +29,7 @@ export const Layout = ({ children }) => {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
-  }, [api]);
+  }, []);  // Empty dependency - fetch once on mount, then interval
 
   const handleLogout = () => {
     logout();
@@ -37,7 +38,8 @@ export const Layout = ({ children }) => {
 
   const handleMarkAllRead = async () => {
     try {
-      await api().patch('/notifications/read-all');
+      const apiInstance = api();
+      await apiInstance.patch('/notifications/read-all');
       setNotifications([]);
     } catch (error) {
       console.error('Failed to mark notifications as read');
