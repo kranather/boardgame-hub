@@ -834,13 +834,35 @@ async def toggle_visibility(game_id: str, visible: bool = Query(...), current_us
 
 # ==================== BGG IMPORT ====================
 
+def get_bgg_headers():
+    """Get headers for BGG API requests, including token if configured."""
+    headers = {
+        "User-Agent": "BoardGameHub/1.0",
+        "Accept": "application/xml"
+    }
+    if BGG_API_TOKEN:
+        headers["Authorization"] = f"Bearer {BGG_API_TOKEN}"
+    return headers
+
+@api_router.get("/bgg/status")
+async def bgg_status():
+    """Check BGG API configuration status."""
+    return {
+        "token_configured": bool(BGG_API_TOKEN),
+        "message": "BGG API token is configured" if BGG_API_TOKEN else "BGG API token not configured. Set BGG_API_TOKEN in .env file."
+    }
+
 @api_router.get("/bgg/search")
 async def search_bgg(query: str):
     import asyncio
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept": "application/xml"
-    }
+    
+    if not BGG_API_TOKEN:
+        raise HTTPException(
+            status_code=503, 
+            detail="BGG API token not configured. Please set BGG_API_TOKEN in server configuration."
+        )
+    
+    headers = get_bgg_headers()
     async with httpx.AsyncClient(timeout=30.0) as client:
         for attempt in range(3):
             try:
@@ -855,7 +877,11 @@ async def search_bgg(query: str):
                 if response.status_code == 202:  # BGG queued request
                     await asyncio.sleep(2)
                     continue
+                if response.status_code == 401:
+                    raise HTTPException(status_code=401, detail="BGG API token is invalid or expired")
                 logger.warning(f"BGG returned status {response.status_code}")
+            except HTTPException:
+                raise
             except Exception as e:
                 logger.error(f"BGG search attempt {attempt + 1} failed: {e}")
             if attempt < 2:
