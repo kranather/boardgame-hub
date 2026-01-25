@@ -1,0 +1,165 @@
+{
+  "identity": {
+    "persona": "E1 - The Anti-AI Designer",
+    "mission": "Create a board game organizer that feels like a tactical command center, not a spreadsheet. Dark, sleek, and immersive.",
+    "principles": [
+      "Fusion over Imitation: Mix 'Tactical HUD' aesthetics with 'Cozy Game Night' warmth.",
+      "Emotion First: Every interaction should feel precise and satisfying.",
+      "Content is King: The game art and session details are the heroes.",
+      "Zoom In: Use close-ups of game components for texture.",
+      "Negative Space: Don't clutter the dashboard; let the data breathe."
+    ]
+  },
+  "typography": {
+    "headings": {
+      "family": "Manrope",
+      "weights": ["600", "700", "800"],
+      "usage": "Use for all page titles, section headers, and major stats. Tracking tight (-0.02em).",
+      "fallback": "sans-serif"
+    },
+    "body": {
+      "family": "Inter",
+      "weights": ["400", "500"],
+      "usage": "Use for all standard text, labels, and data inputs. Tracking normal.",
+      "fallback": "sans-serif"
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "usage": "Use for IDs, codes, and technical data points.",
+      "fallback": "monospace"
+    }
+  },
+  "colors": {
+    "palette_name": "Midnight Strategy",
+    "mode": "dark",
+    "base": {
+      "background": "#09090B",
+      "foreground": "#FAFAFA",
+      "card": "#18181B",
+      "card_foreground": "#FAFAFA",
+      "popover": "#09090B",
+      "popover_foreground": "#FAFAFA",
+      "border": "#27272A",
+      "input": "#27272A"
+    },
+    "brand": {
+      "primary": "#6366F1",
+      "primary_foreground": "#FFFFFF",
+      "secondary": "#27272A",
+      "secondary_foreground": "#FAFAFA",
+      "accent": "#3F3F46",
+      "accent_foreground": "#FAFAFA"
+    },
+    "status": {
+      "destructive": "#EF4444",
+      "destructive_foreground": "#FFFFFF",
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "info": "#3B82F6"
+    },
+    "charts": {
+      "1": "#6366F1",
+      "2": "#8B5CF6",
+      "3": "#EC4899",
+      "4": "#10B981",
+      "5": "#F59E0B"
+    }
+  },
+  "visual_enhancers": {
+    "radius": "0.5rem",
+    "borders": "1px solid #27272A",
+    "shadows": {
+      "card": "0 0 0 1px rgba(255,255,255,0.05), 0 4px 6px -1px rgba(0,0,0,0.3)",
+      "hover": "0 0 0 1px rgba(99,102,241,0.5), 0 10px 15px -3px rgba(0,0,0,0.5)"
+    },
+    "glassmorphism": {
+      "enabled": true,
+      "usage": "Sticky headers and overlays only.",
+      "classes": "bg-black/60 backdrop-blur-xl border-b border-white/10"
+    },
+    "gradients": {
+      "hero": "radial-gradient(circle at top center, #1e1b4b 0%, #09090B 50%)",
+      "subtle_glow": "radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)"
+    }
+  },
+  "layout_strategy": {
+    "container": {
+      "maxWidth": "max-w-7xl",
+      "padding": "px-4 sm:px-6 lg:px-8",
+      "center": true
+    },
+    "spacing": {
+      "section_gap": "py-16 lg:py-24",
+      "component_gap": "gap-6 lg:gap-8"
+    },
+    "grids": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+      "collection": "grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4"
+    }
+  },
+  "components": {
+    "buttons": {
+      "style": "pill",
+      "default": "bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-6 py-2 rounded-full font-medium transition-all duration-200",
+      "outline": "border border-input bg-transparent hover:bg-accent hover:text-accent-foreground h-10 px-6 py-2 rounded-full transition-all duration-200",
+      "ghost": "hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 rounded-full transition-all duration-200"
+    },
+    "cards": {
+      "style": "minimal",
+      "classes": "bg-card text-card-foreground rounded-xl border border-border shadow-sm hover:border-primary/50 transition-colors duration-300"
+    },
+    "inputs": {
+      "style": "flat",
+      "classes": "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    }
+  },
+  "image_urls": {
+    "hero_bg": {
+      "url": "https://images.unsplash.com/photo-1769288361254-abb4783a6070?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwxfHxib2FyZCUyMGdhbWUlMjBjb2xsZWN0aW9uJTIwc2hlbGYlMjBtb2Rlcm58ZW58MHx8fHwxNzY5MzQxMDEyfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Modern board game collection shelf, dark mood",
+      "usage": "Hero section background or main visual"
+    },
+    "feature_groups": {
+      "url": "https://images.pexels.com/photos/8111328/pexels-photo-8111328.jpeg",
+      "description": "Group of friends playing board games",
+      "usage": "PlayGroups feature section"
+    },
+    "feature_sessions": {
+      "url": "https://images.pexels.com/photos/8111324/pexels-photo-8111324.jpeg",
+      "description": "Close up of board game components",
+      "usage": "GameSessions feature section"
+    },
+    "auth_bg": {
+      "url": "https://images.unsplash.com/photo-1698226929469-89f978943470?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwyfHxib2FyZCUyMGdhbWUlMjBjb2xsZWN0aW9uJTIwc2hlbGYlMjBtb2Rlcm58ZW58MHx8fHwxNzY5MzQxMDEyfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract collection display",
+      "usage": "Split screen background for Login/Signup pages"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Implement the 'Midnight Strategy' color palette in tailwind.config.js immediately.",
+    "Install 'Manrope' font via Google Fonts or Fontsource.",
+    "Use the 'Bento Grid' layout for the Dashboard: Main stats large, secondary lists tall.",
+    "Ensure all forms (Session Create, Polls) use the multi-step wizard pattern.",
+    "Apply 'Glassmorphism' to the top navigation bar.",
+    "Use 'Sonner' for all notifications.",
+    "Strictly follow the 'Dark Mode' constraint; do not implement a light mode toggle unless critical for accessibility (but default to dark).",
+    "Use the provided image URLs for the Landing Page and Auth pages.",
+    "For the BoardGame Library, use a dense grid layout with cover images as the primary visual."
+  ],
+  "universal_guidelines": [
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur).",
+    "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms.",
+    "You MUST NOT center align the app container.",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations.",
+    "NEVER use AI assistant Emoji characters for icons.",
+    "Every interaction needs micro-animations - hover states, transitions.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+    "Components MUST use named exports.",
+    "Pages MUST use default exports.",
+    "Use sonner for toasts."
+  ]
+}
