@@ -139,7 +139,10 @@ export const LibraryPage = () => {
         max_players: newGame.max_players ? parseInt(newGame.max_players) : null,
         playing_time: newGame.playing_time ? parseInt(newGame.playing_time) : null,
         weight: newGame.weight ? parseFloat(newGame.weight) : null,
-        genres: newGame.genres ? newGame.genres.split(',').map(g => g.trim()) : [],
+        year_released: newGame.year_released ? parseInt(newGame.year_released) : null,
+        genres: newGame.genres ? newGame.genres.split(',').map(g => g.trim()).filter(g => g) : [],
+        categories: newGame.categories ? newGame.categories.split(',').map(c => c.trim()).filter(c => c) : [],
+        image_url: newGame.image_url || null,
         description: newGame.description || null,
       };
       await api().post('/boardgames', payload);
@@ -150,7 +153,10 @@ export const LibraryPage = () => {
         max_players: '',
         playing_time: '',
         weight: '',
+        year_released: '',
         genres: '',
+        categories: '',
+        image_url: '',
         description: '',
       });
       setAddDialogOpen(false);
