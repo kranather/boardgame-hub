@@ -28,6 +28,9 @@ JWT_SECRET = os.environ.get('JWT_SECRET', 'board-game-organizer-secret-key-chang
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_HOURS = 24
 
+# BGG API Configuration
+BGG_API_TOKEN = os.environ.get('BGG_API_TOKEN', '')
+
 # Create the main app
 app = FastAPI(title="Board Game Organizer API")
 
