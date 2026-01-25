@@ -828,25 +828,17 @@ async def search_bgg(query: str):
 
 @api_router.post("/bgg/import/{bgg_id}", response_model=BoardGameResponse)
 async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_user)):
-    # Check if already imported
-    existing = await db.boardgames.find_one({"bgg_id": bgg_id})
-    if existing:
-        # Add to user's library if not already there
-        library = await db.user_libraries.find_one({"user_id": current_user["id"]})
-        if not library or not any(g["board_game_id"] == existing["id"] for g in library.get("games", [])):
-            await db.user_libraries.update_one(
-                {"user_id": current_user["id"]},
-                {"$push": {"games": {"board_game_id": existing["id"], "is_visible": True, "added_at": now_iso()}}},
-                upsert=True
-            )
-        return BoardGameResponse(**{k: v for k, v in existing.items() if k != "_id"})
-    
-    # Fetch from BGG
+    # First fetch game data from BGG
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/xml"
+    }
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
-            f"https://boardgamegeek.com/xmlapi2/thing",
+            "https://boardgamegeek.com/xmlapi2/thing",
             params={"id": bgg_id, "stats": 1},
-            follow_redirects=True
+            follow_redirects=True,
+            headers=headers
         )
         if response.status_code != 200:
             raise HTTPException(status_code=502, detail="BGG API error")
@@ -859,14 +851,13 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
         name = item.find("name[@type='primary']")
         name_value = name.get("value") if name is not None else "Unknown"
         
-        # Extract data
+        # Extract all BGG data
         min_players_elem = item.find("minplayers")
         max_players_elem = item.find("maxplayers")
         playing_time_elem = item.find("playingtime")
         image_elem = item.find("image")
         description_elem = item.find("description")
         
-        # Get weight from statistics
         weight = None
         stats = item.find("statistics/ratings/averageweight")
         if stats is not None:
@@ -875,12 +866,10 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
             except:
                 pass
         
-        # Get genres/categories
         genres = []
         for link in item.findall("link[@type='boardgamecategory']"):
             genres.append(link.get("value"))
         
-        # Best player count from poll
         best_counts = []
         poll = item.find("poll[@name='suggested_numplayers']")
         if poll is not None:
@@ -893,9 +882,8 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
                     except:
                         pass
         
-        game_id = generate_id()
-        game = {
-            "id": game_id,
+        bgg_data = {
+            "bgg_id": bgg_id,
             "canonical_name": name_value,
             "min_players": int(min_players_elem.get("value")) if min_players_elem is not None else None,
             "max_players": int(max_players_elem.get("value")) if max_players_elem is not None else None,
@@ -905,25 +893,63 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
             "playing_time": int(playing_time_elem.get("value")) if playing_time_elem is not None else None,
             "image_url": image_elem.text if image_elem is not None else None,
             "description": description_elem.text[:500] if description_elem is not None and description_elem.text else None,
-            "metadata_sources": [{
-                "source": "boardgamegeek",
-                "data": {"bgg_id": bgg_id},
-                "last_updated": now_iso()
-            }],
-            "bgg_id": bgg_id,
-            "created_at": now_iso()
         }
+    
+    # Check for existing game (by BGG ID or name) - DEDUPLICATION
+    existing = await find_matching_game(name_value, bgg_id)
+    
+    if existing:
+        # Game exists - merge BGG data (manual data takes priority)
+        merge_update = await merge_game_metadata(existing, "boardgamegeek", bgg_data, bgg_id)
         
-        await db.boardgames.insert_one(game)
+        if "$set" in merge_update or "$push" in merge_update:
+            await db.boardgames.update_one({"id": existing["id"]}, merge_update)
         
-        # Add to user's library
-        await db.user_libraries.update_one(
-            {"user_id": current_user["id"]},
-            {"$push": {"games": {"board_game_id": game_id, "is_visible": True, "added_at": now_iso()}}},
-            upsert=True
-        )
+        # Add to user's library if not already there
+        library = await db.user_libraries.find_one({"user_id": current_user["id"]})
+        if not library or not any(g["board_game_id"] == existing["id"] for g in library.get("games", [])):
+            await db.user_libraries.update_one(
+                {"user_id": current_user["id"]},
+                {"$push": {"games": {"board_game_id": existing["id"], "is_visible": True, "added_at": now_iso()}}},
+                upsert=True
+            )
         
-        return BoardGameResponse(**game)
+        # Return updated game
+        updated_game = await db.boardgames.find_one({"id": existing["id"]}, {"_id": 0})
+        return BoardGameResponse(**updated_game)
+    
+    # No existing game - create new
+    game_id = generate_id()
+    game = {
+        "id": game_id,
+        "canonical_name": name_value,
+        "min_players": bgg_data["min_players"],
+        "max_players": bgg_data["max_players"],
+        "best_player_count": bgg_data["best_player_count"],
+        "genres": bgg_data["genres"],
+        "weight": bgg_data["weight"],
+        "playing_time": bgg_data["playing_time"],
+        "image_url": bgg_data["image_url"],
+        "description": bgg_data["description"],
+        "metadata_sources": [{
+            "source": "boardgamegeek",
+            "data": {"bgg_id": bgg_id},
+            "last_updated": now_iso()
+        }],
+        "bgg_id": bgg_id,
+        "created_at": now_iso()
+    }
+    
+    await db.boardgames.insert_one(game)
+    
+    # Add to user's library
+    await db.user_libraries.update_one(
+        {"user_id": current_user["id"]},
+        {"$push": {"games": {"board_game_id": game_id, "is_visible": True, "added_at": now_iso()}}},
+        upsert=True
+    )
+    
+    return BoardGameResponse(**game)
 
 # ==================== GAMESESSION ENDPOINTS ====================
 
