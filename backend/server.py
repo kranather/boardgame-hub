@@ -896,6 +896,7 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
         playing_time_elem = item.find("playingtime")
         image_elem = item.find("image")
         description_elem = item.find("description")
+        year_elem = item.find("yearpublished")
         
         weight = None
         stats = item.find("statistics/ratings/averageweight")
@@ -905,8 +906,14 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
             except:
                 pass
         
-        genres = []
+        # Get categories (boardgamecategory)
+        categories = []
         for link in item.findall("link[@type='boardgamecategory']"):
+            categories.append(link.get("value"))
+        
+        # Get mechanics/genres (boardgamemechanic) 
+        genres = []
+        for link in item.findall("link[@type='boardgamemechanic']"):
             genres.append(link.get("value"))
         
         best_counts = []
@@ -928,8 +935,10 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
             "max_players": int(max_players_elem.get("value")) if max_players_elem is not None else None,
             "best_player_count": best_counts,
             "genres": genres[:10],
+            "categories": categories[:10],
             "weight": weight,
             "playing_time": int(playing_time_elem.get("value")) if playing_time_elem is not None else None,
+            "year_released": int(year_elem.get("value")) if year_elem is not None else None,
             "image_url": image_elem.text if image_elem is not None else None,
             "description": description_elem.text[:500] if description_elem is not None and description_elem.text else None,
         }
