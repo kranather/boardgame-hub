@@ -26,6 +26,7 @@ BoardGame Hub è un'applicazione web full-stack per organizzare serate di giochi
 
 ## Documentazione Disponibile
 
+- [**Struttura Progetto e File Necessari**](./PROJECT_STRUCTURE.md) - ⚠️ Leggi se hai errori di build
 - [Deployment con Docker](./DOCKER_DEPLOYMENT.md) - Consigliato per semplicità
 - [Deployment su Linux (RHEL/CentOS)](./LINUX_DEPLOYMENT.md)
 - [Deployment su Windows Server](./WINDOWS_DEPLOYMENT.md)
