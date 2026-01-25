@@ -573,7 +573,10 @@ const GameCard = ({ game, index, onRemove }) => {
         <p className="font-medium text-foreground text-sm truncate" title={game.canonical_name}>
           {game.canonical_name}
         </p>
-        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+        {game.year_released && (
+          <p className="text-xs text-muted-foreground">({game.year_released})</p>
+        )}
+        <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
           {game.min_players && game.max_players && (
             <span className="flex items-center gap-1">
               <Users className="h-3 w-3" />
@@ -593,9 +596,14 @@ const GameCard = ({ game, index, onRemove }) => {
             </span>
           )}
         </div>
-        {game.bgg_id && (
-          <Badge variant="secondary" className="mt-2 text-xs">BGG</Badge>
-        )}
+        <div className="flex flex-wrap gap-1 mt-2">
+          {game.categories?.slice(0, 2).map((cat, i) => (
+            <Badge key={i} variant="outline" className="text-xs py-0">{cat}</Badge>
+          ))}
+          {game.bgg_id && (
+            <Badge variant="secondary" className="text-xs py-0">BGG</Badge>
+          )}
+        </div>
       </CardContent>
       <Button
         variant="ghost"
