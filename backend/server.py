@@ -660,8 +660,10 @@ async def create_boardgame(data: BoardGameCreate, current_user: dict = Depends(g
         "max_players": data.max_players,
         "best_player_count": data.best_player_count or [],
         "genres": data.genres or [],
+        "categories": data.categories or [],
         "weight": data.weight,
         "playing_time": data.playing_time,
+        "year_released": data.year_released,
         "image_url": data.image_url,
         "description": data.description,
         "metadata_sources": [{
