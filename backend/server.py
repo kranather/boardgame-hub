@@ -649,13 +649,28 @@ async def toggle_visibility(game_id: str, visible: bool = Query(...), current_us
 
 @api_router.get("/bgg/search")
 async def search_bgg(query: str):
+    import asyncio
     async with httpx.AsyncClient(timeout=30.0) as client:
-        response = await client.get(
-            f"https://boardgamegeek.com/xmlapi2/search",
-            params={"query": query, "type": "boardgame"},
-            follow_redirects=True
-        )
-        if response.status_code != 200:
+        for attempt in range(3):
+            try:
+                response = await client.get(
+                    "https://boardgamegeek.com/xmlapi2/search",
+                    params={"query": query, "type": "boardgame"},
+                    follow_redirects=True,
+                    headers={"User-Agent": "BoardGameOrganizer/1.0"}
+                )
+                if response.status_code == 200:
+                    break
+                if response.status_code == 202:  # BGG queued request
+                    await asyncio.sleep(2)
+                    continue
+            except Exception as e:
+                logger.error(f"BGG search attempt {attempt + 1} failed: {e}")
+                if attempt < 2:
+                    await asyncio.sleep(1)
+                    continue
+                raise HTTPException(status_code=502, detail="BGG API error")
+        else:
             raise HTTPException(status_code=502, detail="BGG API error")
         
         root = ET.fromstring(response.content)
