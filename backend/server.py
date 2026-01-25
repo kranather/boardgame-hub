@@ -1056,6 +1056,12 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
     """Import user's entire BGG collection using their BGG username from settings."""
     import asyncio
     
+    if not BGG_API_TOKEN:
+        raise HTTPException(
+            status_code=503, 
+            detail="BGG API token not configured. Please set BGG_API_TOKEN in server configuration."
+        )
+    
     # Check if user has BGG username set
     bgg_username = current_user.get("bgg_username")
     if not bgg_username:
@@ -1064,10 +1070,7 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
             detail="BGG username not set. Please set your BoardGameGeek username in Settings first."
         )
     
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept": "application/xml"
-    }
+    headers = get_bgg_headers()
     
     # Fetch collection from BGG (with retries for 202 queued responses)
     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -1083,6 +1086,8 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
                 if response.status_code == 200:
                     collection_xml = response.content
                     break
+                elif response.status_code == 401:
+                    raise HTTPException(status_code=401, detail="BGG API token is invalid or expired")
                 elif response.status_code == 202:
                     # BGG queues collection requests, need to retry
                     logger.info(f"BGG collection request queued, attempt {attempt + 1}")
