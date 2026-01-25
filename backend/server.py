@@ -578,7 +578,7 @@ async def merge_game_metadata(existing_game: dict, new_source: str, new_data: di
     
     # For fields from BGG, only update if current value is None (manual data takes priority)
     if new_source == "boardgamegeek":
-        for field in ["min_players", "max_players", "playing_time", "weight", "image_url", "description"]:
+        for field in ["min_players", "max_players", "playing_time", "weight", "image_url", "description", "year_released"]:
             if existing_game.get(field) is None and new_data.get(field) is not None:
                 update["$set"][field] = new_data[field]
         
@@ -588,6 +588,13 @@ async def merge_game_metadata(existing_game: dict, new_source: str, new_data: di
         merged_genres = list(existing_genres | new_genres)
         if merged_genres != list(existing_genres):
             update["$set"]["genres"] = merged_genres
+        
+        # Merge categories (union of existing and new)
+        existing_categories = set(existing_game.get("categories", []))
+        new_categories = set(new_data.get("categories", []))
+        merged_categories = list(existing_categories | new_categories)
+        if merged_categories != list(existing_categories):
+            update["$set"]["categories"] = merged_categories
         
         # Merge best player counts
         existing_best = set(existing_game.get("best_player_count", []))
