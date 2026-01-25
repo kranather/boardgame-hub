@@ -1116,6 +1116,10 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
             image_elem = item.find("image")
             image_url = image_elem.text if image_elem is not None else None
             
+            # Get year published
+            year_elem = item.find("yearpublished")
+            year_released = int(year_elem.text) if year_elem is not None and year_elem.text else None
+            
             # Get rating/weight if available
             weight = None
             rating_elem = item.find("stats/rating/averageweight")
@@ -1140,7 +1144,9 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
                     "playing_time": playing_time,
                     "image_url": image_url,
                     "weight": weight,
+                    "year_released": year_released,
                     "genres": [],
+                    "categories": [],
                     "best_player_count": [],
                     "description": None
                 }
