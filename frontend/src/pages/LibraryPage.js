@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -7,12 +8,13 @@ import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { Slider } from '../components/ui/slider';
+import { Progress } from '../components/ui/progress';
 import { toast } from 'sonner';
-import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2 } from 'lucide-react';
+import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2 } from 'lucide-react';
 
 export const LibraryPage = () => {
-  const { api } = useAuth();
+  const { user, api } = useAuth();
+  const navigate = useNavigate();
   const [games, setGames] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -26,10 +28,13 @@ export const LibraryPage = () => {
   });
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [collectionImportDialogOpen, setCollectionImportDialogOpen] = useState(false);
   const [bggSearchQuery, setBggSearchQuery] = useState('');
   const [bggResults, setBggResults] = useState([]);
   const [bggSearching, setBggSearching] = useState(false);
   const [importing, setImporting] = useState({});
+  const [importingCollection, setImportingCollection] = useState(false);
+  const [collectionImportResult, setCollectionImportResult] = useState(null);
 
   // Manual add form
   const [newGame, setNewGame] = useState({
@@ -62,6 +67,35 @@ export const LibraryPage = () => {
   useEffect(() => {
     fetchLibrary();
   }, [api, searchQuery, filters]);
+
+  const handleImportCollection = async () => {
+    // Check if BGG username is set
+    if (!user?.bgg_username) {
+      toast.error('Please set your BGG username in Settings first');
+      setCollectionImportDialogOpen(false);
+      navigate('/settings');
+      return;
+    }
+
+    setImportingCollection(true);
+    setCollectionImportResult(null);
+    
+    try {
+      const response = await api().post('/bgg/import-collection');
+      setCollectionImportResult(response.data);
+      toast.success(`Imported ${response.data.imported} games from BGG!`);
+      fetchLibrary();
+    } catch (error) {
+      const detail = error.response?.data?.detail || 'Failed to import collection';
+      toast.error(detail);
+      if (detail.includes('username not set')) {
+        setCollectionImportDialogOpen(false);
+        navigate('/settings');
+      }
+    } finally {
+      setImportingCollection(false);
+    }
+  };
 
   const handleBggSearch = async () => {
     if (!bggSearchQuery.trim()) return;
