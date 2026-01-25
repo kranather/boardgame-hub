@@ -1176,8 +1176,10 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
                     "max_players": max_players,
                     "best_player_count": [],
                     "genres": [],
+                    "categories": [],
                     "weight": weight,
                     "playing_time": playing_time,
+                    "year_released": year_released,
                     "image_url": image_url,
                     "description": None,
                     "metadata_sources": [{
