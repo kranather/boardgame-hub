@@ -138,8 +138,10 @@ class BoardGameCreate(BaseModel):
     max_players: Optional[int] = None
     best_player_count: Optional[List[int]] = None
     genres: Optional[List[str]] = []
+    categories: Optional[List[str]] = []
     weight: Optional[float] = None
     playing_time: Optional[int] = None
+    year_released: Optional[int] = None
     image_url: Optional[str] = None
     description: Optional[str] = None
 
@@ -151,8 +153,10 @@ class BoardGameResponse(BaseModel):
     max_players: Optional[int] = None
     best_player_count: Optional[List[int]] = []
     genres: List[str] = []
+    categories: List[str] = []
     weight: Optional[float] = None
     playing_time: Optional[int] = None
+    year_released: Optional[int] = None
     image_url: Optional[str] = None
     description: Optional[str] = None
     metadata_sources: List[MetadataSource] = []
