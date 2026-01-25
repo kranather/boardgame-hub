@@ -975,8 +975,10 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
         "max_players": bgg_data["max_players"],
         "best_player_count": bgg_data["best_player_count"],
         "genres": bgg_data["genres"],
+        "categories": bgg_data["categories"],
         "weight": bgg_data["weight"],
         "playing_time": bgg_data["playing_time"],
+        "year_released": bgg_data["year_released"],
         "image_url": bgg_data["image_url"],
         "description": bgg_data["description"],
         "metadata_sources": [{
