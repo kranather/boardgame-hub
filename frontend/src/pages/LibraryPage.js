@@ -468,7 +468,7 @@ export const LibraryPage = () => {
                     id="genres"
                     placeholder="Worker Placement, Hand Management"
                     value={newGame.genres}
-                    onChange={(e) => setNewGame({ ...newGame, genres: e.target.value })}}
+                    onChange={(e) => setNewGame({ ...newGame, genres: e.target.value })}
                   />
                 </div>
                 <Button 
