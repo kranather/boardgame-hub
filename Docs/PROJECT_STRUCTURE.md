@@ -1,5 +1,29 @@
 # Struttura Progetto e File Necessari
 
+## Struttura Entità BoardGame
+
+```json
+{
+  "id": "uuid",
+  "canonical_name": "Catan",
+  "min_players": 3,
+  "max_players": 4,
+  "best_player_count": [3, 4],
+  "genres": ["Trading", "Negotiation"],        // Mechanics in BGG
+  "categories": ["Strategy", "Economic"],      // Categories in BGG
+  "weight": 2.3,
+  "playing_time": 90,
+  "year_released": 1995,
+  "image_url": "https://...",
+  "description": "...",
+  "bgg_id": "13",
+  "metadata_sources": [...],
+  "created_at": "2025-01-25T..."
+}
+```
+
+---
+
 ## Problema Comune
 
 Quando scarichi il progetto, alcuni file "base" potrebbero non essere inclusi. Questa guida elenca **tutti i file necessari** per far funzionare l'applicazione.
