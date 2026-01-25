@@ -1,0 +1,73 @@
+{
+  "timestamp": "2026-01-25T15:12:36.346712",
+  "total_tests": 13,
+  "passed_tests": 12,
+  "success_rate": 92.3076923076923,
+  "test_details": [
+    {
+      "test": "API Health Check",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "User Registration",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get User Profile",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "User Login",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Create PlayGroup",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get PlayGroups",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Create BoardGame",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get BoardGames",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get User Library",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "BGG Search",
+      "success": false,
+      "details": "BGG search failed: {'detail': 'BGG API error'}"
+    },
+    {
+      "test": "Create GameSession",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get GameSessions",
+      "success": true,
+      "details": ""
+    },
+    {
+      "test": "Get Notifications",
+      "success": true,
+      "details": ""
+    }
+  ]
+}
