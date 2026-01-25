@@ -91,7 +91,6 @@ Application to organize board game sessions among friends, with play groups, rea
 - [ ] Session history with scores
 - [ ] WhatsApp invitation links
 - [ ] Light theme support
-- [ ] BGG collection bulk import
 - [ ] Advanced game filters (weight, genre, time)
 
 ## Next Tasks
