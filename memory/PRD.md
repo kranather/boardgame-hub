@@ -83,7 +83,8 @@ Application to organize board game sessions among friends, with play groups, rea
 ### P1 - Important
 - [ ] OAuth integration (Google, Facebook)
 - [ ] Email notifications (SendGrid/Resend integration)
-- [ ] Game deduplication logic
+- [x] Game deduplication logic
+- [x] BGG collection bulk import
 - [ ] Best player count filtering in session creation
 
 ### P2 - Nice to Have
