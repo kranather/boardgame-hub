@@ -43,7 +43,10 @@ export const LibraryPage = () => {
     max_players: '',
     playing_time: '',
     weight: '',
+    year_released: '',
     genres: '',
+    categories: '',
+    image_url: '',
     description: '',
   });
   const [adding, setAdding] = useState(false);
