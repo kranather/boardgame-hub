@@ -505,15 +505,153 @@ async def promote_member(group_id: str, user_id: str, current_user: dict = Depen
     )
     return {"message": "Member promoted to admin"}
 
+# ==================== DEDUPLICATION HELPERS ====================
+
+import re
+import unicodedata
+
+def normalize_game_name(name: str) -> str:
+    """Normalize game name for deduplication matching."""
+    # Convert to lowercase
+    normalized = name.lower()
+    # Remove accents
+    normalized = unicodedata.normalize('NFKD', normalized).encode('ASCII', 'ignore').decode('ASCII')
+    # Remove special characters, keep only alphanumeric and spaces
+    normalized = re.sub(r'[^a-z0-9\s]', '', normalized)
+    # Remove common suffixes/editions
+    normalized = re.sub(r'\b(edition|ed|deluxe|anniversary|collector|revised|second|third|2nd|3rd)\b', '', normalized)
+    # Collapse multiple spaces
+    normalized = re.sub(r'\s+', ' ', normalized).strip()
+    return normalized
+
+async def find_matching_game(name: str, bgg_id: str = None):
+    """Find existing game by BGG ID or normalized name."""
+    # First try exact BGG ID match
+    if bgg_id:
+        existing = await db.boardgames.find_one({"bgg_id": bgg_id}, {"_id": 0})
+        if existing:
+            return existing
+    
+    # Try normalized name match
+    normalized_name = normalize_game_name(name)
+    all_games = await db.boardgames.find({}, {"_id": 0}).to_list(1000)
+    
+    for game in all_games:
+        if normalize_game_name(game["canonical_name"]) == normalized_name:
+            return game
+    
+    return None
+
+async def merge_game_metadata(existing_game: dict, new_source: str, new_data: dict, bgg_id: str = None) -> dict:
+    """Merge new metadata into existing game, preserving manual data priority."""
+    update = {}
+    
+    # Add new metadata source
+    new_metadata = {
+        "source": new_source,
+        "data": new_data,
+        "last_updated": now_iso()
+    }
+    
+    # Check if source already exists
+    existing_sources = existing_game.get("metadata_sources", [])
+    source_exists = any(s["source"] == new_source for s in existing_sources)
+    
+    if source_exists:
+        # Update existing source
+        for i, source in enumerate(existing_sources):
+            if source["source"] == new_source:
+                existing_sources[i] = new_metadata
+                break
+        update["metadata_sources"] = existing_sources
+    else:
+        # Add new source
+        update["$push"] = {"metadata_sources": new_metadata}
+    
+    # Update BGG ID if provided and not already set
+    if bgg_id and not existing_game.get("bgg_id"):
+        if "$set" not in update:
+            update["$set"] = {}
+        update["$set"]["bgg_id"] = bgg_id
+    
+    # For fields from BGG, only update if current value is None (manual data takes priority)
+    if new_source == "boardgamegeek":
+        fields_to_update = {}
+        for field in ["min_players", "max_players", "playing_time", "weight", "image_url", "description"]:
+            if existing_game.get(field) is None and new_data.get(field) is not None:
+                fields_to_update[field] = new_data[field]
+        
+        # Merge genres (union of existing and new)
+        existing_genres = set(existing_game.get("genres", []))
+        new_genres = set(new_data.get("genres", []))
+        merged_genres = list(existing_genres | new_genres)
+        if merged_genres != list(existing_genres):
+            fields_to_update["genres"] = merged_genres
+        
+        # Merge best player counts
+        existing_best = set(existing_game.get("best_player_count", []))
+        new_best = set(new_data.get("best_player_count", []))
+        merged_best = list(existing_best | new_best)
+        if merged_best != list(existing_best):
+            fields_to_update["best_player_count"] = merged_best
+        
+        if fields_to_update:
+            if "$set" not in update:
+                update["$set"] = {}
+            update["$set"].update(fields_to_update)
+    
+    return update
+
 # ==================== BOARDGAME ENDPOINTS ====================
 
 @api_router.post("/boardgames", response_model=BoardGameResponse)
 async def create_boardgame(data: BoardGameCreate, current_user: dict = Depends(get_current_user)):
-    # Check for existing game with same canonical name
-    existing = await db.boardgames.find_one({"canonical_name": {"$regex": f"^{data.canonical_name}$", "$options": "i"}})
-    if existing:
-        raise HTTPException(status_code=400, detail="A game with this name already exists")
+    # Check for existing game with similar name (deduplication)
+    existing = await find_matching_game(data.canonical_name)
     
+    if existing:
+        # Game exists - merge manual data as new source
+        merge_update = await merge_game_metadata(
+            existing, 
+            "manual", 
+            data.model_dump()
+        )
+        
+        # For manual source, we update fields if they have values
+        manual_fields = {}
+        for field in ["min_players", "max_players", "playing_time", "weight", "description"]:
+            if getattr(data, field) is not None:
+                manual_fields[field] = getattr(data, field)
+        if data.genres:
+            existing_genres = set(existing.get("genres", []))
+            manual_fields["genres"] = list(existing_genres | set(data.genres))
+        if data.best_player_count:
+            existing_best = set(existing.get("best_player_count", []))
+            manual_fields["best_player_count"] = list(existing_best | set(data.best_player_count))
+        
+        if manual_fields:
+            if "$set" not in merge_update:
+                merge_update["$set"] = {}
+            merge_update["$set"].update(manual_fields)
+        
+        # Apply update
+        if "$set" in merge_update or "$push" in merge_update:
+            await db.boardgames.update_one({"id": existing["id"]}, merge_update)
+        
+        # Add to user's library if not already there
+        library = await db.user_libraries.find_one({"user_id": current_user["id"]})
+        if not library or not any(g["board_game_id"] == existing["id"] for g in library.get("games", [])):
+            await db.user_libraries.update_one(
+                {"user_id": current_user["id"]},
+                {"$push": {"games": {"board_game_id": existing["id"], "is_visible": True, "added_at": now_iso()}}},
+                upsert=True
+            )
+        
+        # Return updated game
+        updated_game = await db.boardgames.find_one({"id": existing["id"]}, {"_id": 0})
+        return BoardGameResponse(**updated_game)
+    
+    # No existing game - create new
     game_id = generate_id()
     game = {
         "id": game_id,
