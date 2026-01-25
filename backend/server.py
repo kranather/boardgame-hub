@@ -903,11 +903,14 @@ async def search_bgg(query: str):
 
 @api_router.post("/bgg/import/{bgg_id}", response_model=BoardGameResponse)
 async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_user)):
+    if not BGG_API_TOKEN:
+        raise HTTPException(
+            status_code=503, 
+            detail="BGG API token not configured. Please set BGG_API_TOKEN in server configuration."
+        )
+    
     # First fetch game data from BGG
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        "Accept": "application/xml"
-    }
+    headers = get_bgg_headers()
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
             "https://boardgamegeek.com/xmlapi2/thing",
@@ -915,6 +918,8 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
             follow_redirects=True,
             headers=headers
         )
+        if response.status_code == 401:
+            raise HTTPException(status_code=401, detail="BGG API token is invalid or expired")
         if response.status_code != 200:
             raise HTTPException(status_code=502, detail="BGG API error")
         
