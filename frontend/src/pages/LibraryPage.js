@@ -187,18 +187,110 @@ export const LibraryPage = () => {
             {games.length} game{games.length !== 1 ? 's' : ''} in your collection
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
+          {/* Import Collection Button */}
+          <Dialog open={collectionImportDialogOpen} onOpenChange={setCollectionImportDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="rounded-full gap-2" data-testid="import-collection-btn">
+                <Download className="h-4 w-4" /> Import BGG Collection
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>Import Your BGG Collection</DialogTitle>
+                <DialogDescription>
+                  Import all games from your BoardGameGeek collection at once.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 mt-4">
+                {!user?.bgg_username ? (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground mb-4">
+                      You need to set your BGG username in Settings first.
+                    </p>
+                    <Button 
+                      onClick={() => { setCollectionImportDialogOpen(false); navigate('/settings'); }}
+                      className="rounded-full"
+                    >
+                      Go to Settings
+                    </Button>
+                  </div>
+                ) : importingCollection ? (
+                  <div className="text-center py-8">
+                    <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+                    <p className="text-foreground font-medium">Importing collection...</p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      This may take a minute for large collections
+                    </p>
+                  </div>
+                ) : collectionImportResult ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-3 gap-4 text-center">
+                      <div className="p-3 rounded-lg bg-green-500/10">
+                        <p className="text-2xl font-bold text-green-400">{collectionImportResult.imported}</p>
+                        <p className="text-xs text-muted-foreground">Imported</p>
+                      </div>
+                      <div className="p-3 rounded-lg bg-yellow-500/10">
+                        <p className="text-2xl font-bold text-yellow-400">{collectionImportResult.skipped}</p>
+                        <p className="text-xs text-muted-foreground">Already had</p>
+                      </div>
+                      <div className="p-3 rounded-lg bg-muted">
+                        <p className="text-2xl font-bold text-muted-foreground">{collectionImportResult.total_found}</p>
+                        <p className="text-xs text-muted-foreground">Total found</p>
+                      </div>
+                    </div>
+                    {collectionImportResult.games.length > 0 && (
+                      <div>
+                        <p className="text-sm font-medium text-foreground mb-2">Games imported:</p>
+                        <div className="max-h-40 overflow-y-auto space-y-1 scrollbar-thin">
+                          {collectionImportResult.games.map((name, i) => (
+                            <p key={i} className="text-sm text-muted-foreground">• {name}</p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <Button 
+                      onClick={() => { setCollectionImportDialogOpen(false); setCollectionImportResult(null); }}
+                      className="w-full rounded-full"
+                    >
+                      Done
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-lg bg-secondary/50">
+                      <p className="text-sm text-foreground">
+                        <span className="font-medium">BGG Username:</span> {user.bgg_username}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        All games marked as "Owned" will be imported
+                      </p>
+                    </div>
+                    <Button 
+                      onClick={handleImportCollection}
+                      className="w-full rounded-full bg-primary hover:bg-primary/90"
+                      data-testid="start-import-collection-btn"
+                    >
+                      <Download className="h-4 w-4 mr-2" /> Start Import
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          {/* Search Single Game */}
           <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" className="rounded-full gap-2" data-testid="import-bgg-btn">
-                <Import className="h-4 w-4" /> Import from BGG
+                <Import className="h-4 w-4" /> Search BGG
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <DialogHeader>
-                <DialogTitle>Import from BoardGameGeek</DialogTitle>
+                <DialogTitle>Search BoardGameGeek</DialogTitle>
                 <DialogDescription>
-                  Search for games on BoardGameGeek to import
+                  Search for a specific game on BoardGameGeek to import
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4 mt-4">
