@@ -544,7 +544,7 @@ async def find_matching_game(name: str, bgg_id: str = None):
 
 async def merge_game_metadata(existing_game: dict, new_source: str, new_data: dict, bgg_id: str = None) -> dict:
     """Merge new metadata into existing game, preserving manual data priority."""
-    update = {}
+    update = {"$set": {}}
     
     # Add new metadata source
     new_metadata = {
@@ -563,42 +563,38 @@ async def merge_game_metadata(existing_game: dict, new_source: str, new_data: di
             if source["source"] == new_source:
                 existing_sources[i] = new_metadata
                 break
-        update["metadata_sources"] = existing_sources
+        update["$set"]["metadata_sources"] = existing_sources
     else:
         # Add new source
         update["$push"] = {"metadata_sources": new_metadata}
     
     # Update BGG ID if provided and not already set
     if bgg_id and not existing_game.get("bgg_id"):
-        if "$set" not in update:
-            update["$set"] = {}
         update["$set"]["bgg_id"] = bgg_id
     
     # For fields from BGG, only update if current value is None (manual data takes priority)
     if new_source == "boardgamegeek":
-        fields_to_update = {}
         for field in ["min_players", "max_players", "playing_time", "weight", "image_url", "description"]:
             if existing_game.get(field) is None and new_data.get(field) is not None:
-                fields_to_update[field] = new_data[field]
+                update["$set"][field] = new_data[field]
         
         # Merge genres (union of existing and new)
         existing_genres = set(existing_game.get("genres", []))
         new_genres = set(new_data.get("genres", []))
         merged_genres = list(existing_genres | new_genres)
         if merged_genres != list(existing_genres):
-            fields_to_update["genres"] = merged_genres
+            update["$set"]["genres"] = merged_genres
         
         # Merge best player counts
         existing_best = set(existing_game.get("best_player_count", []))
         new_best = set(new_data.get("best_player_count", []))
         merged_best = list(existing_best | new_best)
         if merged_best != list(existing_best):
-            fields_to_update["best_player_count"] = merged_best
-        
-        if fields_to_update:
-            if "$set" not in update:
-                update["$set"] = {}
-            update["$set"].update(fields_to_update)
+            update["$set"]["best_player_count"] = merged_best
+    
+    # Clean up empty $set
+    if not update["$set"]:
+        del update["$set"]
     
     return update
 
