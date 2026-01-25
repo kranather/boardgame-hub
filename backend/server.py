@@ -649,10 +649,11 @@ async def toggle_visibility(game_id: str, visible: bool = Query(...), current_us
 
 @api_router.get("/bgg/search")
 async def search_bgg(query: str):
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
             f"https://boardgamegeek.com/xmlapi2/search",
-            params={"query": query, "type": "boardgame"}
+            params={"query": query, "type": "boardgame"},
+            follow_redirects=True
         )
         if response.status_code != 200:
             raise HTTPException(status_code=502, detail="BGG API error")
@@ -685,10 +686,11 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
         return BoardGameResponse(**{k: v for k, v in existing.items() if k != "_id"})
     
     # Fetch from BGG
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
             f"https://boardgamegeek.com/xmlapi2/thing",
-            params={"id": bgg_id, "stats": 1}
+            params={"id": bgg_id, "stats": 1},
+            follow_redirects=True
         )
         if response.status_code != 200:
             raise HTTPException(status_code=502, detail="BGG API error")
