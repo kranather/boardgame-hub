@@ -724,6 +724,43 @@ async def get_boardgame(game_id: str, current_user: dict = Depends(get_current_u
         raise HTTPException(status_code=404, detail="BoardGame not found")
     return BoardGameResponse(**game)
 
+@api_router.get("/boardgames/{game_id}/sources")
+async def get_boardgame_sources(game_id: str, current_user: dict = Depends(get_current_user)):
+    """Get metadata sources for a game to verify deduplication."""
+    game = await db.boardgames.find_one({"id": game_id}, {"_id": 0})
+    if not game:
+        raise HTTPException(status_code=404, detail="BoardGame not found")
+    
+    return {
+        "id": game["id"],
+        "canonical_name": game["canonical_name"],
+        "bgg_id": game.get("bgg_id"),
+        "metadata_sources": game.get("metadata_sources", []),
+        "source_count": len(game.get("metadata_sources", [])),
+        "has_manual": any(s["source"] == "manual" for s in game.get("metadata_sources", [])),
+        "has_bgg": any(s["source"] == "boardgamegeek" for s in game.get("metadata_sources", []))
+    }
+
+@api_router.get("/boardgames/check-duplicate/{name}")
+async def check_duplicate(name: str, current_user: dict = Depends(get_current_user)):
+    """Check if a game name would be considered a duplicate."""
+    existing = await find_matching_game(name)
+    if existing:
+        return {
+            "is_duplicate": True,
+            "existing_game": {
+                "id": existing["id"],
+                "canonical_name": existing["canonical_name"],
+                "source_count": len(existing.get("metadata_sources", []))
+            },
+            "normalized_input": normalize_game_name(name),
+            "normalized_match": normalize_game_name(existing["canonical_name"])
+        }
+    return {
+        "is_duplicate": False,
+        "normalized_input": normalize_game_name(name)
+    }
+
 # ==================== USER LIBRARY ENDPOINTS ====================
 
 @api_router.get("/library", response_model=UserLibraryResponse)
