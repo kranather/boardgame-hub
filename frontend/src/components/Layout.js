@@ -1,0 +1,216 @@
+import { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { Button } from './ui/button';
+import { Badge } from './ui/badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { ScrollArea } from './ui/scroll-area';
+import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, X, ChevronDown } from 'lucide-react';
+import { cn } from '../lib/utils';
+
+export const Layout = ({ children }) => {
+  const { user, api, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notifications, setNotifications] = useState([]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        const response = await api().get('/notifications?unread_only=true');
+        setNotifications(response.data);
+      } catch (error) {
+        console.error('Failed to fetch notifications');
+      }
+    };
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 30000);
+    return () => clearInterval(interval);
+  }, [api]);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api().patch('/notifications/read-all');
+      setNotifications([]);
+    } catch (error) {
+      console.error('Failed to mark notifications as read');
+    }
+  };
+
+  const navItems = [
+    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { path: '/groups', label: 'Groups', icon: Users },
+    { path: '/sessions', label: 'Sessions', icon: Calendar },
+    { path: '/library', label: 'Library', icon: BookOpen },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Top Navigation */}
+      <header className="sticky top-0 z-50 glass border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            {/* Logo */}
+            <Link to="/dashboard" className="flex items-center gap-2">
+              <Dice6 className="h-8 w-8 text-primary" />
+              <span className="text-xl font-bold text-foreground hidden sm:inline">BoardGame Hub</span>
+            </Link>
+
+            {/* Desktop Navigation */}
+            <nav className="hidden md:flex items-center gap-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                return (
+                  <Link key={item.path} to={item.path}>
+                    <Button 
+                      variant="ghost" 
+                      className={cn(
+                        "gap-2 rounded-full",
+                        isActive && "bg-primary/10 text-primary"
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </Button>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Right Side */}
+            <div className="flex items-center gap-2">
+              {/* Notifications */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="relative rounded-full" data-testid="notifications-btn">
+                    <Bell className="h-5 w-5" />
+                    {notifications.length > 0 && (
+                      <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs bg-primary">
+                        {notifications.length}
+                      </Badge>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-80">
+                  <div className="flex items-center justify-between px-3 py-2">
+                    <p className="font-semibold">Notifications</p>
+                    {notifications.length > 0 && (
+                      <Button variant="ghost" size="sm" onClick={handleMarkAllRead}>
+                        Mark all read
+                      </Button>
+                    )}
+                  </div>
+                  <DropdownMenuSeparator />
+                  <ScrollArea className="max-h-64">
+                    {notifications.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">
+                        No new notifications
+                      </p>
+                    ) : (
+                      notifications.slice(0, 10).map((notif) => (
+                        <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3">
+                          <p className="font-medium text-sm">{notif.title}</p>
+                          <p className="text-xs text-muted-foreground">{notif.message}</p>
+                        </DropdownMenuItem>
+                      ))
+                    )}
+                  </ScrollArea>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* User Menu */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="gap-2 rounded-full" data-testid="user-menu-btn">
+                    <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center">
+                      {user?.avatar_url ? (
+                        <img src={user.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      ) : (
+                        <span className="text-sm font-medium text-primary">
+                          {(user?.display_name || user?.nickname || '?')[0].toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <span className="hidden sm:inline text-foreground">{user?.display_name || user?.nickname}</span>
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <div className="px-3 py-2">
+                    <p className="font-medium">{user?.display_name || user?.nickname}</p>
+                    <p className="text-sm text-muted-foreground">@{user?.nickname}</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate('/settings')}>
+                    <Settings className="h-4 w-4 mr-2" /> Settings
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+                    <LogOut className="h-4 w-4 mr-2" /> Logout
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* Mobile Menu */}
+              <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="md:hidden rounded-full">
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-64 p-0">
+                  <div className="flex items-center gap-2 p-4 border-b border-border">
+                    <Dice6 className="h-8 w-8 text-primary" />
+                    <span className="text-xl font-bold text-foreground">BoardGame Hub</span>
+                  </div>
+                  <nav className="p-4 space-y-2">
+                    {navItems.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                      return (
+                        <Link 
+                          key={item.path} 
+                          to={item.path}
+                          onClick={() => setMobileMenuOpen(false)}
+                        >
+                          <Button 
+                            variant="ghost" 
+                            className={cn(
+                              "w-full justify-start gap-2",
+                              isActive && "bg-primary/10 text-primary"
+                            )}
+                          >
+                            <Icon className="h-4 w-4" />
+                            {item.label}
+                          </Button>
+                        </Link>
+                      );
+                    })}
+                    <Link to="/settings" onClick={() => setMobileMenuOpen(false)}>
+                      <Button variant="ghost" className="w-full justify-start gap-2">
+                        <Settings className="h-4 w-4" /> Settings
+                      </Button>
+                    </Link>
+                  </nav>
+                </SheetContent>
+              </Sheet>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {children}
+      </main>
+    </div>
+  );
+};

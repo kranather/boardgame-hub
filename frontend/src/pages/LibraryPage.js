@@ -1,0 +1,436 @@
+import { useState, useEffect } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Badge } from '../components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Slider } from '../components/ui/slider';
+import { toast } from 'sonner';
+import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2 } from 'lucide-react';
+
+export const LibraryPage = () => {
+  const { api } = useAuth();
+  const [games, setGames] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState({
+    minPlayers: null,
+    maxPlayers: null,
+    minWeight: null,
+    maxWeight: null,
+    minTime: null,
+    maxTime: null,
+  });
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [bggSearchQuery, setBggSearchQuery] = useState('');
+  const [bggResults, setBggResults] = useState([]);
+  const [bggSearching, setBggSearching] = useState(false);
+  const [importing, setImporting] = useState({});
+
+  // Manual add form
+  const [newGame, setNewGame] = useState({
+    canonical_name: '',
+    min_players: '',
+    max_players: '',
+    playing_time: '',
+    weight: '',
+    genres: '',
+    description: '',
+  });
+  const [adding, setAdding] = useState(false);
+
+  const fetchLibrary = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (searchQuery) params.append('search', searchQuery);
+      if (filters.minPlayers) params.append('min_players', filters.minPlayers);
+      if (filters.maxPlayers) params.append('max_players', filters.maxPlayers);
+      
+      const response = await api().get(`/library?${params.toString()}`);
+      setGames(response.data.games);
+    } catch (error) {
+      toast.error('Failed to load library');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLibrary();
+  }, [api, searchQuery, filters]);
+
+  const handleBggSearch = async () => {
+    if (!bggSearchQuery.trim()) return;
+    setBggSearching(true);
+    try {
+      const response = await api().get(`/bgg/search?query=${encodeURIComponent(bggSearchQuery)}`);
+      setBggResults(response.data);
+    } catch (error) {
+      toast.error('BGG search failed');
+    } finally {
+      setBggSearching(false);
+    }
+  };
+
+  const handleBggImport = async (bggId) => {
+    setImporting({ ...importing, [bggId]: true });
+    try {
+      await api().post(`/bgg/import/${bggId}`);
+      toast.success('Game imported!');
+      fetchLibrary();
+      setImportDialogOpen(false);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Import failed');
+    } finally {
+      setImporting({ ...importing, [bggId]: false });
+    }
+  };
+
+  const handleAddManual = async (e) => {
+    e.preventDefault();
+    if (!newGame.canonical_name.trim()) return;
+    
+    setAdding(true);
+    try {
+      const payload = {
+        canonical_name: newGame.canonical_name,
+        min_players: newGame.min_players ? parseInt(newGame.min_players) : null,
+        max_players: newGame.max_players ? parseInt(newGame.max_players) : null,
+        playing_time: newGame.playing_time ? parseInt(newGame.playing_time) : null,
+        weight: newGame.weight ? parseFloat(newGame.weight) : null,
+        genres: newGame.genres ? newGame.genres.split(',').map(g => g.trim()) : [],
+        description: newGame.description || null,
+      };
+      await api().post('/boardgames', payload);
+      toast.success('Game added!');
+      setNewGame({
+        canonical_name: '',
+        min_players: '',
+        max_players: '',
+        playing_time: '',
+        weight: '',
+        genres: '',
+        description: '',
+      });
+      setAddDialogOpen(false);
+      fetchLibrary();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to add game');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleRemoveFromLibrary = async (gameId) => {
+    try {
+      await api().delete(`/library/${gameId}`);
+      toast.success('Game removed from library');
+      fetchLibrary();
+    } catch (error) {
+      toast.error('Failed to remove game');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 animate-fade-in" data-testid="library-page">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">My Library</h1>
+          <p className="text-muted-foreground mt-1">
+            {games.length} game{games.length !== 1 ? 's' : ''} in your collection
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="rounded-full gap-2" data-testid="import-bgg-btn">
+                <Import className="h-4 w-4" /> Import from BGG
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Import from BoardGameGeek</DialogTitle>
+                <DialogDescription>
+                  Search for games on BoardGameGeek to import
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 mt-4">
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Search BoardGameGeek..."
+                    value={bggSearchQuery}
+                    onChange={(e) => setBggSearchQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleBggSearch()}
+                    data-testid="bgg-search-input"
+                  />
+                  <Button onClick={handleBggSearch} disabled={bggSearching} data-testid="bgg-search-btn">
+                    {bggSearching ? '...' : 'Search'}
+                  </Button>
+                </div>
+                <div className="max-h-64 overflow-y-auto space-y-2 scrollbar-thin">
+                  {bggResults.map((result) => (
+                    <div 
+                      key={result.bgg_id}
+                      className="flex items-center justify-between p-3 rounded-lg bg-secondary/50"
+                    >
+                      <div>
+                        <p className="font-medium text-foreground">{result.name}</p>
+                        {result.year && (
+                          <p className="text-sm text-muted-foreground">({result.year})</p>
+                        )}
+                      </div>
+                      <Button 
+                        size="sm" 
+                        onClick={() => handleBggImport(result.bgg_id)}
+                        disabled={importing[result.bgg_id]}
+                        className="rounded-full"
+                        data-testid={`import-btn-${result.bgg_id}`}
+                      >
+                        {importing[result.bgg_id] ? '...' : 'Import'}
+                      </Button>
+                    </div>
+                  ))}
+                  {bggResults.length === 0 && bggSearchQuery && !bggSearching && (
+                    <p className="text-center text-muted-foreground py-4">No results found</p>
+                  )}
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="add-game-btn">
+                <Plus className="h-4 w-4" /> Add Game
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add Game Manually</DialogTitle>
+                <DialogDescription>
+                  Add a game to your collection
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleAddManual} className="space-y-4 mt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="gameName">Game Name *</Label>
+                  <Input
+                    id="gameName"
+                    placeholder="Catan"
+                    value={newGame.canonical_name}
+                    onChange={(e) => setNewGame({ ...newGame, canonical_name: e.target.value })}
+                    required
+                    data-testid="game-name-input"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="minPlayers">Min Players</Label>
+                    <Input
+                      id="minPlayers"
+                      type="number"
+                      min="1"
+                      placeholder="2"
+                      value={newGame.min_players}
+                      onChange={(e) => setNewGame({ ...newGame, min_players: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="maxPlayers">Max Players</Label>
+                    <Input
+                      id="maxPlayers"
+                      type="number"
+                      min="1"
+                      placeholder="4"
+                      value={newGame.max_players}
+                      onChange={(e) => setNewGame({ ...newGame, max_players: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="playingTime">Playing Time (min)</Label>
+                    <Input
+                      id="playingTime"
+                      type="number"
+                      min="1"
+                      placeholder="60"
+                      value={newGame.playing_time}
+                      onChange={(e) => setNewGame({ ...newGame, playing_time: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="weight">Weight (1-5)</Label>
+                    <Input
+                      id="weight"
+                      type="number"
+                      min="1"
+                      max="5"
+                      step="0.1"
+                      placeholder="2.5"
+                      value={newGame.weight}
+                      onChange={(e) => setNewGame({ ...newGame, weight: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="genres">Genres (comma-separated)</Label>
+                  <Input
+                    id="genres"
+                    placeholder="Strategy, Economic"
+                    value={newGame.genres}
+                    onChange={(e) => setNewGame({ ...newGame, genres: e.target.value })}
+                  />
+                </div>
+                <Button 
+                  type="submit" 
+                  className="w-full rounded-full"
+                  disabled={adding}
+                  data-testid="add-game-submit-btn"
+                >
+                  {adding ? 'Adding...' : 'Add Game'}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {/* Search & Filters */}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search your library..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+            data-testid="library-search-input"
+          />
+        </div>
+        <Select 
+          value={filters.minPlayers?.toString() || 'any'}
+          onValueChange={(v) => setFilters({ ...filters, minPlayers: v === 'any' ? null : parseInt(v) })}
+        >
+          <SelectTrigger className="w-40">
+            <SelectValue placeholder="Players" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="any">Any players</SelectItem>
+            <SelectItem value="2">2+ players</SelectItem>
+            <SelectItem value="3">3+ players</SelectItem>
+            <SelectItem value="4">4+ players</SelectItem>
+            <SelectItem value="5">5+ players</SelectItem>
+            <SelectItem value="6">6+ players</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Games Grid */}
+      {games.length === 0 ? (
+        <Card className="bg-card border-border">
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <Dice6 className="h-16 w-16 text-muted-foreground mb-4" />
+            <h3 className="text-xl font-semibold text-foreground mb-2">No Games Yet</h3>
+            <p className="text-muted-foreground text-center max-w-md mb-6">
+              Add games to your library manually or import from BoardGameGeek.
+            </p>
+            <div className="flex gap-3">
+              <Button variant="outline" className="rounded-full" onClick={() => setImportDialogOpen(true)}>
+                <Import className="h-4 w-4 mr-2" /> Import from BGG
+              </Button>
+              <Button className="rounded-full" onClick={() => setAddDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-2" /> Add Manually
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          {games.map((game, index) => (
+            <GameCard 
+              key={game.id} 
+              game={game} 
+              index={index}
+              onRemove={() => handleRemoveFromLibrary(game.id)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const GameCard = ({ game, index, onRemove }) => {
+  return (
+    <Card 
+      className="bg-card border-border card-hover group relative overflow-hidden"
+      style={{ animationDelay: `${index * 30}ms` }}
+    >
+      {game.image_url ? (
+        <div className="aspect-square overflow-hidden">
+          <img 
+            src={game.image_url} 
+            alt={game.canonical_name}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        </div>
+      ) : (
+        <div className="aspect-square bg-secondary/50 flex items-center justify-center">
+          <Dice6 className="h-12 w-12 text-muted-foreground" />
+        </div>
+      )}
+      <CardContent className="p-3">
+        <p className="font-medium text-foreground text-sm truncate" title={game.canonical_name}>
+          {game.canonical_name}
+        </p>
+        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+          {game.min_players && game.max_players && (
+            <span className="flex items-center gap-1">
+              <Users className="h-3 w-3" />
+              {game.min_players}-{game.max_players}
+            </span>
+          )}
+          {game.playing_time && (
+            <span className="flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              {game.playing_time}m
+            </span>
+          )}
+          {game.weight && (
+            <span className="flex items-center gap-1">
+              <Star className="h-3 w-3" />
+              {game.weight.toFixed(1)}
+            </span>
+          )}
+        </div>
+        {game.bgg_id && (
+          <Badge variant="secondary" className="mt-2 text-xs">BGG</Badge>
+        )}
+      </CardContent>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full h-8 w-8"
+        onClick={(e) => { e.stopPropagation(); onRemove(); }}
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </Card>
+  );
+};
+
+export default LibraryPage;
