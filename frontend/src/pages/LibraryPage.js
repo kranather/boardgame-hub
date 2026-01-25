@@ -352,7 +352,7 @@ export const LibraryPage = () => {
                 <Plus className="h-4 w-4" /> Add Game
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Add Game Manually</DialogTitle>
                 <DialogDescription>
@@ -371,7 +371,7 @@ export const LibraryPage = () => {
                     data-testid="game-name-input"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="minPlayers">Min Players</Label>
                     <Input
@@ -392,6 +392,18 @@ export const LibraryPage = () => {
                       placeholder="4"
                       value={newGame.max_players}
                       onChange={(e) => setNewGame({ ...newGame, max_players: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="yearReleased">Year</Label>
+                    <Input
+                      id="yearReleased"
+                      type="number"
+                      min="1900"
+                      max="2030"
+                      placeholder="2020"
+                      value={newGame.year_released}
+                      onChange={(e) => setNewGame({ ...newGame, year_released: e.target.value })}
                     />
                   </div>
                 </div>
@@ -422,12 +434,41 @@ export const LibraryPage = () => {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="genres">Genres (comma-separated)</Label>
+                  <Label htmlFor="imageUrl">Image URL</Label>
+                  <Input
+                    id="imageUrl"
+                    type="url"
+                    placeholder="https://example.com/game-cover.jpg"
+                    value={newGame.image_url}
+                    onChange={(e) => setNewGame({ ...newGame, image_url: e.target.value })}
+                  />
+                  {newGame.image_url && (
+                    <div className="mt-2">
+                      <img 
+                        src={newGame.image_url} 
+                        alt="Preview" 
+                        className="h-20 w-20 object-cover rounded-lg border border-border"
+                        onError={(e) => e.target.style.display = 'none'}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="categories">Categories (comma-separated)</Label>
+                  <Input
+                    id="categories"
+                    placeholder="Strategy, Family, Economic"
+                    value={newGame.categories}
+                    onChange={(e) => setNewGame({ ...newGame, categories: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="genres">Mechanics (comma-separated)</Label>
                   <Input
                     id="genres"
-                    placeholder="Strategy, Economic"
+                    placeholder="Worker Placement, Hand Management"
                     value={newGame.genres}
-                    onChange={(e) => setNewGame({ ...newGame, genres: e.target.value })}
+                    onChange={(e) => setNewGame({ ...newGame, genres: e.target.value })}}
                   />
                 </div>
                 <Button 
