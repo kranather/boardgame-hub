@@ -44,6 +44,15 @@ JWT_SECRET=your-super-secret-key-change-in-production
 CORS_ORIGINS=http://localhost:3000,https://your-domain.com
 
 # ====================================
+# BOARDGAMEGEEK API (Required since October 2025)
+# ====================================
+
+# API Token for BoardGameGeek
+# Get your token from: BGG Profile → Edit Profile → API Access
+# Required for: searching games, importing from BGG
+BGG_API_TOKEN=your-bgg-api-token-here
+
+# ====================================
 # OPZIONALI
 # ====================================
 
