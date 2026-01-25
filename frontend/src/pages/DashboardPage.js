@@ -1,0 +1,273 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { Calendar, Users, Dice6, Plus, ArrowRight, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import { format } from 'date-fns';
+
+export const DashboardPage = () => {
+  const { user, api } = useAuth();
+  const [sessions, setSessions] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [sessionsRes, groupsRes, notificationsRes] = await Promise.all([
+          api().get('/gamesessions?include_closed=false'),
+          api().get('/playgroups'),
+          api().get('/notifications?unread_only=true'),
+        ]);
+        setSessions(sessionsRes.data.slice(0, 5));
+        setGroups(groupsRes.data);
+        setNotifications(notificationsRes.data.slice(0, 5));
+      } catch (error) {
+        console.error('Failed to fetch dashboard data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [api]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 animate-fade-in" data-testid="dashboard">
+      {/* Welcome Section */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">
+            Welcome back, {user?.display_name || user?.nickname}
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Here's what's happening with your game nights
+          </p>
+        </div>
+        <Link to="/sessions/create">
+          <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="create-session-btn">
+            <Plus className="h-4 w-4" /> New Session
+          </Button>
+        </Link>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <StatCard 
+          icon={<Users className="h-5 w-5" />}
+          title="Play Groups"
+          value={groups.length}
+          description="Groups you're part of"
+          linkTo="/groups"
+        />
+        <StatCard 
+          icon={<Calendar className="h-5 w-5" />}
+          title="Active Sessions"
+          value={sessions.filter(s => s.status !== 'closed' && s.status !== 'cancelled').length}
+          description="Upcoming game nights"
+          linkTo="/sessions"
+        />
+        <StatCard 
+          icon={<Dice6 className="h-5 w-5" />}
+          title="Notifications"
+          value={notifications.length}
+          description="Unread messages"
+          linkTo="/notifications"
+        />
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        {/* Upcoming Sessions - Takes 2 columns */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card className="bg-card border-border card-hover">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-xl">Upcoming Sessions</CardTitle>
+                <CardDescription>Your next game nights</CardDescription>
+              </div>
+              <Link to="/sessions">
+                <Button variant="ghost" size="sm" className="gap-1">
+                  View All <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {sessions.length === 0 ? (
+                <div className="text-center py-8">
+                  <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+                  <p className="text-muted-foreground">No upcoming sessions</p>
+                  <Link to="/sessions/create">
+                    <Button className="mt-4 rounded-full" variant="outline" data-testid="empty-create-session-btn">
+                      Create Your First Session
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {sessions.map((session) => (
+                    <SessionCard key={session.id} session={session} groups={groups} />
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Sidebar - Groups and Quick Actions */}
+        <div className="space-y-6">
+          {/* Play Groups */}
+          <Card className="bg-card border-border card-hover">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-lg">Your Groups</CardTitle>
+                <CardDescription>Play groups you belong to</CardDescription>
+              </div>
+              <Link to="/groups">
+                <Button variant="ghost" size="sm">
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {groups.length === 0 ? (
+                <div className="text-center py-6">
+                  <Users className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground">No groups yet</p>
+                  <Link to="/groups">
+                    <Button className="mt-3 rounded-full" variant="outline" size="sm" data-testid="create-group-btn">
+                      Create Group
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {groups.slice(0, 5).map((group) => (
+                    <Link 
+                      key={group.id} 
+                      to={`/groups/${group.id}`}
+                      className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
+                          <Users className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">{group.name}</p>
+                          <p className="text-xs text-muted-foreground">{group.members.length} members</p>
+                        </div>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Quick Actions */}
+          <Card className="bg-card border-border card-hover">
+            <CardHeader>
+              <CardTitle className="text-lg">Quick Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Link to="/sessions/create" className="block">
+                <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-new-session-btn">
+                  <Calendar className="h-4 w-4" /> New Game Session
+                </Button>
+              </Link>
+              <Link to="/groups" className="block">
+                <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-new-group-btn">
+                  <Users className="h-4 w-4" /> Create Play Group
+                </Button>
+              </Link>
+              <Link to="/library" className="block">
+                <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-library-btn">
+                  <Dice6 className="h-4 w-4" /> Manage Library
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const StatCard = ({ icon, title, value, description, linkTo }) => (
+  <Link to={linkTo}>
+    <Card className="bg-card border-border card-hover cursor-pointer">
+      <CardContent className="pt-6">
+        <div className="flex items-center justify-between">
+          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+            {icon}
+          </div>
+          <span className="text-4xl font-bold text-foreground">{value}</span>
+        </div>
+        <div className="mt-4">
+          <p className="font-medium text-foreground">{title}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+      </CardContent>
+    </Card>
+  </Link>
+);
+
+const SessionCard = ({ session, groups }) => {
+  const group = groups.find(g => g.id === session.play_group_id);
+  const statusColors = {
+    proposed: 'status-proposed',
+    voting: 'status-voting',
+    closed: 'status-closed',
+    cancelled: 'status-cancelled',
+  };
+
+  const acceptedCount = session.participants.filter(p => p.status === 'accepted').length;
+  const pendingCount = session.participants.filter(p => p.status === 'pending').length;
+
+  return (
+    <Link to={`/sessions/${session.id}`}>
+      <div className="p-4 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors">
+        <div className="flex items-start justify-between mb-2">
+          <div>
+            <p className="font-medium text-foreground">{group?.name || 'Unknown Group'}</p>
+            <div className="flex items-center gap-2 mt-1">
+              <Badge variant="outline" className={`${statusColors[session.status]} border`}>
+                {session.status}
+              </Badge>
+              {session.final_date && (
+                <span className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  {format(new Date(session.final_date), 'MMM d, yyyy')}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <CheckCircle2 className="h-4 w-4 text-green-500" />
+            {acceptedCount} accepted
+          </span>
+          {pendingCount > 0 && (
+            <span className="flex items-center gap-1">
+              <XCircle className="h-4 w-4 text-yellow-500" />
+              {pendingCount} pending
+            </span>
+          )}
+        </div>
+      </div>
+    </Link>
+  );
+};
+
+export default DashboardPage;

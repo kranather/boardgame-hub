@@ -1,0 +1,639 @@
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Checkbox } from '../components/ui/checkbox';
+import { Calendar } from '../components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import { Badge } from '../components/ui/badge';
+import { toast } from 'sonner';
+import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, X, Clock, Check } from 'lucide-react';
+import { format } from 'date-fns';
+import { cn } from '../lib/utils';
+
+export const CreateSessionPage = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const preselectedGroup = searchParams.get('group');
+  const { api } = useAuth();
+  
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [groups, setGroups] = useState([]);
+  const [availableGames, setAvailableGames] = useState([]);
+  
+  // Form state
+  const [selectedGroup, setSelectedGroup] = useState(preselectedGroup || '');
+  const [dateSelectionType, setDateSelectionType] = useState('fixed');
+  const [fixedDate, setFixedDate] = useState(null);
+  const [dateOptions, setDateOptions] = useState([]);
+  const [gameSelectionType, setGameSelectionType] = useState('fixed');
+  const [fixedGameId, setFixedGameId] = useState('');
+  const [selectedGameIds, setSelectedGameIds] = useState([]);
+  const [gameSource, setGameSource] = useState('creator');
+  const [deadline, setDeadline] = useState(null);
+
+  useEffect(() => {
+    const fetchGroups = async () => {
+      try {
+        const response = await api().get('/playgroups');
+        setGroups(response.data);
+      } catch (error) {
+        toast.error('Failed to load groups');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchGroups();
+  }, [api]);
+
+  useEffect(() => {
+    if (selectedGroup) {
+      fetchAvailableGames();
+    }
+  }, [selectedGroup, gameSource]);
+
+  const fetchAvailableGames = async () => {
+    try {
+      const response = await api().get(`/gamesessions/available-games/${selectedGroup}?source=${gameSource}`);
+      setAvailableGames(response.data);
+    } catch (error) {
+      console.error('Failed to load games:', error);
+    }
+  };
+
+  const handleAddDateOption = () => {
+    setDateOptions([...dateOptions, { date: null, time: '' }]);
+  };
+
+  const handleRemoveDateOption = (index) => {
+    setDateOptions(dateOptions.filter((_, i) => i !== index));
+  };
+
+  const handleDateOptionChange = (index, field, value) => {
+    const updated = [...dateOptions];
+    updated[index][field] = value;
+    setDateOptions(updated);
+  };
+
+  const handleGameToggle = (gameId) => {
+    if (selectedGameIds.includes(gameId)) {
+      setSelectedGameIds(selectedGameIds.filter(id => id !== gameId));
+    } else {
+      setSelectedGameIds([...selectedGameIds, gameId]);
+    }
+  };
+
+  const handleSubmit = async () => {
+    setCreating(true);
+    try {
+      const payload = {
+        play_group_id: selectedGroup,
+        date_selection_type: dateSelectionType,
+        game_selection_type: gameSelectionType,
+        game_source: gameSource,
+      };
+
+      if (dateSelectionType === 'fixed' && fixedDate) {
+        payload.fixed_date = fixedDate.toISOString();
+      } else if (dateSelectionType === 'poll' && dateOptions.length > 0) {
+        payload.date_options = dateOptions
+          .filter(opt => opt.date)
+          .map(opt => ({
+            date: opt.date.toISOString(),
+            time: opt.time || null,
+          }));
+      }
+
+      if (gameSelectionType === 'fixed' && fixedGameId) {
+        payload.fixed_board_game_id = fixedGameId;
+      } else if (gameSelectionType === 'poll' && selectedGameIds.length > 0) {
+        payload.game_options = selectedGameIds;
+      }
+
+      if (deadline) {
+        payload.deadline = deadline.toISOString();
+      }
+
+      const response = await api().post('/gamesessions', payload);
+      toast.success('Session created!');
+      navigate(`/sessions/${response.data.id}`);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to create session');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const canProceedStep1 = selectedGroup;
+  const canProceedStep2 = dateSelectionType === 'fixed' 
+    ? fixedDate 
+    : dateOptions.filter(opt => opt.date).length > 0;
+  const canProceedStep3 = gameSelectionType === 'fixed' 
+    ? fixedGameId 
+    : selectedGameIds.length > 0;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8 animate-fade-in" data-testid="create-session-page">
+      {/* Header */}
+      <div className="flex items-center gap-4">
+        <Button 
+          variant="ghost" 
+          size="icon"
+          onClick={() => navigate('/sessions')}
+          className="rounded-full"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Button>
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Create Game Session</h1>
+          <p className="text-muted-foreground mt-1">
+            Step {step} of 4
+          </p>
+        </div>
+      </div>
+
+      {/* Progress */}
+      <div className="flex items-center gap-2">
+        {[1, 2, 3, 4].map((s) => (
+          <div 
+            key={s}
+            className={cn(
+              "flex-1 h-2 rounded-full transition-colors",
+              s <= step ? "bg-primary" : "bg-secondary"
+            )}
+          />
+        ))}
+      </div>
+
+      {/* Step 1: Select Group */}
+      {step === 1 && (
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              <Users className="h-5 w-5" /> Select Play Group
+            </CardTitle>
+            <CardDescription>
+              Choose which group this session is for
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {groups.length === 0 ? (
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+                <p className="text-muted-foreground mb-4">You need to be in a group first</p>
+                <Button onClick={() => navigate('/groups')} className="rounded-full">
+                  Create or Join Group
+                </Button>
+              </div>
+            ) : (
+              <RadioGroup value={selectedGroup} onValueChange={setSelectedGroup}>
+                {groups.map((group) => (
+                  <div 
+                    key={group.id}
+                    className={cn(
+                      "flex items-center gap-3 p-4 rounded-lg border transition-colors cursor-pointer",
+                      selectedGroup === group.id 
+                        ? "border-primary bg-primary/10" 
+                        : "border-border hover:bg-secondary/50"
+                    )}
+                    onClick={() => setSelectedGroup(group.id)}
+                  >
+                    <RadioGroupItem value={group.id} id={group.id} />
+                    <Label htmlFor={group.id} className="flex-1 cursor-pointer">
+                      <p className="font-medium text-foreground">{group.name}</p>
+                      <p className="text-sm text-muted-foreground">{group.members.length} members</p>
+                    </Label>
+                  </div>
+                ))}
+              </RadioGroup>
+            )}
+            <div className="flex justify-end pt-4">
+              <Button 
+                onClick={() => setStep(2)} 
+                disabled={!canProceedStep1}
+                className="rounded-full gap-2"
+                data-testid="step1-next-btn"
+              >
+                Next <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Step 2: Date Selection */}
+      {step === 2 && (
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              <CalendarIcon className="h-5 w-5" /> Date Selection
+            </CardTitle>
+            <CardDescription>
+              Set a fixed date or create a poll
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <RadioGroup value={dateSelectionType} onValueChange={setDateSelectionType}>
+              <div className="grid grid-cols-2 gap-4">
+                <div 
+                  className={cn(
+                    "p-4 rounded-lg border cursor-pointer transition-colors",
+                    dateSelectionType === 'fixed' ? "border-primary bg-primary/10" : "border-border"
+                  )}
+                  onClick={() => setDateSelectionType('fixed')}
+                >
+                  <RadioGroupItem value="fixed" id="date-fixed" className="sr-only" />
+                  <Label htmlFor="date-fixed" className="cursor-pointer">
+                    <p className="font-medium text-foreground">Fixed Date</p>
+                    <p className="text-sm text-muted-foreground">Set a specific date</p>
+                  </Label>
+                </div>
+                <div 
+                  className={cn(
+                    "p-4 rounded-lg border cursor-pointer transition-colors",
+                    dateSelectionType === 'poll' ? "border-primary bg-primary/10" : "border-border"
+                  )}
+                  onClick={() => setDateSelectionType('poll')}
+                >
+                  <RadioGroupItem value="poll" id="date-poll" className="sr-only" />
+                  <Label htmlFor="date-poll" className="cursor-pointer">
+                    <p className="font-medium text-foreground">Date Poll</p>
+                    <p className="text-sm text-muted-foreground">Let members vote</p>
+                  </Label>
+                </div>
+              </div>
+            </RadioGroup>
+
+            {dateSelectionType === 'fixed' ? (
+              <div className="space-y-2">
+                <Label>Select Date</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !fixedDate && "text-muted-foreground"
+                      )}
+                      data-testid="fixed-date-picker"
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {fixedDate ? format(fixedDate, "PPP") : "Pick a date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={fixedDate}
+                      onSelect={setFixedDate}
+                      disabled={(date) => date < new Date()}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label>Date Options</Label>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={handleAddDateOption}
+                    className="rounded-full gap-1"
+                    data-testid="add-date-option-btn"
+                  >
+                    <Plus className="h-4 w-4" /> Add Option
+                  </Button>
+                </div>
+                {dateOptions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    Add at least one date option
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {dateOptions.map((option, index) => (
+                      <div key={index} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className={cn(
+                                "flex-1 justify-start text-left font-normal",
+                                !option.date && "text-muted-foreground"
+                              )}
+                            >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {option.date ? format(option.date, "PPP") : "Pick a date"}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar
+                              mode="single"
+                              selected={option.date}
+                              onSelect={(date) => handleDateOptionChange(index, 'date', date)}
+                              disabled={(date) => date < new Date()}
+                              initialFocus
+                            />
+                          </PopoverContent>
+                        </Popover>
+                        <Input
+                          type="time"
+                          value={option.time}
+                          onChange={(e) => handleDateOptionChange(index, 'time', e.target.value)}
+                          className="w-32"
+                          placeholder="Time"
+                        />
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => handleRemoveDateOption(index)}
+                          className="text-destructive"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-between pt-4">
+              <Button 
+                variant="outline" 
+                onClick={() => setStep(1)}
+                className="rounded-full gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back
+              </Button>
+              <Button 
+                onClick={() => setStep(3)} 
+                disabled={!canProceedStep2}
+                className="rounded-full gap-2"
+                data-testid="step2-next-btn"
+              >
+                Next <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Step 3: Game Selection */}
+      {step === 3 && (
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              <Dice6 className="h-5 w-5" /> Game Selection
+            </CardTitle>
+            <CardDescription>
+              Choose a game or let members vote
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex gap-4">
+              <div className="flex-1">
+                <Label className="mb-2 block">Game Source</Label>
+                <Select value={gameSource} onValueChange={setGameSource}>
+                  <SelectTrigger data-testid="game-source-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="creator">My Library Only</SelectItem>
+                    <SelectItem value="group">All Group Members</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <RadioGroup value={gameSelectionType} onValueChange={setGameSelectionType}>
+              <div className="grid grid-cols-2 gap-4">
+                <div 
+                  className={cn(
+                    "p-4 rounded-lg border cursor-pointer transition-colors",
+                    gameSelectionType === 'fixed' ? "border-primary bg-primary/10" : "border-border"
+                  )}
+                  onClick={() => setGameSelectionType('fixed')}
+                >
+                  <RadioGroupItem value="fixed" id="game-fixed" className="sr-only" />
+                  <Label htmlFor="game-fixed" className="cursor-pointer">
+                    <p className="font-medium text-foreground">Single Game</p>
+                    <p className="text-sm text-muted-foreground">Pick one game</p>
+                  </Label>
+                </div>
+                <div 
+                  className={cn(
+                    "p-4 rounded-lg border cursor-pointer transition-colors",
+                    gameSelectionType === 'poll' ? "border-primary bg-primary/10" : "border-border"
+                  )}
+                  onClick={() => setGameSelectionType('poll')}
+                >
+                  <RadioGroupItem value="poll" id="game-poll" className="sr-only" />
+                  <Label htmlFor="game-poll" className="cursor-pointer">
+                    <p className="font-medium text-foreground">Game Poll</p>
+                    <p className="text-sm text-muted-foreground">Let members vote</p>
+                  </Label>
+                </div>
+              </div>
+            </RadioGroup>
+
+            {availableGames.length === 0 ? (
+              <div className="text-center py-8">
+                <Dice6 className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+                <p className="text-muted-foreground mb-4">No games available</p>
+                <Button onClick={() => navigate('/library')} className="rounded-full">
+                  Add Games to Library
+                </Button>
+              </div>
+            ) : gameSelectionType === 'fixed' ? (
+              <div className="space-y-2">
+                <Label>Select Game</Label>
+                <Select value={fixedGameId} onValueChange={setFixedGameId}>
+                  <SelectTrigger data-testid="fixed-game-select">
+                    <SelectValue placeholder="Choose a game" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableGames.map((game) => (
+                      <SelectItem key={game.id} value={game.id}>
+                        <div className="flex items-center gap-2">
+                          {game.canonical_name}
+                          {game.playing_time && (
+                            <span className="text-muted-foreground">({game.playing_time}min)</span>
+                          )}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <Label>Select Games for Poll ({selectedGameIds.length} selected)</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto scrollbar-thin">
+                  {availableGames.map((game) => (
+                    <div 
+                      key={game.id}
+                      className={cn(
+                        "flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors",
+                        selectedGameIds.includes(game.id) ? "border-primary bg-primary/10" : "border-border hover:bg-secondary/50",
+                        !game.compatible && "opacity-50"
+                      )}
+                      onClick={() => handleGameToggle(game.id)}
+                    >
+                      <Checkbox 
+                        checked={selectedGameIds.includes(game.id)}
+                        onCheckedChange={() => handleGameToggle(game.id)}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground truncate">{game.canonical_name}</p>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          {game.playing_time && (
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" /> {game.playing_time}min
+                            </span>
+                          )}
+                          {game.min_players && game.max_players && (
+                            <span>{game.min_players}-{game.max_players}p</span>
+                          )}
+                        </div>
+                      </div>
+                      {game.is_best && (
+                        <Badge variant="secondary" className="text-xs">Best</Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-between pt-4">
+              <Button 
+                variant="outline" 
+                onClick={() => setStep(2)}
+                className="rounded-full gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back
+              </Button>
+              <Button 
+                onClick={() => setStep(4)} 
+                disabled={!canProceedStep3}
+                className="rounded-full gap-2"
+                data-testid="step3-next-btn"
+              >
+                Next <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Step 4: Review & Create */}
+      {step === 4 && (
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              <Check className="h-5 w-5" /> Review & Create
+            </CardTitle>
+            <CardDescription>
+              Review your session details before creating
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Summary */}
+            <div className="space-y-4">
+              <div className="p-4 rounded-lg bg-secondary/50">
+                <p className="text-sm text-muted-foreground">Group</p>
+                <p className="font-medium text-foreground">
+                  {groups.find(g => g.id === selectedGroup)?.name}
+                </p>
+              </div>
+              
+              <div className="p-4 rounded-lg bg-secondary/50">
+                <p className="text-sm text-muted-foreground">Date</p>
+                <p className="font-medium text-foreground">
+                  {dateSelectionType === 'fixed' 
+                    ? (fixedDate ? format(fixedDate, "PPP") : 'Not set')
+                    : `Poll with ${dateOptions.filter(o => o.date).length} options`}
+                </p>
+              </div>
+              
+              <div className="p-4 rounded-lg bg-secondary/50">
+                <p className="text-sm text-muted-foreground">Game</p>
+                <p className="font-medium text-foreground">
+                  {gameSelectionType === 'fixed' 
+                    ? (availableGames.find(g => g.id === fixedGameId)?.canonical_name || 'Not set')
+                    : `Poll with ${selectedGameIds.length} options`}
+                </p>
+              </div>
+            </div>
+
+            {/* Optional Deadline */}
+            <div className="space-y-2">
+              <Label>Response Deadline (Optional)</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !deadline && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {deadline ? format(deadline, "PPP") : "No deadline"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={deadline}
+                    onSelect={setDeadline}
+                    disabled={(date) => date < new Date()}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            <div className="flex justify-between pt-4">
+              <Button 
+                variant="outline" 
+                onClick={() => setStep(3)}
+                className="rounded-full gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back
+              </Button>
+              <Button 
+                onClick={handleSubmit}
+                disabled={creating}
+                className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
+                data-testid="create-session-submit-btn"
+              >
+                {creating ? 'Creating...' : 'Create Session'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+export default CreateSessionPage;
