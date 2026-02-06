@@ -1,0 +1,40 @@
+kind: pipeline
+type: docker
+name: backend-ci
+
+trigger:
+  branch:
+    - ci  # pipeline attiva solo sul branch ci
+
+steps:
+  - name: backend-ci
+    image: python:3.11
+    environment:
+      VENV_PATH: venv
+    commands:
+      - chmod +x cicd/backend_ci.sh
+      - cicd/backend_ci.sh
+
+
+kind: pipeline
+type: docker
+name: backend-cd-coll
+
+trigger:
+  branch:
+    - development
+
+steps:
+  - name: deploy-backend
+    image: python:3.12-alpine
+    environment:
+      SSH_KEY:
+        from_secret: SSH_KEY_Coll
+    commands:
+      - apk add --no-cache openssh rsync sudo
+      - mkdir -p ~/.ssh
+      - echo "$SSH_KEY" > ~/.ssh/id_ed25519
+      - chmod 600 ~/.ssh/id_ed25519
+      - ssh -o StrictHostKeyChecking=no boardgame-coll@SERVER_DEPLOY "mkdir -p /opt/boardgame-hub-coll/backend"
+      - rsync -avz --delete ./ boardgame-coll@SERVER_DEPLOY:/tmp/backend_deploy
+      - ssh boardgame-coll@SERVER_DEPLOY "cd /tmp/backend_deploy && chmod +x cicd/deploy_backend.sh && ./cicd/deploy_backend.sh"
