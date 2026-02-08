@@ -3,11 +3,11 @@ type: docker
 name: backend-ci
 
 trigger:
-  event:
-    - push
-    - custom
   branch:
-    - ci  # pipeline attiva solo sul branch ci
+    - development
+  event:
+    - custom
+    - manual
 
 steps:
   - name: backend-ci
@@ -17,15 +17,26 @@ steps:
     commands:
       - chmod +x cicd/backend_ci.sh
       - cicd/backend_ci.sh
+    when:
+      status: [ success ]
 
+---
 
 kind: pipeline
 type: docker
 name: backend-cd-coll
 
+depends_on:
+  - backend-ci
+
 trigger:
   branch:
     - development
+  event: 
+    - custom
+  params:
+    DEPLOY = true
+  
 
 steps:
   - name: deploy-backend
