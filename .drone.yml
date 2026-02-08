@@ -3,6 +3,9 @@ type: docker
 name: backend-ci
 
 trigger:
+  event:
+    - push
+    - custom
   branch:
     - ci  # pipeline attiva solo sul branch ci
 
