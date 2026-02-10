@@ -17,6 +17,7 @@ steps:
     commands:
       - pwd
       - ls -lrta
+      - ls -lrta cicd
       - chmod +x cicd/backend_ci.sh
       - cicd/backend_ci.sh
     when:
