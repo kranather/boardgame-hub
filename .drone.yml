@@ -15,11 +15,8 @@ steps:
     environment:
       VENV_PATH: venv
     commands:
-      - pwd
-      - ls -lrta
-      - ls -lrta cicd
-      - chmod +x cicd/backend_ci.sh
-      - cicd/backend_ci.sh
+      - chmod +x cicd/backend-ci.sh
+      - cicd/backend-ci.sh
     when:
       status: [ success ]
 
