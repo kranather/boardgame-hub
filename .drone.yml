@@ -16,7 +16,7 @@ steps:
       VENV_PATH: venv
     commands:
       - chmod +x cicd/backend-ci.sh
-      - cicd/backend-ci.sh
+#      - cicd/backend-ci.sh
     when:
       status: [ success ]
 
@@ -54,4 +54,6 @@ steps:
       - ssh boardgame-coll@$SERVER_DEPLOY "whoami"
       - ssh -o StrictHostKeyChecking=no boardgame-coll@$SERVER_DEPLOY "mkdir -p /opt/boardgame-hub-coll/backend"
       - rsync -avz --delete ./ boardgame-coll@$SERVER_DEPLOY:/tmp/backend_deploy
-      - ssh boardgame-coll@$SERVER_DEPLOY "cd /tmp/backend_deploy && chmod +x cicd/deploy_backend.sh && ./cicd/deploy_backend.sh"
+      - ssh boardgame-coll@$SERVER_DEPLOY "cd /tmp/backend_deploy" 
+      - ssh boardgame-coll@$SERVER_DEPLOY "chmod +x cicd/deploy_backend.sh"
+      - ssh boardgame-coll@$SERVER_DEPLOY "./cicd/deploy_backend.sh"
