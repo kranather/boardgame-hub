@@ -16,7 +16,7 @@ steps:
       VENV_PATH: venv
     commands:
       - chmod +x cicd/backend-ci.sh
-#      - cicd/backend-ci.sh
+      - cicd/backend-ci.sh
     when:
       status: [ success ]
 
