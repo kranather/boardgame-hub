@@ -40,23 +40,24 @@ trigger:
 
 steps:
   - name: deploy-backend
-    image: python:3.12-alpine
-    environment:
-      SSH_KEY:
+    image: appleboy/drone-ssh
+    settings:
+      host: 192.168.1.104
+      username: boardgame-coll
+      key:
         from_secret: SSH_KEY_Coll
-      SERVER_DEPLOY: 192.168.1.104
-    commands:
-      - apk add --no-cache openssh rsync sudo
-      - mkdir -p ~/.ssh
-      - echo "$SSH_KEY" > ~/.ssh/id_ed25519
-      - chmod 600 ~/.ssh/id_ed25519
-      - ssh-keyscan -H $SERVER_DEPLOY >> ~/.ssh/known_hosts
-      - ssh boardgame-coll@$SERVER_DEPLOY "whoami"
-      - ssh -o StrictHostKeyChecking=no boardgame-coll@$SERVER_DEPLOY "mkdir -p /opt/boardgame-hub-coll/backend"
-      - rsync -avz --delete ./ boardgame-coll@$SERVER_DEPLOY:/tmp/backend_deploy
-      - ssh boardgame-coll@$SERVER_DEPLOY 'sudo ls /root'
-      - ssh boardgame-coll@$SERVER_DEPLOY "/bin/bash -c 'chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh && /tmp/backend_deploy/cicd/deploy_backend.sh'"
-      # - ssh -v boardgame-coll@$SERVER_DEPLOY /bin/bash -c "ls -l /tmp/backend_deploy/cicd"
-      # - ssh -v boardgame-coll@$SERVER_DEPLOY 'chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh'
-      # - ssh -v boardgame-coll@$SERVER_DEPLOY '/tmp/backend_deploy/cicd/deploy_backend.sh'
+      port: 22
+      script:
+        # Crea la cartella se manca (ora sul server, senza mkdir locale)
+        - mkdir -p /opt/boardgame-hub-coll/backend
+
+        # Copia i file con rsync
+        - rsync -avz --delete ./ /tmp/backend_deploy
+
+        # Visualizza la directory per debug
+        - ls -l /tmp/backend_deploy/cicd
+
+        # Esegui lo script di deploy
+        - chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh
+        - /tmp/backend_deploy/cicd/deploy_backend.sh
 
