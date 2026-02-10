@@ -2,6 +2,10 @@
 set -e
 echo "=== Backend CI Started ==="
 
+pwd
+
+cd backend
+
 # 1️⃣ Creazione virtualenv
 python -m venv "$VENV_PATH"
 source "$VENV_PATH/bin/activate"
