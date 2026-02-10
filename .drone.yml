@@ -50,7 +50,7 @@ steps:
       - mkdir -p ~/.ssh
       - echo "$SSH_KEY" > ~/.ssh/id_ed25519
       - chmod 600 ~/.ssh/id_ed25519
-      - ssh -o StrictHostKeyChecking=no boardgame-coll@$SERVER_DEPLOY "mkdir -p /opt/boardgame-hub-coll/backend"
       - ssh boardgame-coll@$SERVER_DEPLOY "whoami"
+      - ssh -o StrictHostKeyChecking=no boardgame-coll@$SERVER_DEPLOY "mkdir -p /opt/boardgame-hub-coll/backend"
       - rsync -avz --delete ./ boardgame-coll@$SERVER_DEPLOY:/tmp/backend_deploy
       - ssh boardgame-coll@$SERVER_DEPLOY "cd /tmp/backend_deploy && chmod +x cicd/deploy_backend.sh && ./cicd/deploy_backend.sh"
