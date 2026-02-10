@@ -46,7 +46,7 @@ steps:
         from_secret: SSH_KEY_Coll
       SERVER_DEPLOY: 192.168.1.104
     commands:
-      - echo "SERVER_DEPLOY=$SERVER_DEPLOY"
+      - whoami
       - apk add --no-cache openssh rsync sudo
       - mkdir -p ~/.ssh
       - echo "$SSH_KEY" > ~/.ssh/id_ed25519
