@@ -6,7 +6,7 @@ trigger:
   branch:
     - development
   event:
-    - manual
+    - custom
 
 steps:
   - name: deploy-backend
