@@ -1,42 +1,13 @@
 kind: pipeline
 type: docker
-name: backend-ci
+name: backend-cd
 
 trigger:
   branch:
     - development
   event:
-    - custom
+    - push
     - manual
-
-steps:
-  - name: backend-ci
-    image: python:3.11
-    environment:
-      VENV_PATH: venv
-    commands:
-      - chmod +x cicd/backend-ci.sh
-      - cicd/backend-ci.sh
-    when:
-      status: [ success ]
-
----
-
-kind: pipeline
-type: docker
-name: backend-cd-coll
-
-depends_on:
-  - backend-ci
-
-trigger:
-  branch:
-    - development
-  event: 
-    - custom
-  params:
-    DEPLOY = true
-  
 
 steps:
   - name: deploy-backend
@@ -48,16 +19,22 @@ steps:
         from_secret: SSH_KEY_Coll
       port: 22
       script:
-        # Crea la cartella se manca (ora sul server, senza mkdir locale)
+        # Copia i file necessari sul server
         - mkdir -p /opt/boardgame-hub-coll/backend
+        - rsync -av --delete ./src /opt/boardgame-hub-coll/backend
+        - rsync -av --delete ./static /opt/boardgame-hub-coll/backend
+        - rsync -av --delete ./requirements.txt /opt/boardgame-hub-coll/backend
 
-        # Copia i file con rsync
-        - rsync -avz --delete ./ /tmp/backend_deploy
+        # Virtualenv e pip sul server
+        - |
+          cd /opt/boardgame-hub-coll/backend
+          if [ ! -d venv ]; then
+            python3 -m venv venv
+          fi
+          source venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements.txt
 
-        # Visualizza la directory per debug
-        - ls -l /tmp/backend_deploy/cicd
-
-        # Esegui lo script di deploy
-        - chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh
-        - /tmp/backend_deploy/cicd/deploy_backend.sh
-
+        # Ora esegue solo il deploy systemd
+        - chmod +x ./cicd/deploy_systemd.sh
+        - ./cicd/deploy_systemd.sh

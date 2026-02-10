@@ -7,44 +7,20 @@ SERVICE_FILE=/etc/systemd/system/${SERVICE_NAME}.service
 PORT=8002
 USER=boardgame-coll
 
-echo "=== Backend CD started ==="
+echo "=== Deploy systemd started ==="
 
-# 0 Check existance of deploy folder
-echo "Ensuring deploy path exists"
-if [ ! -d "$DEPLOY_PATH" ]; then
-  sudo mkdir -p "$DEPLOY_PATH"
-  sudo chown $USER:$USER "$DEPLOY_PATH"
-fi
-
-# 1️⃣ Stop servizio se esiste
+# Stop del servizio se esiste
 if systemctl list-unit-files | grep -q "^${SERVICE_NAME}"; then
   echo "Stopping existing service"
   sudo systemctl stop "$SERVICE_NAME"
 fi
 
-# 2️⃣ Deploy codice
-echo "Deploying backend files"
-rsync -av --delete \
-  --exclude '.git' \
-  --exclude '__pycache__' \
-  ./ "$DEPLOY_PATH"
-
-# 3️⃣ Virtualenv
-if [ ! -d "$DEPLOY_PATH/venv" ]; then
-  echo "Creating virtualenv"
-  python3 -m venv "$DEPLOY_PATH/venv"
-fi
-
-source "$DEPLOY_PATH/venv/bin/activate"
-pip install --upgrade pip
-pip install -r "$DEPLOY_PATH/requirements.txt"
-
-# 4️⃣ Crea service se manca
+# Crea service se manca
 if [ ! -f "$SERVICE_FILE" ]; then
   echo "Creating systemd service"
   sudo tee "$SERVICE_FILE" > /dev/null <<EOF
 [Unit]
-Description=Boardgame Hub Backend - Coll
+Description=Boardgame Hub Backend
 After=network.target
 
 [Service]
@@ -63,8 +39,7 @@ EOF
   sudo systemctl enable "$SERVICE_NAME"
 fi
 
-# 5️⃣ Start servizio
-echo "Starting service on port $PORT"
+# Start del servizio
 sudo systemctl start "$SERVICE_NAME"
 
-echo "=== Backend CD finished ==="
+echo "=== Deploy systemd finished ==="
