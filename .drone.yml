@@ -44,6 +44,7 @@ steps:
     environment:
       SSH_KEY:
         from_secret: SSH_KEY_Coll
+      SERVER_DEPLOY: 192.168.1.104
     commands:
       - apk add --no-cache openssh rsync sudo
       - mkdir -p ~/.ssh
