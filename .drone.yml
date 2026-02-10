@@ -6,7 +6,6 @@ trigger:
   branch:
     - development
   event:
-    - push
     - manual
 
 steps:
