@@ -16,9 +16,7 @@ if systemctl list-unit-files | grep -q "^${SERVICE_NAME}"; then
 fi
 
 cd $DEPLOY_PATH
-if [ ! -d "$DEPLOY_PATH/venv" ]; then
-  python3 -m venv venv
-fi
+python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
