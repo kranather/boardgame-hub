@@ -1,9 +1,9 @@
 #!/bin/bash
 set -e
 
-SERVICE_NAME=backend-coll
+SERVICE_NAME=boardgame-coll
 DEPLOY_PATH=/opt/boardgame-hub-coll/backend
-SERVICE_FILE=/etc/systemd/system/boardgame-coll.service
+SERVICE_FILE=/etc/systemd/system/${SERVICE_NAME}.service
 PORT=8002
 USER=boardgame-coll
 
