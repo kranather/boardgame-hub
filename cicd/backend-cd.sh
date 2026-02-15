@@ -21,7 +21,7 @@ if [ ! -d "$DEPLOY_PATH/venv" ]; then
 fi
 source venv/bin/activate
 pip install --upgrade pip
-pip install uvicorn
+pip install -r requirements.txt
 
 # Crea service se manca
 if [ ! -f "$SERVICE_FILE" ]; then

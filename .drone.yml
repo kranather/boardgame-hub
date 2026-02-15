@@ -28,6 +28,7 @@ steps:
       - $VENV_PATH/bin/pip install -r requirements.txt
       - $VENV_PATH/bin/python -m compileall -b -f .
       - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
+      - cp /backend/requirements.txt /deploy
       - ls /deploy
       # - touch /deploy/cicca.pyc
       # - ls /deploy
