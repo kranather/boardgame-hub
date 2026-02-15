@@ -22,15 +22,15 @@ steps:
     environment:
       VENV_PATH: venv
     commands:
-      # - cd backend
-      # - python -m venv "$VENV_PATH"
-      # - $VENV_PATH/bin/pip install --upgrade pip
-      # - $VENV_PATH/bin/pip install -r requirements.txt
-      # - $VENV_PATH/bin/python -m compileall -b -f .
-      # - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
-      # - ls /deploy
-      - touch /deploy/cicca.pyc
+      - cd backend
+      - python -m venv "$VENV_PATH"
+      - $VENV_PATH/bin/pip install --upgrade pip
+      - $VENV_PATH/bin/pip install -r requirements.txt
+      - $VENV_PATH/bin/python -m compileall -b -f .
+      - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
       - ls /deploy
+      # - touch /deploy/cicca.pyc
+      # - ls /deploy
 
   - name: backend-cd
     image: alpine:3.19
@@ -54,11 +54,11 @@ steps:
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ls -lra /deploy
-      # Crea la cartella se manca (ora sul server, senza mkdir locale)
-      # - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
+      - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       - ls -lra
       - pwd
+      - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
       # - bash deploy_backend.sh
       # Copia i file con rsync
       # - rsync -avz --delete ./ /deploy

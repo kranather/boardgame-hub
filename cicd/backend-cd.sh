@@ -27,7 +27,7 @@ After=network.target
 User=$USER
 Group=$USER
 WorkingDirectory=$DEPLOY_PATH
-ExecStart=$DEPLOY_PATH/venv/bin/uvicorn src.main:app --host 0.0.0.0 --port $PORT
+ExecStart=$DEPLOY_PATH/venv/bin/uvicorn server:app --host 0.0.0.0 --port $PORT
 Restart=always
 Environment=PYTHONUNBUFFERED=1
 
