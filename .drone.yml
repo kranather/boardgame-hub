@@ -45,9 +45,14 @@ steps:
     environment:
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
+      MONGO_URL: mongodb://localhost:27017
+      MONGO_DB_NAME: boardgame_hub_coll
+      CORS_ORIGINS: http://192.168.1.104:3001
       DEPLOY_FOLDER: /opt/boardgame-hub-coll/backend
-      SSH_KEY:
+      SSH_KEY: 
         from_secret: SSH_KEY_Coll
+        from_secret: BGG_TOKEN
+        from_secret: JWT_SECRET
     commands:
       - apk add --no-cache bash openssh
       - mkdir -p ~/.ssh
@@ -56,16 +61,15 @@ steps:
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ls -lra /deploy
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
+      - cat > /deploy/.env <<EOF
+        MONGO_URL=$MONGO_URL
+        DB_NAME=$MONGO_DB_NAME
+        JWT_SECRET=$JWT_SECRET
+        CORS_ORIGINS=$CORS_ORIGINS
+        BGG_API_TOKEN=$BGG_TOKEN
+        EOF
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       - ls -lra
       - pwd
       - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
-      # - bash deploy_backend.sh
-      # Copia i file con rsync
-      # - rsync -avz --delete ./ /deploy
-      # Visualizza la directory per debug
-      # - ls -l /tmp/backend_deploy/cicd
-      # Esegui lo script di deploy
-      # - chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh
-      # - /tmp/backend_deploy/cicd/deploy_backend.sh
 
