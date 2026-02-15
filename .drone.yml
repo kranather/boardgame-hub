@@ -34,6 +34,8 @@ steps:
 
   - name: backend-cd
     image: alpine:3.19
+    depends_on:
+      - backend-ci   # ← questo assicura che parta solo dopo
     volumes:
       - name: deploy_artifacts
         path: /deploy
@@ -53,7 +55,7 @@ steps:
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ls -lra /deploy
       # Crea la cartella se manca (ora sul server, senza mkdir locale)
-      - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
+      # - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       - ls -lra
       - pwd
