@@ -22,57 +22,57 @@ steps:
     environment:
       VENV_PATH: venv
     commands:
-      #- chmod +x cicd/backend-ci.sh
-      #- cicd/backend-ci.sh
-      - cd backend
-      - python -m venv "$VENV_PATH"
-      #- . "$VENV_PATH/bin/activate"
-      - $VENV_PATH/bin/pip install --upgrade pip
-      - $VENV_PATH/bin/pip install -r requirements.txt
-      - $VENV_PATH/bin/python -m compileall -b -f .
-      - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
-      - ls /deploy
+      # - cd backend
+      # - python -m venv "$VENV_PATH"
+      # - $VENV_PATH/bin/pip install --upgrade pip
+      # - $VENV_PATH/bin/pip install -r requirements.txt
+      # - $VENV_PATH/bin/python -m compileall -b -f .
+      # - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
+      # - ls /deploy
+      - touch cicca.pyc /deploy
     when:
       status: [ success ]
 
-# ---
+---
 
-# kind: pipeline
-# type: docker
-# name: backend-cd-coll
+kind: pipeline
+type: docker
+name: backend-cd-coll
 
-# depends_on:
-#   - backend-ci
+depends_on:
+  - backend-ci
 
-# trigger:
-#   branch:
-#     - development
-#   event: 
-#     - custom
-#   params:
-#     DEPLOY = true
+trigger:
+  branch:
+    - development
+  event: 
+    - custom
+  params:
+    DEPLOY = true
   
 
-# steps:
-#   - name: deploy-backend
-#     image: appleboy/drone-ssh
-#     settings:
-#       host: 192.168.1.104
-#       username: boardgame-coll
-#       key:
-#         from_secret: SSH_KEY_Coll
-#       port: 22
-#       script:
-#         # Crea la cartella se manca (ora sul server, senza mkdir locale)
-#         - mkdir -p /opt/boardgame-hub-coll/backend
-
-#         # Copia i file con rsync
-#         - rsync -avz --delete ./ /tmp/backend_deploy
-
-#         # Visualizza la directory per debug
-#         - ls -l /tmp/backend_deploy/cicd
-
-#         # Esegui lo script di deploy
-#         - chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh
-#         - /tmp/backend_deploy/cicd/deploy_backend.sh
+steps:
+  - name: deploy-backend
+    image: alpine:3.19
+    volumes:
+      - name: deploy_artifacts
+        path: /deploy
+    environment:
+      SERVER: 192.168.1.104
+      USERNAME: boardgame-coll
+      DEPLOY_FOLDER: /opt/boardgame-hub-coll/backend
+      SSH_KEY:
+        from_secret: SSH_KEY_Coll
+    commands:
+      - ls -lra /deploy
+      # Crea la cartella se manca (ora sul server, senza mkdir locale)
+      - mkdir -p $DEPLOY_FOLDER
+      - scp -r /deploy/* $USERNAME@$SERVER:$FOLDER_DEPLOY/
+      # Copia i file con rsync
+      # - rsync -avz --delete ./ /deploy
+      # Visualizza la directory per debug
+      # - ls -l /tmp/backend_deploy/cicd
+      # Esegui lo script di deploy
+      # - chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh
+      # - /tmp/backend_deploy/cicd/deploy_backend.sh
 
