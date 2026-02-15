@@ -26,11 +26,11 @@ steps:
       #- cicd/backend-ci.sh
       - cd backend
       - python -m venv "$VENV_PATH"
-      - . "$VENV_PATH/bin/activate"
-      - pip install --upgrade pip
-      - pip install -r requirements.txt
-      - mkdir -p ../deploy
-      - python -m compileall -b -f -d /deploy .
+      #- . "$VENV_PATH/bin/activate"
+      - $VENV_PATH/bin/pip install --upgrade pip
+      - $VENV_PATH/bin/pip install -r requirements.txt
+      - $VENV_PATH/bin/python -m compileall -b -f .
+      - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
       - ls /deploy
     when:
       status: [ success ]
