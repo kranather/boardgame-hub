@@ -57,10 +57,12 @@ steps:
       - apk add --no-cache bash openssh
       - mkdir -p ~/.ssh
       #- echo "$SSH_KEY_Coll" > ~/.ssh/id_rsa
-      - printf "%s" "$SSH_KEY_Coll" > ~/.ssh/id_rsa
+      #- printf "%s" "$SSH_KEY_Coll" > ~/.ssh/id_rsa
+      - echo "$SSH_KEY_Coll" | tr -d '\r' > ~/.ssh/id_rsa
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
-      - cat -A ~/.ssh/id_rsa
+      - ls -l ~/.ssh/id_rsa
+      - head -n 5 ~/.ssh/id_rsa
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
       - cat > /deploy/.env <<EOF
         MONGO_URL=$MONGO_URL
