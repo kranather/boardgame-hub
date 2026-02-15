@@ -33,7 +33,7 @@ steps:
       - ls /deploy
 
   - name: backend-cd
-    image: bash:5.2
+    image: alpine:3.19
     volumes:
       - name: deploy_artifacts
         path: /deploy
@@ -46,8 +46,7 @@ steps:
       SSH_KEY:
         from_secret: SSH_KEY_Coll
     commands:
-      - apt-get update
-      - apt-get install -y openssh-client
+      - apk add --no-cache bash openssh
       - mkdir -p ~/.ssh
       - echo "$SSH_KEY" > ~/.ssh/id_rsa
       - chmod 600 ~/.ssh/id_rsa
@@ -56,6 +55,9 @@ steps:
       # Crea la cartella se manca (ora sul server, senza mkdir locale)
       - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
+      - ls -lra
+      - pwd
+      # - bash deploy_backend.sh
       # Copia i file con rsync
       # - rsync -avz --delete ./ /deploy
       # Visualizza la directory per debug
