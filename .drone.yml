@@ -74,7 +74,7 @@ steps:
         echo "JWT_SECRET=$JWT_SECRET" >> /deploy/.env
         echo "CORS_ORIGINS=$CORS_ORIGINS" >> /deploy/.env
         echo "BGG_API_TOKEN=$BGG_TOKEN" >> /deploy/.env
-      - ls -lra /deploy
+      # - ls -lra /deploy
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       - ls -lra
       - pwd
