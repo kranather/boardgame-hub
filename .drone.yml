@@ -60,7 +60,7 @@ steps:
       - printf "%s" "$SSH_KEY_Coll" > ~/.ssh/id_rsa
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
-      - ls -lra /deploy
+      - cat -A ~/.ssh/id_rsa
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
       - cat > /deploy/.env <<EOF
         MONGO_URL=$MONGO_URL
@@ -69,6 +69,7 @@ steps:
         CORS_ORIGINS=$CORS_ORIGINS
         BGG_API_TOKEN=$BGG_TOKEN
         EOF
+      - ls -lra /deploy
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       - ls -lra
       - pwd
