@@ -15,6 +15,14 @@ if systemctl list-unit-files | grep -q "^${SERVICE_NAME}"; then
   sudo systemctl stop "$SERVICE_NAME"
 fi
 
+cd $DEPLOY_PATH
+if [ ! -d "$DEPLOY_PATH/venv" ]; then
+  python3 -m venv venv
+fi
+source venv/bin/activate
+pip install --upgrade pip
+pip install uvicorn
+
 # Crea service se manca
 if [ ! -f "$SERVICE_FILE" ]; then
   echo "Creating systemd service"
