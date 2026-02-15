@@ -1,39 +1,78 @@
 kind: pipeline
 type: docker
-name: backend-cd
+name: backend-ci
+
+volumes:
+  - name: deploy_artifacts
+    temp: {}
 
 trigger:
   branch:
     - development
   event:
     - custom
+    - manual
 
 steps:
-  - name: deploy-backend
-    image: appleboy/drone-ssh
-    settings:
-      host: 192.168.1.104
-      username: boardgame-coll
-      key:
-        from_secret: SSH_KEY_Coll
-      port: 22
-      script:
-        # Copia i file necessari sul server
-        - mkdir -p /opt/boardgame-hub-coll/backend
-        - rsync -av --delete ./src /opt/boardgame-hub-coll/backend
-        - rsync -av --delete ./static /opt/boardgame-hub-coll/backend
-        - rsync -av --delete ./requirements.txt /opt/boardgame-hub-coll/backend
+  - name: backend-ci
+    image: python:3.12.3
+    volumes:
+      - name: deploy_artifacts
+        path: /deploy
+    environment:
+      VENV_PATH: venv
+    commands:
+      #- chmod +x cicd/backend-ci.sh
+      #- cicd/backend-ci.sh
+      - cd backend
+      - python -m venv "$VENV_PATH"
+      - source "$VENV_PATH/bin/activate"
+      - pip install --upgrade pip
+      - pip install -r requirements.txt
+      - mkdir -p ../deploy
+      - python -m compileall -b -f -d /deploy .
+      - ls /deploy
+    when:
+      status: [ success ]
 
-        # Virtualenv e pip sul server
-        - |
-          cd /opt/boardgame-hub-coll/backend
-          if [ ! -d venv ]; then
-            python3 -m venv venv
-          fi
-          source venv/bin/activate
-          pip install --upgrade pip
-          pip install -r requirements.txt
+---
 
-        # Ora esegue solo il deploy systemd
-        - chmod +x ./cicd/deploy_systemd.sh
-        - ./cicd/deploy_systemd.sh
+# kind: pipeline
+# type: docker
+# name: backend-cd-coll
+
+# depends_on:
+#   - backend-ci
+
+# trigger:
+#   branch:
+#     - development
+#   event: 
+#     - custom
+#   params:
+#     DEPLOY = true
+  
+
+# steps:
+#   - name: deploy-backend
+#     image: appleboy/drone-ssh
+#     settings:
+#       host: 192.168.1.104
+#       username: boardgame-coll
+#       key:
+#         from_secret: SSH_KEY_Coll
+#       port: 22
+#       script:
+#         # Crea la cartella se manca (ora sul server, senza mkdir locale)
+#         - mkdir -p /opt/boardgame-hub-coll/backend
+
+#         # Copia i file con rsync
+#         - rsync -avz --delete ./ /tmp/backend_deploy
+
+#         # Visualizza la directory per debug
+#         - ls -l /tmp/backend_deploy/cicd
+
+#         # Esegui lo script di deploy
+#         - chmod +x /tmp/backend_deploy/cicd/deploy_backend.sh
+#         - /tmp/backend_deploy/cicd/deploy_backend.sh
+
