@@ -30,33 +30,16 @@ steps:
       # - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
       # - ls /deploy
       - touch cicca.pyc /deploy
-    when:
-      status: [ success ]
+      - ls /deploy
 
----
-
-kind: pipeline
-type: docker
-name: backend-cd-coll
-
-depends_on:
-  - backend-ci
-
-trigger:
-  branch:
-    - development
-  event: 
-    - custom
-  params:
-    DEPLOY = true
-  
-
-steps:
-  - name: deploy-backend
+  - name: backend-cd
     image: alpine:3.19
     volumes:
       - name: deploy_artifacts
         path: /deploy
+    when:
+      params:
+        DEPLOY: true
     environment:
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
