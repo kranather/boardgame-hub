@@ -56,7 +56,8 @@ steps:
     commands:
       - apk add --no-cache bash openssh
       - mkdir -p ~/.ssh
-      - echo "$SSH_KEY_Coll" > ~/.ssh/id_rsa
+      #- echo "$SSH_KEY_Coll" > ~/.ssh/id_rsa
+      - printf "%s" "$SSH_KEY_Coll" > ~/.ssh/id_rsa
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ls -lra /deploy
