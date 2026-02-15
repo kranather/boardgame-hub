@@ -62,19 +62,13 @@ steps:
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
-      - bash -c 'cat > /deploy/.env <<EOF
-        MONGO_URL=$MONGO_URL
-        DB_NAME=$MONGO_DB_NAME
-        JWT_SECRET=$JWT_SECRET
-        CORS_ORIGINS=$CORS_ORIGINS
-        BGG_API_TOKEN=$BGG_TOKEN
-        EOF'
-      # - |
-      #   echo "MONGO_URL=$MONGO_URL" > /deploy/.env
-      #   echo "DB_NAME=$MONGO_DB_NAME" >> /deploy/.env
-      #   echo "JWT_SECRET=$JWT_SECRET" >> /deploy/.env
-      #   echo "CORS_ORIGINS=$CORS_ORIGINS" >> /deploy/.env
-      #   echo "BGG_API_TOKEN=$BGG_TOKEN" >> /deploy/.env
+      - sh -c 'printf "%s\n" \
+        "MONGO_URL=$MONGO_URL" \
+        "DB_NAME=$MONGO_DB_NAME" \
+        "JWT_SECRET=$JWT_SECRET" \
+        "CORS_ORIGINS=$CORS_ORIGINS" \
+        "BGG_API_TOKEN=$BGG_TOKEN" \
+        > /deploy/.env'
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       - ls -lra
       - pwd
