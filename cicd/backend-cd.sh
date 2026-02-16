@@ -1,5 +1,5 @@
 #!/bin/bash
-set -x
+set -euxo pipefail
 
 SERVICE_NAME=boardgame-coll
 DEPLOY_PATH=/opt/boardgame-hub-coll/backend
