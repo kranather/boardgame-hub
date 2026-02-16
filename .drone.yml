@@ -76,22 +76,13 @@ steps:
         BGG_API_TOKEN=$BGG_TOKEN
         EOF
       - ls -lra /deploy
-      #- cat /deploy/.env
+      - cat /deploy/.env
       - which scp
       # - scp -vvv -o StrictHostKeyChecking=no -r /deploy/* "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
       - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
-      # - ls -lra
-      # ## BEGIN - this is for testing
-      # - set -x
-      # - echo "USER=$USERNAME"
-      # - echo "SERVER=$SERVER"
-      # - which ssh
-      # - ssh -v $USERNAME@$SERVER "echo REMOTE_OK"
-      # ## END 
-      # - pwd
-      # - ls -l cicd/backend-cd.sh
+      - pwd
       # # - ssh -vvv -o StrictHostKeyChecking=no $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
-      # # - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
+      - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
       # - cat cicd/backend-cd.sh | ssh -o StrictHostKeyChecking=no $USERNAME@$SERVER 'bash -se'
 
 
