@@ -72,6 +72,7 @@ steps:
       - cat /deploy/.env
       - which scp
       - scp -B -vvv -r /deploy/. $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - echo "AFTER SCP"
       - pwd
       #- ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
 
