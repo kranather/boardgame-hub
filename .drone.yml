@@ -71,7 +71,7 @@ steps:
         EOF
       #- rsync -avz --delete /deploy/. $USERNAME@$SERVER:$DEPLOY_FOLDER
       - rsync -avz --delete "/deploy/." "$USERNAME@$SERVER:$DEPLOY_FOLDER"
-      - pwd
-      - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
-      #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
+      - echo "ciao"
+      #- ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
+      - cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
       #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
