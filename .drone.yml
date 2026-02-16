@@ -67,7 +67,7 @@ steps:
         "CORS_ORIGINS=$CORS_ORIGINS" \
         "BGG_API_TOKEN=$BGG_TOKEN" \
         > /deploy/.env'
-      #- ls -lra /deploy
+      - ls -lra /deploy
       #- cat /deploy/.env
       - which scp
       # - scp -vvv -o StrictHostKeyChecking=no -r /deploy/* "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
