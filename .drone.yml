@@ -55,6 +55,7 @@ steps:
         from_secret: JWT_SECRET
     commands:
       - apk add --no-cache bash openssh
+      - apk add --no-cache rsync
       - mkdir -p ~/.ssh
       - echo "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
       - chmod 600 ~/.ssh/id_rsa
@@ -71,7 +72,8 @@ steps:
       - ls -lra /deploy
       - cat /deploy/.env
       - which scp
-      - scp -B -vvv -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER
+      #- scp -B -vvv -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - rsync -avz --delete /deploy/ $USERNAME@$SERVER:$DEPLOY_FOLDER
       - echo "AFTER SCP"
       - pwd
       #- ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
