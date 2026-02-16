@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -x
 
 SERVICE_NAME=boardgame-coll
 DEPLOY_PATH=/opt/boardgame-hub-coll/backend
