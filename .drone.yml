@@ -69,8 +69,8 @@ steps:
         "CORS_ORIGINS=$CORS_ORIGINS" \
         "BGG_API_TOKEN=$BGG_TOKEN" \
         > /deploy/.env'
+      - ls -lra /deploy
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
-      - echo "EXIT CODE SCP=$?"
       - ls -lra
       ## BEGIN - this is for testing
       - set -x
@@ -81,6 +81,8 @@ steps:
       ## END 
       - pwd
       - ls -l cicd/backend-cd.sh
-      - ssh -vvv -o StrictHostKeyChecking=no $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
-      - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
+      # - ssh -vvv -o StrictHostKeyChecking=no $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
+      # - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
+      - cat cicd/backend-cd.sh | ssh -o StrictHostKeyChecking=no $USERNAME@$SERVER 'bash -se'
+
 
