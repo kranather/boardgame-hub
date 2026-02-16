@@ -69,9 +69,9 @@ steps:
         > /deploy/.env'
       - ls -lra /deploy
       - cat /deploy/.env
-      # - which scp
+      - which scp
       # - scp -vvv -o StrictHostKeyChecking=no -r /deploy/* "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
-      # - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
+      - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
       # - ls -lra
       # ## BEGIN - this is for testing
       # - set -x
