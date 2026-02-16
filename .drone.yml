@@ -70,6 +70,7 @@ steps:
         "BGG_API_TOKEN=$BGG_TOKEN" \
         > /deploy/.env'
       - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
+      - echo "EXIT CODE SCP=$?"
       - ls -lra
       ## BEGIN - this is for testing
       - set -x
@@ -79,6 +80,7 @@ steps:
       - ssh -v $USERNAME@$SERVER "echo REMOTE_OK"
       ## END 
       - pwd
+      - ls -l cicd/backend-cd.sh
       - ssh -vvv -o StrictHostKeyChecking=no $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
       - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
 
