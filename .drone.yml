@@ -69,11 +69,8 @@ steps:
         CORS_ORIGINS=$CORS_ORIGINS
         BGG_API_TOKEN=$BGG_TOKEN
         EOF
-      - ls -lra /deploy
-      - cat /deploy/.env
-      - which scp
       #- scp -B -vvv -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER
-      - rsync -avz --delete /deploy/ $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - rsync -avz --delete /deploy/. $USERNAME@$SERVER:$DEPLOY_FOLDER
       - echo "AFTER SCP"
       - pwd
       #- ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
