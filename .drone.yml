@@ -71,7 +71,7 @@ steps:
       - ls -lra /deploy
       - cat /deploy/.env
       - which scp
-      - scp -r /deploy/. $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - scp -o StrictHostKeyChecking=no -o BatchMode=yes -r /deploy/. $USERNAME@$SERVER:$DEPLOY_FOLDER
       - pwd
       # - ssh $USERNAME@$SERVER "bash -s" < cicd/backend-cd.sh
 
