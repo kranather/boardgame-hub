@@ -70,7 +70,7 @@ steps:
       - ls -lra /deploy
       - cat /deploy/.env
       - which scp
-      - scp -vvv -o StrictHostKeyChecking=no -r /deploy/. $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - scp -vvv -o StrictHostKeyChecking=no -r /deploy/* "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
       # - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       # - ls -lra
       # ## BEGIN - this is for testing
