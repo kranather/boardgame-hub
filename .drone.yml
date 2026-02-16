@@ -23,14 +23,12 @@ steps:
       VENV_PATH: venv
     commands:
       - cd backend
-      - python -m venv "$VENV_PATH"
-      - $VENV_PATH/bin/pip install --upgrade pip
-      - $VENV_PATH/bin/pip install -r requirements.txt
-      - $VENV_PATH/bin/python -m compileall -b -f .
-      - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
-      - find . -name "requirements.txt" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
-      - ls /deploy
-      # - touch /deploy/cicca.pyc
+      # - python -m venv "$VENV_PATH"
+      # - $VENV_PATH/bin/pip install --upgrade pip
+      # - $VENV_PATH/bin/pip install -r requirements.txt
+      # - $VENV_PATH/bin/python -m compileall -b -f .
+      # - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
+      # - find . -name "requirements.txt" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
       # - ls /deploy
 
   - name: backend-cd
@@ -71,7 +69,8 @@ steps:
         > /deploy/.env'
       - ls -lra /deploy
       - cat /deploy/.env
-      - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
+      - which scp
+      # - scp -r /deploy/* $USERNAME@$SERVER:$DEPLOY_FOLDER/
       # - ls -lra
       # ## BEGIN - this is for testing
       # - set -x
