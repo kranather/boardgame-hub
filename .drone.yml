@@ -61,17 +61,22 @@ steps:
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
-      - |
-        cat <<EOF > /deploy/.env
-        MONGO_URL=$MONGO_URL
-        DB_NAME=$MONGO_DB_NAME
-        JWT_SECRET=$JWT_SECRET
-        CORS_ORIGINS=$CORS_ORIGINS
-        BGG_API_TOKEN=$BGG_TOKEN
-        EOF
-      #- rsync -avz --delete "/deploy/" "$USERNAME@$SERVER:$DEPLOY_FOLDER"
+      # - |
+      #   cat <<EOF > /deploy/.env
+      #   MONGO_URL=$MONGO_URL
+      #   DB_NAME=$MONGO_DB_NAME
+      #   JWT_SECRET=$JWT_SECRET
+      #   CORS_ORIGINS=$CORS_ORIGINS
+      #   BGG_API_TOKEN=$BGG_TOKEN
+      #   EOF
+      - echo "MONGO_URL=$MONGO_URL" > /deploy/.env
+      - echo "DB_NAME=$MONGO_DB_NAME" >> /deploy/.env
+      - echo "JWT_SECRET=$JWT_SECRET" >> /deploy/.env
+      - echo "CORS_ORIGINS=$CORS_ORIGINS" >> /deploy/.env
+      - echo "BGG_API_TOKEN=$BGG_TOKEN" >> /deploy/.env
+      - rsync -avz --delete "/deploy/" "$USERNAME@$SERVER:$DEPLOY_FOLDER"
       - echo "ciao"
       - echo "ciao2"
-      #- ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
-      - cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
+      - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
+      #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
       #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
