@@ -59,14 +59,14 @@ steps:
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER"
       - ssh $USERNAME@$SERVER "mkdir $DEPLOY_FOLDER"
-      - |
-        {
-          echo "MONGO_URL=$MONGO_URL"
-          echo "DB_NAME=$MONGO_DB_NAME"
-          echo "JWT_SECRET=$JWT_SECRET"
-          echo "CORS_ORIGINS=$CORS_ORIGINS"
-          echo "BGG_API_TOKEN=$BGG_TOKEN"
-        } > /deploy/.env
+      - |-
+        cat <<EOF > /deploy/.env
+        MONGO_URL=$MONGO_URL
+        DB_NAME=$MONGO_DB_NAME
+        JWT_SECRET=$JWT_SECRET
+        CORS_ORIGINS=$CORS_ORIGINS
+        BGG_API_TOKEN=$BGG_TOKEN
+        EOF
       - echo "pwd"
       - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
       - pwd
