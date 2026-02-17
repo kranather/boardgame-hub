@@ -58,7 +58,7 @@ steps:
       - echo "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
-      - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
+      - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/."
       - |
         {
           echo "MONGO_URL=$MONGO_URL"
