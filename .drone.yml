@@ -72,9 +72,6 @@ steps:
       - ls /deploy
       - rsync -avz --delete /deploy/ "$USERNAME@$SERVER:$DEPLOY_FOLDER"
       - pwd
-      #- echo "Rsync completato"
-      - echo "ciao"
-      - echo "ciao2"
       #- ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
       #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
       #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
