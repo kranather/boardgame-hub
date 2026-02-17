@@ -61,14 +61,14 @@ steps:
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER/*"
-      # - |
-      #   cat <<EOF > /deploy/.env
-      #   MONGO_URL=$MONGO_URL
-      #   DB_NAME=$MONGO_DB_NAME
-      #   JWT_SECRET=$JWT_SECRET
-      #   CORS_ORIGINS=$CORS_ORIGINS
-      #   BGG_API_TOKEN=$BGG_TOKEN
-      #   EOF
+      - |
+        cat <<EOF > /deploy/.env
+        MONGO_URL=$MONGO_URL
+        DB_NAME=$MONGO_DB_NAME
+        JWT_SECRET=$JWT_SECRET
+        CORS_ORIGINS=$CORS_ORIGINS
+        BGG_API_TOKEN=$BGG_TOKEN
+        EOF
       - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" /deploy/ $USERNAME@$SERVER:$DEPLOY_FOLDER
       - echo "Rsync completato"
       #- rsync -avz --delete "/deploy/" "$USERNAME@$SERVER:$DEPLOY_FOLDER"
