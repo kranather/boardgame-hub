@@ -69,11 +69,12 @@ steps:
       #   CORS_ORIGINS=$CORS_ORIGINS
       #   BGG_API_TOKEN=$BGG_TOKEN
       #   EOF
-      - echo "MONGO_URL=$MONGO_URL" > /deploy/.env
-      - echo "DB_NAME=$MONGO_DB_NAME" >> /deploy/.env
-      - echo "JWT_SECRET=$JWT_SECRET" >> /deploy/.env
-      - echo "CORS_ORIGINS=$CORS_ORIGINS" >> /deploy/.env
-      - echo "BGG_API_TOKEN=$BGG_TOKEN" >> /deploy/.env
+      - |
+        printf "MONGO_URL=%s\n" "$MONGO_URL" > /deploy/.env
+        printf "DB_NAME=%s\n" "$MONGO_DB_NAME" >> /deploy/.env
+        printf "JWT_SECRET=%s\n" "$JWT_SECRET" >> /deploy/.env
+        printf "CORS_ORIGINS=%s\n" "$CORS_ORIGINS" >> /deploy/.env
+        printf "BGG_API_TOKEN=%s\n" "$BGG_TOKEN" >> /deploy/.env
       - rsync -avz --delete "/deploy/" "$USERNAME@$SERVER:$DEPLOY_FOLDER"
       - echo "ciao"
       - echo "ciao2"
