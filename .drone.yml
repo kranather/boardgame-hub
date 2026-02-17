@@ -59,14 +59,14 @@ steps:
       - chmod 600 ~/.ssh/id_rsa
       - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
       - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER"
-      - |
-        {
-          echo "MONGO_URL=$MONGO_URL"
-          echo "DB_NAME=$MONGO_DB_NAME"
-          echo "JWT_SECRET=$JWT_SECRET"
-          echo "CORS_ORIGINS=$CORS_ORIGINS"
-          echo "BGG_API_TOKEN=$BGG_TOKEN"
-        } > /deploy/.env
+      # - |
+      #   {
+      #     echo "MONGO_URL=$MONGO_URL"
+      #     echo "DB_NAME=$MONGO_DB_NAME"
+      #     echo "JWT_SECRET=$JWT_SECRET"
+      #     echo "CORS_ORIGINS=$CORS_ORIGINS"
+      #     echo "BGG_API_TOKEN=$BGG_TOKEN"
+      #   } > /deploy/.env
       - echo "pwd"
       - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
       - pwd
