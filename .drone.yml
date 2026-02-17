@@ -1,0 +1,14 @@
+kind: pipeline
+type: docker
+name: trigger-backend
+
+steps:
+  - name: trigger backend
+    image: drillster/drone-cli
+    environment:
+      DRONE_SERVER:
+        from_secret: https://drone.kranather.local
+      DRONE_TOKEN:
+        from_secret: pEu06SfxVQPRTZDd52EqYtecHHx356RG
+    commands:
+      - drone build create --file cicd/.drone.backend.yml kranather/Bgg.Test.Ai development
