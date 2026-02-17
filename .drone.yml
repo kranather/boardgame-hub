@@ -70,7 +70,7 @@ steps:
         BGG_API_TOKEN=$BGG_TOKEN
         EOF
       #- rsync -avz --delete "/deploy/" "$USERNAME@$SERVER:$DEPLOY_FOLDER"
-      - ls /deploy
+      - ls "/deploy"
       - echo "ciao"
       - echo "ciao2"
       #- ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
