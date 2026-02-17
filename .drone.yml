@@ -38,8 +38,6 @@ steps:
     volumes:
       - name: deploy_artifacts
         path: /deploy
-    when:
-      expression: 'DEPLOY == "true"'
     environment:
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
@@ -70,8 +68,8 @@ steps:
         BGG_API_TOKEN=$BGG_TOKEN
         EOF
       - ls /deploy
-      - rsync -avz --delete /deploy/ "$USERNAME@$SERVER:$DEPLOY_FOLDER"
-      - pwd
+      # - rsync -avz --delete /deploy/ "$USERNAME@$SERVER:$DEPLOY_FOLDER"
+      # - pwd
       #- ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
       #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
       #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
