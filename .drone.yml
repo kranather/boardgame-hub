@@ -69,7 +69,8 @@ steps:
       #   CORS_ORIGINS=$CORS_ORIGINS
       #   BGG_API_TOKEN=$BGG_TOKEN
       #   EOF
-      
+      - rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" /deploy/ $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - echo "Rsync completato"
       #- rsync -avz --delete "/deploy/" "$USERNAME@$SERVER:$DEPLOY_FOLDER"
       - echo "ciao"
       - echo "ciao2"
