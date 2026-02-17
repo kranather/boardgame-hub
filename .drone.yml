@@ -67,6 +67,7 @@ steps:
           echo "CORS_ORIGINS=$CORS_ORIGINS"
           echo "BGG_API_TOKEN=$BGG_TOKEN"
         } > /deploy/.env
+      - echo "pwd"
       - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER/"
       - pwd
       - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
