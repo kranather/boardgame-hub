@@ -71,9 +71,7 @@ steps:
         EOF
       - ls /deploy
       - rsync -avz --delete /deploy/ "$USERNAME@$SERVER:$DEPLOY_FOLDER"
-      #- rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" /deploy/ $USERNAME@$SERVER:$DEPLOY_FOLDER
       - echo "Rsync completato"
-      
       - echo "ciao"
       - echo "ciao2"
       #- ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
