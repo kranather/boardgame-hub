@@ -42,10 +42,11 @@ WantedBy=multi-user.target
 EOF
 
   sudo systemctl daemon-reload
-  sudo systemctl enable "$SERVICE_NAME"
+  
 fi
 
 # Start del servizio
 sudo systemctl start "$SERVICE_NAME"
+sudo systemctl enable "$SERVICE_NAME"
 
 echo "=== Deploy systemd finished ==="
