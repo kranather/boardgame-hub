@@ -32,7 +32,7 @@ steps:
       # - ls /deploy
 
   - name: backend-cd
-    image: alpine:3.19
+    image: debian:12
     depends_on:
       - backend-ci   # ← questo assicura che parta solo dopo
     volumes:
@@ -52,23 +52,20 @@ steps:
       JWT_SECRET:
         from_secret: JWT_SECRET
     commands:
-      - apk add --no-cache bash openssh
-      - mkdir -p ~/.ssh
-      - echo "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
-      - chmod 600 ~/.ssh/id_rsa
-      - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
-      - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER"
-      - ssh $USERNAME@$SERVER "mkdir $DEPLOY_FOLDER"
-      - |
-        printf "%s\n" \
-          "MONGO_URL=$(printf %q "$MONGO_URL")" \
-          "DB_NAME=$(printf %q "$MONGO_DB_NAME")" \
-          "JWT_SECRET=$(printf %q "$JWT_SECRET")" \
-          "CORS_ORIGINS=$(printf %q "$CORS_ORIGINS")" \
-          "BGG_API_TOKEN=$(printf %q "$BGG_TOKEN")" \
-          > /deploy/.env
-      - echo "pwd"
-      - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
-      - pwd
-      - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
-      #- cat cicd/backend-cd.sh | ssh "$USERNAME@$SERVER" 'bash -se'
+        - apt-get update && apt-get install -y --no-install-recommends bash openssh-client rsync
+        - mkdir -p ~/.ssh
+        - echo "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+        - chmod 600 ~/.ssh/id_rsa
+        - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
+        - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER"
+        - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
+        - |
+          printf "%s\n" \
+            "MONGO_URL=$(printf %q "$MONGO_URL")" \
+            "DB_NAME=$(printf %q "$MONGO_DB_NAME")" \
+            "JWT_SECRET=$(printf %q "$JWT_SECRET")" \
+            "CORS_ORIGINS=$(printf %q "$CORS_ORIGINS")" \
+            "BGG_API_TOKEN=$(printf %q "$BGG_TOKEN")" \
+            > /deploy/.env
+        - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
+        - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
