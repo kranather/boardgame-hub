@@ -44,7 +44,7 @@ steps:
       MONGO_URL: mongodb://localhost:27017
       MONGO_DB_NAME: boardgame_hub_coll
       CORS_ORIGINS: http://192.168.1.104:3001
-      DEPLOY_FOLDER: /opt/boardgame-hub-coll/backend
+      DEPLOY_FOLDER: /opt/boardgame-hub-coll/backend/
       SSH_KEY: 
         from_secret: SSH_KEY_Coll
       BGG_TOKEN:
@@ -53,7 +53,6 @@ steps:
         from_secret: JWT_SECRET
     commands:
       - apk add --no-cache bash openssh
-      - apk add --no-cache rsync
       - mkdir -p ~/.ssh
       - echo "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
       - chmod 600 ~/.ssh/id_rsa
