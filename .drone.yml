@@ -61,11 +61,11 @@ steps:
       - ssh $USERNAME@$SERVER "mkdir $DEPLOY_FOLDER"
       - |
         printf "%s\n" \
-          "MONGO_URL=$MONGO_URL" \
-          "DB_NAME=$MONGO_DB_NAME" \
-          "JWT_SECRET=$JWT_SECRET" \
-          "CORS_ORIGINS=$CORS_ORIGINS" \
-          "BGG_API_TOKEN=$BGG_TOKEN" \
+          "MONGO_URL=$(printf %q "$MONGO_URL")" \
+          "DB_NAME=$(printf %q "$MONGO_DB_NAME")" \
+          "JWT_SECRET=$(printf %q "$JWT_SECRET")" \
+          "CORS_ORIGINS=$(printf %q "$CORS_ORIGINS")" \
+          "BGG_API_TOKEN=$(printf %q "$BGG_TOKEN")" \
           > /deploy/.env
       - echo "pwd"
       - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
