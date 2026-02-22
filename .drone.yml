@@ -19,6 +19,12 @@ trigger:
 steps:
   - name: backend-ci
     image: python:3.12.3
+
+    when:
+      environment:
+        COMPONENT:
+          - backend
+
     volumes:
       - name: deploy_artifacts
         path: /deploy
@@ -36,6 +42,12 @@ steps:
 
   - name: backend-cd
     image: debian:12
+
+    when:
+      environment:
+        COMPONENT:
+          - backend
+          
     depends_on:
       - backend-ci   # ← questo assicura che parta solo dopo
     volumes:
@@ -97,6 +109,11 @@ steps:
   - name: build-react
     image: node:18.20.8
 
+    when:
+      environment:
+        COMPONENT:
+          - frontend
+
     volumes:
       - name: artifacts
         path: /artifacts
@@ -120,6 +137,10 @@ steps:
   # 2. DEPLOY
   - name: deploy
     image: debian:12
+    when:
+      environment:
+        COMPONENT:
+          - frontend
     depends_on:
       - build-react
 
