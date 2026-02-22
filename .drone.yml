@@ -8,7 +8,7 @@ volumes:
 
 trigger:
   branch:
-    - development
+    - backend
   event:
     - custom
   
@@ -17,15 +17,10 @@ steps:
   - name: backend-ci
     image: python:3.12.3
 
-    when:
-      expression:
-        condition: $COMPONENT != "" && $COMPONENT == "backend"
-
     volumes:
       - name: deploy_artifacts
         path: /deploy
     environment:
-      COMPONENT: ""
       VENV_PATH: venv
     commands:
       - cd backend
@@ -40,17 +35,12 @@ steps:
   - name: backend-cd
     image: debian:12
 
-    when:
-      expression:
-        condition: $COMPONENT != "" && $COMPONENT == "backend"
-
     depends_on:
       - backend-ci   # ← questo assicura che parta solo dopo
     volumes:
       - name: deploy_artifacts
         path: /deploy
     environment:
-      COMPONENT: ""
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
       MONGO_URL: mongodb://localhost:27017
@@ -94,25 +84,18 @@ volumes:
   
 trigger:
   branch:
-    - development
+    - frontend
   event:
     - custom
 
 steps:
   # 1. BUILD
   - name: build-react
-    image: node:18.20.8    
-
-    when:
-      expression:
-        condition: $COMPONENT != "" && $COMPONENT == "frontend"
+    image: node:18.20.8
 
     volumes:
       - name: artifacts
         path: /artifacts
-
-    environment:
-      COMPONENT: ""
 
     commands:
       - cd frontend
@@ -133,9 +116,6 @@ steps:
   # 2. DEPLOY
   - name: deploy
     image: debian:12
-    when:
-      expression:
-        condition: $COMPONENT != "" && $COMPONENT == "frontend"
 
     depends_on:
       - build-react
@@ -145,7 +125,6 @@ steps:
         path: /artifacts
     
     environment:
-      COMPONENT: ""
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
       SSH_KEY: 
