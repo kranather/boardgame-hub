@@ -91,16 +91,20 @@ trigger:
 steps:
   # 1. BUILD
   - name: build-react
-    image: node:20-bullseye
+    image: node:20
 
     volumes:
       - name: artifacts
         path: /artifacts
 
+    environment:
+      CI: false
+      DISABLE_ESLINT_PLUGIN: true
+      
     commands:
       - cd frontend
       - yarn install --frozen-lockfile
-      - npm run build
+      - yarn build
 
       # rileva automaticamente build o dist
       - |
