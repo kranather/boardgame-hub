@@ -98,7 +98,6 @@ steps:
         path: /artifacts
 
     commands:
-      - npm install -g yarn      # install Yarn
       - cd frontend
       - yarn install --frozen-lockfile
       - npm run build
