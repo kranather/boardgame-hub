@@ -19,12 +19,13 @@ steps:
 
     when:
       expression:
-        condition: $COMPONENT == "backend"
+        condition: $COMPONENT != "" && $COMPONENT == "backend"
 
     volumes:
       - name: deploy_artifacts
         path: /deploy
     environment:
+      COMPONENT: ""
       VENV_PATH: venv
     commands:
       - cd backend
@@ -41,7 +42,7 @@ steps:
 
     when:
       expression:
-        condition: $COMPONENT == "backend"
+        condition: $COMPONENT != "" && $COMPONENT == "backend"
 
     depends_on:
       - backend-ci   # ← questo assicura che parta solo dopo
@@ -49,6 +50,7 @@ steps:
       - name: deploy_artifacts
         path: /deploy
     environment:
+      COMPONENT: ""
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
       MONGO_URL: mongodb://localhost:27017
@@ -95,22 +97,22 @@ trigger:
     - development
   event:
     - custom
-  environment:
-    COMPONENT:
-      - frontend
 
 steps:
   # 1. BUILD
   - name: build-react
-    image: node:18.20.8
+    image: node:18.20.8    
 
     when:
       expression:
-        condition: $COMPONENT == "frontend"
+        condition: $COMPONENT != "" && $COMPONENT == "frontend"
 
     volumes:
       - name: artifacts
         path: /artifacts
+
+    environment:
+      COMPONENT: ""
 
     commands:
       - cd frontend
@@ -133,7 +135,7 @@ steps:
     image: debian:12
     when:
       expression:
-        condition: $COMPONENT == "frontend"
+        condition: $COMPONENT != "" && $COMPONENT == "frontend"
 
     depends_on:
       - build-react
@@ -143,6 +145,7 @@ steps:
         path: /artifacts
     
     environment:
+      COMPONENT: ""
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
       SSH_KEY: 
