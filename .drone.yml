@@ -99,7 +99,7 @@ steps:
 
     commands:
       - cd frontend
-      - npm ci
+      - npm install
       - npm run build
 
       # rileva automaticamente build o dist
