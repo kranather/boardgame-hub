@@ -11,7 +11,10 @@ trigger:
     - development
   event:
     - custom
-    - manual
+  environment:
+    COMPONENT:
+      - backend
+  
 
 steps:
   - name: backend-ci
@@ -79,6 +82,15 @@ name: react-cicd
 volumes:
   - name: artifacts
     temp: {}
+  
+trigger:
+  branch:
+    - development
+  event:
+    - custom
+  environment:
+    COMPONENT:
+      - frontend
 
 steps:
   # 1. BUILD
