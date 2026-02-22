@@ -11,9 +11,6 @@ trigger:
     - development
   event:
     - custom
-  environment:
-    COMPONENT:
-      - backend
   
 
 steps:
@@ -21,9 +18,8 @@ steps:
     image: python:3.12.3
 
     when:
-      environment:
-        COMPONENT:
-          - backend
+      expresison:
+        condition: $COMPONENT == "backend"
 
     volumes:
       - name: deploy_artifacts
@@ -44,10 +40,9 @@ steps:
     image: debian:12
 
     when:
-      environment:
-        COMPONENT:
-          - backend
-          
+      expresison:
+        condition: $COMPONENT == "backend"
+
     depends_on:
       - backend-ci   # ← questo assicura che parta solo dopo
     volumes:
@@ -110,9 +105,8 @@ steps:
     image: node:18.20.8
 
     when:
-      environment:
-        COMPONENT:
-          - frontend
+      expresison:
+        condition: $COMPONENT == "frontend"
 
     volumes:
       - name: artifacts
@@ -138,9 +132,9 @@ steps:
   - name: deploy
     image: debian:12
     when:
-      environment:
-        COMPONENT:
-          - frontend
+      expresison:
+        condition: $COMPONENT == "frontend"
+        
     depends_on:
       - build-react
 
