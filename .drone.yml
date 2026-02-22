@@ -91,7 +91,7 @@ trigger:
 steps:
   # 1. BUILD
   - name: build-react
-    image: node:18.20.8
+    image: node:20-bullseye
 
     volumes:
       - name: artifacts
