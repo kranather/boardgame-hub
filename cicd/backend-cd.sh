@@ -7,7 +7,7 @@ SERVICE_FILE=/etc/systemd/system/${SERVICE_NAME}.service
 PORT=8002
 USER=boardgame-coll
 
-echo "=== Deploy systemd started ==="
+echo "===BACKEND Deploy systemd started ==="
 
 # Stop del servizio se esiste
 if systemctl list-unit-files | grep -q "^${SERVICE_NAME}"; then

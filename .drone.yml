@@ -69,3 +69,70 @@ steps:
           EOF
         - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
         - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
+
+---
+
+kind: pipeline
+type: docker
+name: react-cicd
+
+volumes:
+  - name: artifacts
+    temp: {}
+
+steps:
+  # 1. BUILD
+  - name: build-react
+    image: node:18.20.8
+
+    volumes:
+      - name: artifacts
+        path: /artifacts
+
+    commands:
+      - cd frontend
+      - npm ci
+      - npm run build
+
+      # rileva automaticamente build o dist
+      - |
+        if [ -d "build" ]; then
+          cp -r build/. /artifacts/
+        elif [ -d "dist" ]; then
+          cp -r dist/. /artifacts/
+        else
+          echo "Nessuna build trovata"
+          exit 1
+        fi
+
+  # 2. DEPLOY
+  - name: deploy
+    image: debian:12
+    depends_on:
+      - build-react
+
+    volumes:
+      - name: artifacts
+        path: /artifacts
+    
+    environment:
+      SERVER: 192.168.1.104
+      USERNAME: boardgame-coll
+      SSH_KEY: 
+        from_secret: SSH_KEY_Coll
+      DEPLOY_FOLDER: /opt/boardgame-hub-coll/frontend/
+
+    commands:
+      # tool necessari
+      - apt-get update
+      - apt-get install -y openssh-client rsync ca-certificates
+
+      # ssh setup
+      - mkdir -p ~/.ssh
+      - echo "$SSH_KEY" > ~/.ssh/id_rsa
+      - chmod 600 ~/.ssh/id_rsa
+      - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
+
+      # deploy file statici
+      - rsync -avz --delete /artifacts/ $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - cat cicd/frontend.sh | ssh $USERNAME@$SERVER 'bash -s'
