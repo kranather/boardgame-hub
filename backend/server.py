@@ -15,6 +15,15 @@ import jwt
 import httpx
 import xml.etree.ElementTree as ET
 
+#from app.api import auth
+from app.models.auth import TokenResponse, UserLogin
+from app.models.user import UserResponse, UserCreate, UserUpdate
+from app.models.playgroup import PlayGroupCreate, PlayGroupResponse, PlayGroupUpdate
+from app.models.boardgame import BoardGameCreate, BoardGameResponse, UserLibraryResponse
+from app.models.gamesession import GameSessionCreate, GameSessionResponse, ParticipantResponse, VoteRequest
+from app.models.notification import NotificationResponse
+
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
@@ -34,6 +43,9 @@ BGG_API_TOKEN = os.environ.get('BGG_API_TOKEN', '')
 # Create the main app
 app = FastAPI(title="Board Game Organizer API")
 
+#Auth
+#app.include_router(auth.router)
+
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
@@ -43,208 +55,6 @@ security = HTTPBearer(auto_error=False)
 # Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-# ==================== MODELS ====================
-
-# User Models
-class OAuthAccount(BaseModel):
-    provider: Literal["google", "facebook"]
-    provider_id: str
-    email: str
-
-class NotificationSettings(BaseModel):
-    email_enabled: bool = False
-    in_app_enabled: bool = True
-
-class UserBase(BaseModel):
-    email: EmailStr
-    nickname: str
-    display_name: str
-    avatar_url: Optional[str] = None
-    theme_preference: Literal["dark", "light"] = "dark"
-    notification_settings: NotificationSettings = Field(default_factory=NotificationSettings)
-    bgg_username: Optional[str] = None
-    oauth_accounts: List[OAuthAccount] = []
-
-class UserCreate(BaseModel):
-    email: EmailStr
-    password: str
-    nickname: str
-    display_name: Optional[str] = None
-
-class UserLogin(BaseModel):
-    email: EmailStr
-    password: str
-
-class UserResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
-    email: str
-    nickname: str
-    display_name: str
-    avatar_url: Optional[str] = None
-    theme_preference: str = "dark"
-    notification_settings: NotificationSettings
-    bgg_username: Optional[str] = None
-    created_at: str
-
-class UserUpdate(BaseModel):
-    display_name: Optional[str] = None
-    avatar_url: Optional[str] = None
-    theme_preference: Optional[Literal["dark", "light"]] = None
-    notification_settings: Optional[NotificationSettings] = None
-    bgg_username: Optional[str] = None
-
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: UserResponse
-
-# PlayGroup Models
-class PlayGroupMember(BaseModel):
-    user_id: str
-    role: Literal["admin", "member"]
-    joined_at: str
-
-class PlayGroupInvitation(BaseModel):
-    id: str
-    code: str
-    created_by: str
-    created_at: str
-    used: bool = False
-    used_by: Optional[str] = None
-
-class PlayGroupCreate(BaseModel):
-    name: str
-
-class PlayGroupResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
-    name: str
-    members: List[PlayGroupMember]
-    invitations: List[PlayGroupInvitation] = []
-    created_at: str
-    created_by: str
-
-class PlayGroupUpdate(BaseModel):
-    name: Optional[str] = None
-
-# BoardGame Models
-class MetadataSource(BaseModel):
-    source: Literal["manual", "boardgamegeek", "other"]
-    data: Dict[str, Any]
-    last_updated: str
-
-class BoardGameCreate(BaseModel):
-    canonical_name: str
-    min_players: Optional[int] = None
-    max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = None
-    genres: Optional[List[str]] = []
-    categories: Optional[List[str]] = []
-    weight: Optional[float] = None
-    playing_time: Optional[int] = None
-    year_released: Optional[int] = None
-    image_url: Optional[str] = None
-    description: Optional[str] = None
-
-class BoardGameResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
-    canonical_name: str
-    min_players: Optional[int] = None
-    max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = []
-    genres: List[str] = []
-    categories: List[str] = []
-    weight: Optional[float] = None
-    playing_time: Optional[int] = None
-    year_released: Optional[int] = None
-    image_url: Optional[str] = None
-    description: Optional[str] = None
-    metadata_sources: List[MetadataSource] = []
-    bgg_id: Optional[str] = None
-    created_at: str
-
-class UserBoardGameEntry(BaseModel):
-    board_game_id: str
-    is_visible: bool = True
-    added_at: str
-
-class UserLibraryResponse(BaseModel):
-    games: List[BoardGameResponse]
-    total: int
-
-# GameSession Models
-class DateOption(BaseModel):
-    date: str
-    time: Optional[str] = None
-
-class PollVote(BaseModel):
-    user_id: str
-    option_id: str
-    voted_at: str
-
-class Poll(BaseModel):
-    id: str
-    poll_type: Literal["date", "boardgame"]
-    options: List[Dict[str, Any]]
-    votes: List[PollVote] = []
-
-class SessionParticipant(BaseModel):
-    user_id: str
-    status: Literal["pending", "accepted", "declined"]
-    responded_at: Optional[str] = None
-
-class GameSessionCreate(BaseModel):
-    play_group_id: str
-    date_selection_type: Literal["fixed", "poll"]
-    fixed_date: Optional[str] = None
-    date_options: Optional[List[DateOption]] = None
-    game_selection_type: Literal["fixed", "poll"]
-    fixed_board_game_id: Optional[str] = None
-    game_options: Optional[List[str]] = None  # List of board game IDs
-    deadline: Optional[str] = None
-    game_source: Literal["creator", "group"] = "creator"
-
-class GameSessionResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
-    play_group_id: str
-    created_by: str
-    status: Literal["proposed", "voting", "closed", "cancelled"]
-    deadline: Optional[str] = None
-    participants: List[SessionParticipant]
-    date_selection_type: str
-    fixed_date: Optional[str] = None
-    date_poll: Optional[Poll] = None
-    game_selection_type: str
-    fixed_board_game_id: Optional[str] = None
-    game_poll: Optional[Poll] = None
-    final_date: Optional[str] = None
-    final_board_game_id: Optional[str] = None
-    created_at: str
-
-class GameSessionUpdate(BaseModel):
-    status: Optional[Literal["proposed", "voting", "closed", "cancelled"]] = None
-
-class VoteRequest(BaseModel):
-    option_id: str
-
-class ParticipantResponse(BaseModel):
-    status: Literal["accepted", "declined"]
-
-# Notification Models
-class NotificationResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
-    user_id: str
-    notification_type: str
-    title: str
-    message: str
-    data: Dict[str, Any] = {}
-    read: bool = False
-    created_at: str
 
 # ==================== HELPERS ====================
 
@@ -309,6 +119,7 @@ async def register(user_data: UserCreate):
     existing = await db.users.find_one({"email": user_data.email})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
+    #todo: change error message
     
     # Check if nickname already exists
     existing_nickname = await db.users.find_one({"nickname": user_data.nickname})
