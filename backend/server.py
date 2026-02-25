@@ -1,16 +1,10 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Query
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
 import os
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, EmailStr, ConfigDict
-from typing import List, Optional, Dict, Any, Literal
-import uuid
-from datetime import datetime, timezone, timedelta
-import bcrypt
-import jwt
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Query
+from fastapi.security import HTTPBearer
+from starlette.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import List, Optional, Literal
 import httpx
 import xml.etree.ElementTree as ET
 
@@ -30,7 +24,8 @@ from app.api.notifications_router import notifications_router
 from app.api.gamesessions_router import gamesessions_router
 from app.api.boardgames_router import boardgames_router
 from app.services.helper_game_service import find_matching_game, merge_game_metadata
-
+from app.services.helper_user_service import get_current_user, now_iso
+from app.services.helper_service import generate_id
 
 # JWT Configuration
 JWT_SECRET = os.environ.get('JWT_SECRET', 'board-game-organizer-secret-key-change-in-production')
@@ -68,61 +63,6 @@ security = HTTPBearer(auto_error=False)
 # Logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-# ==================== HELPERS ====================
-
-def generate_id() -> str:
-    return str(uuid.uuid4())
-
-def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-
-def verify_password(password: str, hashed: str) -> bool:
-    return bcrypt.checkpw(password.encode(), hashed.encode())
-
-def create_token(user_id: str, email: str) -> str:
-    payload = {
-        "sub": user_id,
-        "email": email,
-        "exp": datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS),
-        "iat": datetime.now(timezone.utc)
-    }
-    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
-
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
-    if not credentials:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    try:
-        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-        user_id = payload.get("sub")
-        if not user_id:
-            raise HTTPException(status_code=401, detail="Invalid token")
-        user = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
-        if not user:
-            raise HTTPException(status_code=401, detail="User not found")
-        return user
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Token expired")
-    except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid token")
-
-async def create_notification(user_id: str, notification_type: str, title: str, message: str, data: dict = None):
-    notification = {
-        "id": generate_id(),
-        "user_id": user_id,
-        "notification_type": notification_type,
-        "title": title,
-        "message": message,
-        "data": data or {},
-        "read": False,
-        "created_at": now_iso()
-    }
-    await db.notifications.insert_one(notification)
-    logger.info(f"[MOCK EMAIL] To: {user_id} | Subject: {title} | Body: {message}")
-    return notification
 
 # ==================== BGG IMPORT ====================
 
