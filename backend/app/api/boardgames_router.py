@@ -1,0 +1,175 @@
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from app.services.helper_user_service import get_current_user
+from app.services.helper_service import generate_id, hash_password, now_iso, verify_password, create_token
+
+from app.db import db
+from app.models.boardgame import BoardGameCreate, BoardGameResponse
+from app.services.helper_game_service import find_matching_game, merge_game_metadata, normalize_game_name
+
+
+boardgames_router = APIRouter(prefix="/boardgames", tags=["boardgames"])
+
+
+# ==================== BOARDGAME ENDPOINTS ====================
+
+@boardgames_router.post("/", response_model=BoardGameResponse)
+async def create_boardgame(data: BoardGameCreate, current_user: dict = Depends(get_current_user)):
+    # Check for existing game with similar name (deduplication)
+    existing = await find_matching_game(data.canonical_name)
+    
+    if existing:
+        # Game exists - merge manual data as new source
+        merge_update = await merge_game_metadata(
+            existing, 
+            "manual", 
+            data.model_dump()
+        )
+        
+        # For manual source, we update fields if they have values
+        manual_fields = {}
+        for field in ["min_players", "max_players", "playing_time", "weight", "description"]:
+            if getattr(data, field) is not None:
+                manual_fields[field] = getattr(data, field)
+        if data.genres:
+            existing_genres = set(existing.get("genres", []))
+            manual_fields["genres"] = list(existing_genres | set(data.genres))
+        if data.best_player_count:
+            existing_best = set(existing.get("best_player_count", []))
+            manual_fields["best_player_count"] = list(existing_best | set(data.best_player_count))
+        
+        if manual_fields:
+            if "$set" not in merge_update:
+                merge_update["$set"] = {}
+            merge_update["$set"].update(manual_fields)
+        
+        # Apply update
+        if "$set" in merge_update or "$push" in merge_update:
+            await db.boardgames.update_one({"id": existing["id"]}, merge_update)
+        
+        # Add to user's library if not already there
+        library = await db.user_libraries.find_one({"user_id": current_user["id"]})
+        if not library or not any(g["board_game_id"] == existing["id"] for g in library.get("games", [])):
+            await db.user_libraries.update_one(
+                {"user_id": current_user["id"]},
+                {"$push": {"games": {"board_game_id": existing["id"], "is_visible": True, "added_at": now_iso()}}},
+                upsert=True
+            )
+        
+        # Return updated game
+        updated_game = await db.boardgames.find_one({"id": existing["id"]}, {"_id": 0})
+        return BoardGameResponse(**updated_game)
+    
+    # No existing game - create new
+    game_id = generate_id()
+    game = {
+        "id": game_id,
+        "canonical_name": data.canonical_name,
+        "min_players": data.min_players,
+        "max_players": data.max_players,
+        "best_player_count": data.best_player_count or [],
+        "genres": data.genres or [],
+        "categories": data.categories or [],
+        "weight": data.weight,
+        "playing_time": data.playing_time,
+        "year_released": data.year_released,
+        "image_url": data.image_url,
+        "description": data.description,
+        "metadata_sources": [{
+            "source": "manual",
+            "data": data.model_dump(),
+            "last_updated": now_iso()
+        }],
+        "bgg_id": None,
+        "created_at": now_iso()
+    }
+    await db.boardgames.insert_one(game)
+    
+    # Add to user's library
+    await db.user_libraries.update_one(
+        {"user_id": current_user["id"]},
+        {"$push": {"games": {"board_game_id": game_id, "is_visible": True, "added_at": now_iso()}}},
+        upsert=True
+    )
+    
+    return BoardGameResponse(**game)
+
+@boardgames_router.get("/", response_model=List[BoardGameResponse])
+async def get_boardgames(
+    search: Optional[str] = None,
+    min_players: Optional[int] = None,
+    max_players: Optional[int] = None,
+    min_weight: Optional[float] = None,
+    max_weight: Optional[float] = None,
+    min_time: Optional[int] = None,
+    max_time: Optional[int] = None,
+    genres: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    query = {}
+    if search:
+        query["canonical_name"] = {"$regex": search, "$options": "i"}
+    if min_players:
+        query["min_players"] = {"$lte": min_players}
+    if max_players:
+        query["max_players"] = {"$gte": max_players}
+    if min_weight:
+        query["weight"] = {"$gte": min_weight}
+    if max_weight:
+        query.setdefault("weight", {})["$lte"] = max_weight
+    if min_time:
+        query["playing_time"] = {"$gte": min_time}
+    if max_time:
+        query.setdefault("playing_time", {})["$lte"] = max_time
+    if genres:
+        genre_list = genres.split(",")
+        query["genres"] = {"$in": genre_list}
+    
+    games = await db.boardgames.find(query, {"_id": 0}).to_list(500)
+    return [BoardGameResponse(**g) for g in games]
+
+@boardgames_router.get("/{game_id}", response_model=BoardGameResponse)
+async def get_boardgame(game_id: str, current_user: dict = Depends(get_current_user)):
+    game = await db.boardgames.find_one({"id": game_id}, {"_id": 0})
+    if not game:
+        raise HTTPException(status_code=404, detail="BoardGame not found")
+    return BoardGameResponse(**game)
+
+@boardgames_router.get("/{game_id}/sources")
+async def get_boardgame_sources(game_id: str, current_user: dict = Depends(get_current_user)):
+    """Get metadata sources for a game to verify deduplication."""
+    game = await db.boardgames.find_one({"id": game_id}, {"_id": 0})
+    if not game:
+        raise HTTPException(status_code=404, detail="BoardGame not found")
+    
+    return {
+        "id": game["id"],
+        "canonical_name": game["canonical_name"],
+        "bgg_id": game.get("bgg_id"),
+        "metadata_sources": game.get("metadata_sources", []),
+        "source_count": len(game.get("metadata_sources", [])),
+        "has_manual": any(s["source"] == "manual" for s in game.get("metadata_sources", [])),
+        "has_bgg": any(s["source"] == "boardgamegeek" for s in game.get("metadata_sources", []))
+    }
+
+@boardgames_router.get("/check-duplicate/{name}")
+async def check_duplicate(name: str, current_user: dict = Depends(get_current_user)):
+    """Check if a game name would be considered a duplicate."""
+    existing = await find_matching_game(name)
+    if existing:
+        return {
+            "is_duplicate": True,
+            "existing_game": {
+                "id": existing["id"],
+                "canonical_name": existing["canonical_name"],
+                "source_count": len(existing.get("metadata_sources", []))
+            },
+            "normalized_input": normalize_game_name(name),
+            "normalized_match": normalize_game_name(existing["canonical_name"])
+        }
+    return {
+        "is_duplicate": False,
+        "normalized_input": normalize_game_name(name)
+    }
+

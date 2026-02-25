@@ -10,6 +10,8 @@ from app.db import db
 
 playgroups_router = APIRouter(prefix="/playgroups", tags=["playgroups"])
 
+# ==================== PLAYGROUP ENDPOINTS ====================
+
 @playgroups_router.post("/", response_model=PlayGroupResponse)
 async def create_playgroup(data: PlayGroupCreate, current_user: dict = Depends(get_current_user)):
     group_id = generate_id()
