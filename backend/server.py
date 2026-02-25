@@ -2,7 +2,6 @@ from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
@@ -22,15 +21,11 @@ from app.models.playgroup import PlayGroupCreate, PlayGroupResponse, PlayGroupUp
 from app.models.boardgame import BoardGameCreate, BoardGameResponse, UserLibraryResponse
 from app.models.gamesession import GameSessionCreate, GameSessionResponse, ParticipantResponse, VoteRequest
 from app.models.notification import NotificationResponse
+from app.db import db
+from app.api.auth_router import auth_router 
+from app.api.users_router import users_router
 
 
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
-
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
 
 # JWT Configuration
 JWT_SECRET = os.environ.get('JWT_SECRET', 'board-game-organizer-secret-key-change-in-production')
@@ -40,14 +35,17 @@ JWT_EXPIRATION_HOURS = 24
 # BGG API Configuration
 BGG_API_TOKEN = os.environ.get('BGG_API_TOKEN', '')
 
+
 # Create the main app
 app = FastAPI(title="Board Game Organizer API")
 
-#Auth
-#app.include_router(auth.router)
-
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+
+#Auth
+api_router.include_router(auth_router)
+#Users
+api_router.include_router(users_router)
 
 # Security
 security = HTTPBearer(auto_error=False)
@@ -110,79 +108,6 @@ async def create_notification(user_id: str, notification_type: str, title: str, 
     await db.notifications.insert_one(notification)
     logger.info(f"[MOCK EMAIL] To: {user_id} | Subject: {title} | Body: {message}")
     return notification
-
-# ==================== AUTH ENDPOINTS ====================
-
-@api_router.post("/auth/register", response_model=TokenResponse)
-async def register(user_data: UserCreate):
-    # Check if email already exists
-    existing = await db.users.find_one({"email": user_data.email})
-    if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    #todo: change error message
-    
-    # Check if nickname already exists
-    existing_nickname = await db.users.find_one({"nickname": user_data.nickname})
-    if existing_nickname:
-        raise HTTPException(status_code=400, detail="Nickname already taken")
-    
-    user_id = generate_id()
-    user = {
-        "id": user_id,
-        "email": user_data.email,
-        "password_hash": hash_password(user_data.password),
-        "nickname": user_data.nickname,
-        "display_name": user_data.display_name or user_data.nickname,
-        "avatar_url": None,
-        "theme_preference": "dark",
-        "notification_settings": {"email_enabled": False, "in_app_enabled": True},
-        "bgg_username": None,
-        "oauth_accounts": [],
-        "created_at": now_iso()
-    }
-    await db.users.insert_one(user)
-    
-    # Create user library
-    await db.user_libraries.insert_one({"user_id": user_id, "games": []})
-    
-    token = create_token(user_id, user_data.email)
-    user_response = {k: v for k, v in user.items() if k != "password_hash"}
-    return TokenResponse(access_token=token, user=UserResponse(**user_response))
-
-@api_router.post("/auth/login", response_model=TokenResponse)
-async def login(credentials: UserLogin):
-    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
-    if not user or not verify_password(credentials.password, user.get("password_hash", "")):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    
-    token = create_token(user["id"], user["email"])
-    user_response = {k: v for k, v in user.items() if k != "password_hash"}
-    return TokenResponse(access_token=token, user=UserResponse(**user_response))
-
-@api_router.get("/auth/me", response_model=UserResponse)
-async def get_me(current_user: dict = Depends(get_current_user)):
-    return UserResponse(**current_user)
-
-# ==================== USER ENDPOINTS ====================
-
-@api_router.patch("/users/me", response_model=UserResponse)
-async def update_user(update_data: UserUpdate, current_user: dict = Depends(get_current_user)):
-    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
-    if update_dict.get("notification_settings"):
-        update_dict["notification_settings"] = update_data.notification_settings.model_dump()
-    
-    if update_dict:
-        await db.users.update_one({"id": current_user["id"]}, {"$set": update_dict})
-    
-    updated_user = await db.users.find_one({"id": current_user["id"]}, {"_id": 0, "password_hash": 0})
-    return UserResponse(**updated_user)
-
-@api_router.get("/users/{user_id}", response_model=UserResponse)
-async def get_user(user_id: str, current_user: dict = Depends(get_current_user)):
-    user = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return UserResponse(**user)
 
 # ==================== PLAYGROUP ENDPOINTS ====================
 
@@ -1422,4 +1347,4 @@ app.add_middleware(
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    client.close()
+    db.client.close()
