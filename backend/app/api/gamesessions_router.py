@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.services.helper_user_service import get_current_user
@@ -261,3 +261,58 @@ async def cancel_session(session_id: str, current_user: dict = Depends(get_curre
             )
     
     return {"message": "Session cancelled"}
+
+
+# ==================== AVAILABLE GAMES FOR SESSION ====================
+@gamesessions_router.get("/available-games/{group_id}")
+async def get_available_games(
+    group_id: str,
+    source: Literal["creator", "group"] = "creator",
+    player_count: Optional[int] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+    if not group:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+    
+    if source == "creator":
+        user_ids = [current_user["id"]]
+    else:
+        user_ids = [m["user_id"] for m in group["members"]]
+    
+    # Get all games from relevant libraries
+    libraries = await db.user_libraries.find({"user_id": {"$in": user_ids}}, {"_id": 0}).to_list(100)
+    game_ids = set()
+    for lib in libraries:
+        for g in lib.get("games", []):
+            if g.get("is_visible", True):
+                game_ids.add(g["board_game_id"])
+    
+    if not game_ids:
+        return []
+    
+    query = {"id": {"$in": list(game_ids)}}
+    games = await db.boardgames.find(query, {"_id": 0}).to_list(500)
+    
+    # Categorize games by player count compatibility
+    result = []
+    for game in games:
+        compatible = True
+        if player_count:
+            min_p = game.get("min_players")
+            max_p = game.get("max_players")
+            if min_p and player_count < min_p:
+                compatible = False
+            if max_p and player_count > max_p:
+                compatible = False
+        
+        result.append({
+            **game,
+            "compatible": compatible,
+            "is_best": player_count in (game.get("best_player_count") or []) if player_count else False
+        })
+    
+    # Sort: compatible first, then best, then alphabetically
+    result.sort(key=lambda x: (not x["compatible"], not x["is_best"], x["canonical_name"]))
+    
+    return result
