@@ -26,14 +26,14 @@ from app.api.boardgames_router import boardgames_router
 from app.services.helper_game_service import find_matching_game, merge_game_metadata
 from app.services.helper_user_service import get_current_user, now_iso
 from app.services.helper_service import generate_id
+from app.config import BGG_URL, BGG_API_TOKEN
 
 # JWT Configuration
 JWT_SECRET = os.environ.get('JWT_SECRET', 'board-game-organizer-secret-key-change-in-production')
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_HOURS = 24
 
-# BGG API Configuration
-BGG_API_TOKEN = os.environ.get('BGG_API_TOKEN', '')
+
 
 
 # Create the main app
@@ -310,7 +310,7 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
         for attempt in range(5):
             try:
                 response = await client.get(
-                    "https://boardgamegeek.com/xmlapi2/collection",
+                    BGG_URL,
                     params={"username": bgg_username, "own": 1, "stats": 1},
                     follow_redirects=True,
                     headers=headers
