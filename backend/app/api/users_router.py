@@ -4,7 +4,7 @@ from app.services.helper_user_service import get_current_user
 
 from app.db import db;
 
-users_router = APIRouter(prefix="/users", tags=["auth"])
+users_router = APIRouter(prefix="/users", tags=["users"])
 
 @users_router.patch("/me", response_model=UserResponse)
 async def update_user(update_data: UserUpdate, current_user: dict = Depends(get_current_user)):
