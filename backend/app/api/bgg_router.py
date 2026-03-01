@@ -6,11 +6,14 @@ import httpx
 from app.services.helper_user_service import get_current_user
 from app.services.helper_service import generate_id, now_iso
 
-from app.db import db
 from app.config import BGG_API_TOKEN, BGG_URL_COLLECTION, BGG_URL_SEARCH, BGG_URL_THING
 from app.models.boardgame import BoardGameResponse
 from app.services.helper_game_service import find_matching_game, merge_game_metadata
 from app.models.bgg import CollectionImportResponse
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
+from app.dependencies import get_boardgames_repository
+from app.dependencies import get_user_libraries_repository
+from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 
 bgg_router = APIRouter(prefix="/bgg", tags=["bgg"])
 
@@ -85,7 +88,12 @@ async def search_bgg(query: str):
         return results
 
 @bgg_router.post("/import/{bgg_id}", response_model=BoardGameResponse)
-async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_user)):
+async def import_from_bgg(
+            bgg_id: str, 
+            current_user: dict = Depends(get_current_user),
+            boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+            user_libraries_repo :  UserLibrariesRepository = Depends(get_user_libraries_repository)
+        ):
     if not BGG_API_TOKEN:
         raise HTTPException(
             status_code=503, 
@@ -168,26 +176,22 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
         }
     
     # Check for existing game (by BGG ID or name) - DEDUPLICATION
-    existing = await find_matching_game(name_value, bgg_id)
+    existing = await find_matching_game(name_value, bgg_id, boardgames_repo= boardgames_repo)
     
     if existing:
         # Game exists - merge BGG data (manual data takes priority)
         merge_update = await merge_game_metadata(existing, "boardgamegeek", bgg_data, bgg_id)
         
         if "$set" in merge_update or "$push" in merge_update:
-            await db.boardgames.update_one({"id": existing["id"]}, merge_update)
+            await boardgames_repo.update(existing["id"], merge_update)
         
         # Add to user's library if not already there
-        library = await db.user_libraries.find_one({"user_id": current_user["id"]})
+        library = await user_libraries_repo.get_by_user_id(current_user["id"])
         if not library or not any(g["board_game_id"] == existing["id"] for g in library.get("games", [])):
-            await db.user_libraries.update_one(
-                {"user_id": current_user["id"]},
-                {"$push": {"games": {"board_game_id": existing["id"], "is_visible": True, "added_at": now_iso()}}},
-                upsert=True
-            )
+            await user_libraries_repo.add_boardgame(current_user["id"],existing["id"], True)
         
         # Return updated game
-        updated_game = await db.boardgames.find_one({"id": existing["id"]}, {"_id": 0})
+        updated_game = await boardgames_repo.get_by_id(existing["id"])
         return BoardGameResponse(**updated_game)
     
     # No existing game - create new
@@ -214,14 +218,10 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
         "created_at": now_iso()
     }
     
-    await db.boardgames.insert_one(game)
+    await boardgames_repo.create(game)
     
     # Add to user's library
-    await db.user_libraries.update_one(
-        {"user_id": current_user["id"]},
-        {"$push": {"games": {"board_game_id": game_id, "is_visible": True, "added_at": now_iso()}}},
-        upsert=True
-    )
+    await user_libraries_repo.add_boardgame(current_user["id"],game_id, True)
     
     return BoardGameResponse(**game)
 
@@ -230,7 +230,11 @@ async def import_from_bgg(bgg_id: str, current_user: dict = Depends(get_current_
 # ==================== BGG COLLECTION IMPORT ====================
 
 @bgg_router.post("/import-collection", response_model=CollectionImportResponse)
-async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
+async def import_bgg_collection(
+            current_user: dict = Depends(get_current_user),
+            boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+            user_libraries_repo :  UserLibrariesRepository = Depends(get_user_libraries_repository)
+        ):
     """Import user's entire BGG collection using their BGG username from settings."""
     import asyncio
     
@@ -349,7 +353,7 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
                     pass
             
             # Check for existing game (deduplication)
-            existing = await find_matching_game(name, bgg_id)
+            existing = await find_matching_game(name, bgg_id, boardgames_repo= boardgames_repo)
             
             if existing:
                 # Game exists - merge BGG data
@@ -370,16 +374,12 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
                 merge_update = await merge_game_metadata(existing, "boardgamegeek", bgg_data, bgg_id)
                 
                 if "$set" in merge_update or "$push" in merge_update:
-                    await db.boardgames.update_one({"id": existing["id"]}, merge_update)
+                    await boardgames_repo.update(existing["id"], merge_update)
                 
                 # Add to library if not already there
-                library = await db.user_libraries.find_one({"user_id": current_user["id"]})
+                library = await user_libraries_repo.get_by_user_id(current_user["id"])
                 if not library or not any(g["board_game_id"] == existing["id"] for g in library.get("games", [])):
-                    await db.user_libraries.update_one(
-                        {"user_id": current_user["id"]},
-                        {"$push": {"games": {"board_game_id": existing["id"], "is_visible": True, "added_at": now_iso()}}},
-                        upsert=True
-                    )
+                    await user_libraries_repo.add_boardgame(current_user["id"], existing["id"], True)
                     imported_games.append(name)
                 else:
                     skipped += 1
@@ -407,14 +407,10 @@ async def import_bgg_collection(current_user: dict = Depends(get_current_user)):
                     "bgg_id": bgg_id,
                     "created_at": now_iso()
                 }
-                await db.boardgames.insert_one(game)
+                await boardgames_repo.create(game)
                 
                 # Add to library
-                await db.user_libraries.update_one(
-                    {"user_id": current_user["id"]},
-                    {"$push": {"games": {"board_game_id": game_id, "is_visible": True, "added_at": now_iso()}}},
-                    upsert=True
-                )
+                await user_libraries_repo.add_boardgame(current_user["id"], game_id, True)
                 imported_games.append(name)
                 
         except Exception as e:

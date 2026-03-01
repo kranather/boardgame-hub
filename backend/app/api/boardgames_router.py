@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.services.helper_user_service import get_current_user
 from app.services.helper_service import generate_id, hash_password, now_iso, verify_password, create_token
 
-from app.db import db
 from app.models.boardgame import BoardGameCreate, BoardGameResponse
 from app.services.helper_game_service import find_matching_game, merge_game_metadata, normalize_game_name
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
+from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
+from app.dependencies import get_boardgames_repository, get_user_libraries_repository
 
 
 boardgames_router = APIRouter(prefix="/boardgames", tags=["boardgames"])
@@ -17,10 +19,12 @@ boardgames_router = APIRouter(prefix="/boardgames", tags=["boardgames"])
 @boardgames_router.post("/", response_model=BoardGameResponse)
 async def create_boardgame(
         data: BoardGameCreate,
-        current_user: dict = Depends(get_current_user)
+        current_user: dict = Depends(get_current_user),
+        boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+        user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository)
     ):
     # Check for existing game with similar name (deduplication)
-    existing = await find_matching_game(data.canonical_name)
+    existing = await find_matching_game(data.canonical_name, boardgames_repo= boardgames_repo)
     
     if existing:
         # Game exists - merge manual data as new source
@@ -49,19 +53,15 @@ async def create_boardgame(
         
         # Apply update
         if "$set" in merge_update or "$push" in merge_update:
-            await db.boardgames.update_one({"id": existing["id"]}, merge_update)
+            await boardgames_repo.update(existing["id"], merge_update)
         
         # Add to user's library if not already there
-        library = await db.user_libraries.find_one({"user_id": current_user["id"]})
+        library = await user_libraries_repo.get_by_user_id(current_user["id"])
         if not library or not any(g["board_game_id"] == existing["id"] for g in library.get("games", [])):
-            await db.user_libraries.update_one(
-                {"user_id": current_user["id"]},
-                {"$push": {"games": {"board_game_id": existing["id"], "is_visible": True, "added_at": now_iso()}}},
-                upsert=True
-            )
+           await user_libraries_repo.add_boardgame(current_user["id"], existing["id"], True )
         
         # Return updated game
-        updated_game = await db.boardgames.find_one({"id": existing["id"]}, {"_id": 0})
+        updated_game = await boardgames_repo.get_by_id(existing["id"])
         return BoardGameResponse(**updated_game)
     
     # No existing game - create new
@@ -87,14 +87,10 @@ async def create_boardgame(
         "bgg_id": None,
         "created_at": now_iso()
     }
-    await db.boardgames.insert_one(game)
+    await boardgames_repo.create(game)
     
     # Add to user's library
-    await db.user_libraries.update_one(
-        {"user_id": current_user["id"]},
-        {"$push": {"games": {"board_game_id": game_id, "is_visible": True, "added_at": now_iso()}}},
-        upsert=True
-    )
+    await user_libraries_repo.add_boardgame(current_user["id"], game_id, True)
     
     return BoardGameResponse(**game)
 
@@ -108,7 +104,8 @@ async def get_boardgames(
         min_time: Optional[int] = None,
         max_time: Optional[int] = None,
         genres: Optional[str] = None,
-        current_user: dict = Depends(get_current_user)
+        current_user: dict = Depends(get_current_user),
+        boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     ):
     query = {}
     if search:
@@ -129,26 +126,30 @@ async def get_boardgames(
         genre_list = genres.split(",")
         query["genres"] = {"$in": genre_list}
     
-    games = await db.boardgames.find(query, {"_id": 0}).to_list(500)
+    games = await boardgames_repo.find_all(query,500)
     return [BoardGameResponse(**g) for g in games]
+
 
 @boardgames_router.get("/{game_id}", response_model=BoardGameResponse)
 async def get_boardgame(
         game_id: str,
-        current_user: dict = Depends(get_current_user)
+        current_user: dict = Depends(get_current_user),
+        boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository)
     ):
-    game = await db.boardgames.find_one({"id": game_id}, {"_id": 0})
+    game = await boardgames_repo.get_by_id(game_id)
     if not game:
         raise HTTPException(status_code=404, detail="BoardGame not found")
     return BoardGameResponse(**game)
 
+
 @boardgames_router.get("/{game_id}/sources")
 async def get_boardgame_sources(
         game_id: str,
-        current_user: dict = Depends(get_current_user)
+        current_user: dict = Depends(get_current_user),
+        boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository)
     ):
     """Get metadata sources for a game to verify deduplication."""
-    game = await db.boardgames.find_one({"id": game_id}, {"_id": 0})
+    game = await boardgames_repo.get_by_id(game_id)
     if not game:
         raise HTTPException(status_code=404, detail="BoardGame not found")
     
@@ -165,10 +166,11 @@ async def get_boardgame_sources(
 @boardgames_router.get("/check-duplicate/{name}")
 async def check_duplicate(
         name: str,
-        current_user: dict = Depends(get_current_user)
+        current_user: dict = Depends(get_current_user),
+        boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository)
     ):
     """Check if a game name would be considered a duplicate."""
-    existing = await find_matching_game(name)
+    existing = await find_matching_game(name, boardgames_repo=boardgames_repo)
     if existing:
         return {
             "is_duplicate": True,

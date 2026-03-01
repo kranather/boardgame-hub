@@ -1,11 +1,10 @@
-from app.db import db
-
 # ==================== DEDUPLICATION HELPERS ====================
 
 import re
 import unicodedata
 
 from app.services.helper_service import now_iso
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 
 def normalize_game_name(name: str) -> str:
     """Normalize game name for deduplication matching."""
@@ -21,17 +20,22 @@ def normalize_game_name(name: str) -> str:
     normalized = re.sub(r'\s+', ' ', normalized).strip()
     return normalized
 
-async def find_matching_game(name: str, bgg_id: str = None):
+async def find_matching_game(
+            name: str,
+            bgg_id: str = None,
+            boardgames_repo = BoardgamesRepository
+        ):
     """Find existing game by BGG ID or normalized name."""
     # First try exact BGG ID match
     if bgg_id:
-        existing = await db.boardgames.find_one({"bgg_id": bgg_id}, {"_id": 0})
+        existing = await boardgames_repo.get_by_bgg_id(bgg_id = bgg_id)
         if existing:
             return existing
     
     # Try normalized name match
     normalized_name = normalize_game_name(name)
-    all_games = await db.boardgames.find({}, {"_id": 0}).to_list(1000)
+    #todo: check for risky method. getall games could be slow
+    all_games = await boardgames_repo.get_all(1000)
     
     for game in all_games:
         if normalize_game_name(game["canonical_name"]) == normalized_name:

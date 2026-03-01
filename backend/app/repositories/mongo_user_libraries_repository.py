@@ -2,9 +2,20 @@ from typing import Optional
 
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.db import db
+from app.services.helper_service import now_iso
 
 
 class MongoUserLibrariesRepository(UserLibrariesRepository):
 
     async def create(self, user_id: str,  games: dict) -> Optional[dict]:
         await db.user_libraries.insert_one({"user_id": user_id, "games": games})
+
+    async def get_by_user_id(self, user_id: str) -> Optional[dict]:
+        await db.user_libraries.find_one({"user_id": user_id})
+
+    async def add_boardgame(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
+         await db.user_libraries.update_one(
+                {"user_id": user_id},
+                {"$push": {"games": {"board_game_id": boardgame_id, "is_visible": is_visible, "added_at": now_iso()}}},
+                upsert=True
+            )
