@@ -68,7 +68,10 @@ async def check_and_close_session(session_id: str):
 # ==================== GAMESESSION ENDPOINTS ====================
 
 @gamesessions_router.post("/", response_model=GameSessionResponse)
-async def create_gamesession(data: GameSessionCreate, current_user: dict = Depends(get_current_user)):
+async def create_gamesession(
+        data: GameSessionCreate,
+        current_user: dict = Depends(get_current_user)
+    ):
     # Verify play group exists and user is member
     group = await db.playgroups.find_one({"id": data.play_group_id}, {"_id": 0})
     if not group:

@@ -15,7 +15,10 @@ boardgames_router = APIRouter(prefix="/boardgames", tags=["boardgames"])
 # ==================== BOARDGAME ENDPOINTS ====================
 
 @boardgames_router.post("/", response_model=BoardGameResponse)
-async def create_boardgame(data: BoardGameCreate, current_user: dict = Depends(get_current_user)):
+async def create_boardgame(
+        data: BoardGameCreate,
+        current_user: dict = Depends(get_current_user)
+    ):
     # Check for existing game with similar name (deduplication)
     existing = await find_matching_game(data.canonical_name)
     
@@ -97,16 +100,16 @@ async def create_boardgame(data: BoardGameCreate, current_user: dict = Depends(g
 
 @boardgames_router.get("/", response_model=List[BoardGameResponse])
 async def get_boardgames(
-    search: Optional[str] = None,
-    min_players: Optional[int] = None,
-    max_players: Optional[int] = None,
-    min_weight: Optional[float] = None,
-    max_weight: Optional[float] = None,
-    min_time: Optional[int] = None,
-    max_time: Optional[int] = None,
-    genres: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
-):
+        search: Optional[str] = None,
+        min_players: Optional[int] = None,
+        max_players: Optional[int] = None,
+        min_weight: Optional[float] = None,
+        max_weight: Optional[float] = None,
+        min_time: Optional[int] = None,
+        max_time: Optional[int] = None,
+        genres: Optional[str] = None,
+        current_user: dict = Depends(get_current_user)
+    ):
     query = {}
     if search:
         query["canonical_name"] = {"$regex": search, "$options": "i"}
@@ -130,14 +133,20 @@ async def get_boardgames(
     return [BoardGameResponse(**g) for g in games]
 
 @boardgames_router.get("/{game_id}", response_model=BoardGameResponse)
-async def get_boardgame(game_id: str, current_user: dict = Depends(get_current_user)):
+async def get_boardgame(
+        game_id: str,
+        current_user: dict = Depends(get_current_user)
+    ):
     game = await db.boardgames.find_one({"id": game_id}, {"_id": 0})
     if not game:
         raise HTTPException(status_code=404, detail="BoardGame not found")
     return BoardGameResponse(**game)
 
 @boardgames_router.get("/{game_id}/sources")
-async def get_boardgame_sources(game_id: str, current_user: dict = Depends(get_current_user)):
+async def get_boardgame_sources(
+        game_id: str,
+        current_user: dict = Depends(get_current_user)
+    ):
     """Get metadata sources for a game to verify deduplication."""
     game = await db.boardgames.find_one({"id": game_id}, {"_id": 0})
     if not game:
@@ -154,7 +163,10 @@ async def get_boardgame_sources(game_id: str, current_user: dict = Depends(get_c
     }
 
 @boardgames_router.get("/check-duplicate/{name}")
-async def check_duplicate(name: str, current_user: dict = Depends(get_current_user)):
+async def check_duplicate(
+        name: str,
+        current_user: dict = Depends(get_current_user)
+    ):
     """Check if a game name would be considered a duplicate."""
     existing = await find_matching_game(name)
     if existing:
