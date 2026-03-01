@@ -16,7 +16,7 @@ class BoardgamesRepository(ABC):
         pass
 
     @abstractmethod
-    async def update(self, board_game_id: str,update_data: dict ):
+    async def update(self, boardgame_id: str,update_data: dict ):
         pass
     
     @abstractmethod

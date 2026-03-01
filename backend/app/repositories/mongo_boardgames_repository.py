@@ -11,10 +11,10 @@ class MongoBoardGameRepository(BoardgamesRepository):
         return await db.boardgames.find_one({"bgg_id": bgg_id}, {"_id": 0})
 
     async def get_all(self, limit: int = 1000) -> Optional[dict]: #todo: replace with BoardGame
-        return await db.boardgames.find().limit(limit)
+        return await db.boardgames.find().to_list(limit)
     
-    async def update(self, board_game_id: str, update_data: dict ):
-        return await db.boardgames.update_one({"id" : board_game_id}, update_data)
+    async def update(self, boardgame_id: str, update_data: dict ):
+        return await db.boardgames.update_one({"id" : boardgame_id}, update_data)
     
     async def create(self, boardgame: dict) -> None:
         return await db.boardgames.insert_one(boardgame)

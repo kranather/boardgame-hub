@@ -3,17 +3,21 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from app.services.helper_user_service import get_current_user
 
-from app.db import db
 from app.models.gamesession import GameSessionCreate, GameSessionResponse, ParticipantResponse, VoteRequest
 from app.services.helper_service import generate_id, now_iso, create_notification
+from app.dependencies import get_boardgames_repository, get_gamesessions_repository, get_playgroups_repository, get_user_libraries_repository
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
+from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
+from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
 # Helper
 
-async def check_and_close_session(session_id: str):
+async def check_and_close_session(session_id: str, gamesessions_repo: GameSessionsRepository):
     """Check if session should be closed and finalize if so."""
-    session = await db.gamesessions.find_one({"id": session_id}, {"_id": 0})
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session or session["status"] != "voting":
         return
     
@@ -60,20 +64,18 @@ async def check_and_close_session(session_id: str):
                 if winner_opt:
                     final_game = winner_opt["board_game_id"]
         
-        await db.gamesessions.update_one(
-            {"id": session_id},
-            {"$set": {"status": "closed", "final_date": final_date, "final_board_game_id": final_game}}
-        )
+        await gamesessions_repo.close_session(session_id, final_date, final_game)
 
 # ==================== GAMESESSION ENDPOINTS ====================
 
 @gamesessions_router.post("/", response_model=GameSessionResponse)
 async def create_gamesession(
         data: GameSessionCreate,
-        current_user: dict = Depends(get_current_user)
+        current_user: dict = Depends(get_current_user),
+        gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
     ):
     # Verify play group exists and user is member
-    group = await db.playgroups.find_one({"id": data.play_group_id}, {"_id": 0})
+    group = await gamesessions_repo.get_by_id(data.play_group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     if not any(m["user_id"] == current_user["id"] for m in group["members"]):
@@ -125,7 +127,7 @@ async def create_gamesession(
         "created_at": now_iso()
     }
     
-    await db.gamesessions.insert_one(session)
+    await gamesessions_repo.create(session)
     
     # Send notifications to participants
     for p in participants:
@@ -145,7 +147,8 @@ async def get_gamesessions(
     group_id: Optional[str] = None,
     status: Optional[str] = None,
     include_closed: bool = False,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
 ):
     query = {"participants.user_id": current_user["id"]}
     if group_id:
@@ -155,12 +158,17 @@ async def get_gamesessions(
     elif not include_closed:
         query["status"] = {"$nin": ["closed", "cancelled"]}
     
-    sessions = await db.gamesessions.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    sessions = await gamesessions_repo.find_all(query, 100)
+    
     return [GameSessionResponse(**s) for s in sessions]
 
 @gamesessions_router.get("/{session_id}", response_model=GameSessionResponse)
-async def get_gamesession(session_id: str, current_user: dict = Depends(get_current_user)):
-    session = await db.gamesessions.find_one({"id": session_id}, {"_id": 0})
+async def get_gamesession(
+            session_id: str, 
+            current_user: dict = Depends(get_current_user),
+            gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
+          ):
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     if not any(p["user_id"] == current_user["id"] for p in session["participants"]):
@@ -168,8 +176,13 @@ async def get_gamesession(session_id: str, current_user: dict = Depends(get_curr
     return GameSessionResponse(**session)
 
 @gamesessions_router.post("/{session_id}/respond")
-async def respond_to_session(session_id: str, response: ParticipantResponse, current_user: dict = Depends(get_current_user)):
-    session = await db.gamesessions.find_one({"id": session_id}, {"_id": 0})
+async def respond_to_session(
+                session_id: str,
+                response: ParticipantResponse, 
+                current_user: dict = Depends(get_current_user),
+                gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
+          ):
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     
@@ -177,24 +190,26 @@ async def respond_to_session(session_id: str, response: ParticipantResponse, cur
     if not participant:
         raise HTTPException(status_code=403, detail="Not a participant of this session")
     
-    await db.gamesessions.update_one(
-        {"id": session_id, "participants.user_id": current_user["id"]},
-        {"$set": {"participants.$.status": response.status, "participants.$.responded_at": now_iso()}}
-    )
+    await gamesessions_repo.update_session_status_response(session_id, current_user["id"], response.status)
     
     # Check if all have responded
-    updated = await db.gamesessions.find_one({"id": session_id}, {"_id": 0})
+    updated = await gamesessions_repo.get_by_id(session_id)
     all_responded = all(p["status"] != "pending" for p in updated["participants"])
     
     if all_responded and updated["status"] == "voting":
         # Auto-close if no polls or all votes in
-        await check_and_close_session(session_id)
+        await check_and_close_session(session_id, gamesessions_repo)
     
     return {"message": "Response recorded"}
 
 @gamesessions_router.post("/{session_id}/vote/date")
-async def vote_date(session_id: str, vote: VoteRequest, current_user: dict = Depends(get_current_user)):
-    session = await db.gamesessions.find_one({"id": session_id}, {"_id": 0})
+async def vote_date(
+            session_id: str, 
+            vote: VoteRequest, 
+            current_user: dict = Depends(get_current_user),
+            gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
+          ):
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     if session["status"] != "voting":
@@ -203,23 +218,22 @@ async def vote_date(session_id: str, vote: VoteRequest, current_user: dict = Dep
         raise HTTPException(status_code=400, detail="No date poll for this session")
     
     # Remove existing vote
-    await db.gamesessions.update_one(
-        {"id": session_id},
-        {"$pull": {"date_poll.votes": {"user_id": current_user["id"]}}}
-    )
+    await gamesessions_repo.remove_session_vote(session_id, current_user["id"])
     
     # Add new vote
-    await db.gamesessions.update_one(
-        {"id": session_id},
-        {"$push": {"date_poll.votes": {"user_id": current_user["id"], "option_id": vote.option_id, "voted_at": now_iso()}}}
-    )
+    await gamesessions_repo.add_session_vote(session_id, current_user["id"], vote.option_id)
     
-    await check_and_close_session(session_id)
+    await check_and_close_session(session_id, gamesessions_repo)
     return {"message": "Vote recorded"}
 
 @gamesessions_router.post("/{session_id}/vote/game")
-async def vote_game(session_id: str, vote: VoteRequest, current_user: dict = Depends(get_current_user)):
-    session = await db.gamesessions.find_one({"id": session_id}, {"_id": 0})
+async def vote_game(
+            session_id: str,
+            vote: VoteRequest, 
+            current_user: dict = Depends(get_current_user),
+            gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
+            ):
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     if session["status"] != "voting":
@@ -228,29 +242,27 @@ async def vote_game(session_id: str, vote: VoteRequest, current_user: dict = Dep
         raise HTTPException(status_code=400, detail="No game poll for this session")
     
     # Remove existing vote
-    await db.gamesessions.update_one(
-        {"id": session_id},
-        {"$pull": {"game_poll.votes": {"user_id": current_user["id"]}}}
-    )
+    await gamesessions_repo.remove_session_vote(session_id, current_user["id"])
     
     # Add new vote
-    await db.gamesessions.update_one(
-        {"id": session_id},
-        {"$push": {"game_poll.votes": {"user_id": current_user["id"], "option_id": vote.option_id, "voted_at": now_iso()}}}
-    )
+    await gamesessions_repo.add_session_vote(session_id, current_user["id"], vote.option_id)
     
-    await check_and_close_session(session_id)
+    await check_and_close_session(session_id, gamesessions_repo)
     return {"message": "Vote recorded"}
 
 @gamesessions_router.patch("/{session_id}/cancel")
-async def cancel_session(session_id: str, current_user: dict = Depends(get_current_user)):
-    session = await db.gamesessions.find_one({"id": session_id}, {"_id": 0})
+async def cancel_session(
+            session_id: str, 
+            current_user: dict = Depends(get_current_user),
+            gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
+          ):
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     if session["created_by"] != current_user["id"]:
         raise HTTPException(status_code=403, detail="Only creator can cancel session")
     
-    await db.gamesessions.update_one({"id": session_id}, {"$set": {"status": "cancelled"}})
+    await gamesessions_repo.cancel_session(session_id)
     
     # Notify participants
     for p in session["participants"]:
@@ -269,12 +281,15 @@ async def cancel_session(session_id: str, current_user: dict = Depends(get_curre
 # ==================== AVAILABLE GAMES FOR SESSION ====================
 @gamesessions_router.get("/available-games/{group_id}")
 async def get_available_games(
-    group_id: str,
-    source: Literal["creator", "group"] = "creator",
-    player_count: Optional[int] = None,
-    current_user: dict = Depends(get_current_user)
-):
-    group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+            group_id: str,
+            source: Literal["creator", "group"] = "creator",
+            player_count: Optional[int] = None,
+            current_user: dict = Depends(get_current_user),
+            boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+            user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository),
+            playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+          ):
+    group = await playgroups_repo.get_by_id(group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     
@@ -284,7 +299,8 @@ async def get_available_games(
         user_ids = [m["user_id"] for m in group["members"]]
     
     # Get all games from relevant libraries
-    libraries = await db.user_libraries.find({"user_id": {"$in": user_ids}}, {"_id": 0}).to_list(100)
+    libraries = await user_libraries_repo.get_by_user_ids(user_ids, 100)
+
     game_ids = set()
     for lib in libraries:
         for g in lib.get("games", []):
@@ -295,7 +311,7 @@ async def get_available_games(
         return []
     
     query = {"id": {"$in": list(game_ids)}}
-    games = await db.boardgames.find(query, {"_id": 0}).to_list(500)
+    games = await boardgames_repo.find_all(query,500)
     
     # Categorize games by player count compatibility
     result = []

@@ -4,6 +4,10 @@ from app.repositories.abstractions.user_libraries_repository import UserLibrarie
 from app.repositories.mongo_user_libraries_repository import MongoUserLibrariesRepository
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.mongo_boardgames_repository import MongoBoardGameRepository
+from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
+from app.repositories.mongo_gamesessions_repository import MongoGameSessionsRepository
+from app.repositories.mongo_playgroups_repository import MongoPlaygroupRepository
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 
 def get_user_repository() -> UserRepository:
     return MongoUserRepository()
@@ -13,3 +17,9 @@ def get_user_libraries_repository() -> UserLibrariesRepository:
 
 def get_boardgames_repository() -> BoardgamesRepository:
     return MongoBoardGameRepository()
+
+def get_gamesessions_repository() -> GameSessionsRepository:
+    return MongoGameSessionsRepository()
+
+def get_playgroups_repository() -> PlaygroupRepository:
+    return MongoPlaygroupRepository()

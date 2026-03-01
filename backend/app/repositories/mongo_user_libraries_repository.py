@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import List, Optional
 
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.db import db
@@ -12,6 +12,9 @@ class MongoUserLibrariesRepository(UserLibrariesRepository):
 
     async def get_by_user_id(self, user_id: str) -> Optional[dict]:
         await db.user_libraries.find_one({"user_id": user_id})
+
+    async def get_by_user_ids(self, user_ids: list,limit: int = 100) -> Optional[List]:
+        await db.user_libraries.find({"user_id": {"$in": user_ids}}, {"_id": 0}).to_list(limit)
 
     async def add_boardgame(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
         await db.user_libraries.update_one(

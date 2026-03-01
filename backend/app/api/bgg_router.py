@@ -1,4 +1,3 @@
-from typing import List
 import xml.etree.ElementTree as ET
 
 from fastapi import APIRouter, Depends, HTTPException, logger

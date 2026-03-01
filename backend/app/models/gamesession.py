@@ -63,3 +63,22 @@ class VoteRequest(BaseModel):
 
 class ParticipantResponse(BaseModel):
     status: Literal["accepted", "declined"]
+
+#todo: replace this model to the rest of the code instead GameSessionResponse or simple dict
+class GameSession(BaseModel):
+    id: str
+    play_group_id: str
+    created_by: str
+    status: Literal["proposed", "voting", "closed", "cancelled"]
+    deadline: Optional[str] = None
+    participants: List[SessionParticipant]
+    date_selection_type: str
+    fixed_date: Optional[str] = None
+    date_poll: Optional[Poll] = None
+    game_selection_type: str
+    fixed_board_game_id: Optional[str] = None
+    game_poll: Optional[Poll] = None
+    final_date: Optional[str] = None
+    final_board_game_id: Optional[str] = None
+    created_at: str
+    #todo: change date in a date format

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Optional
+from typing import List, Optional
 
 class UserLibrariesRepository(ABC):
     
@@ -9,6 +9,10 @@ class UserLibrariesRepository(ABC):
 
     @abstractmethod
     async def get_by_user_id(self, user_id: str) -> Optional[dict]:
+        pass
+
+    @abstractmethod
+    async def get_by_user_ids(self, user_ids: list, limit: int) -> Optional[List]:
         pass
 
     #todo: temporary, replace maybe with corret Model
