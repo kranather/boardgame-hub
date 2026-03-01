@@ -8,13 +8,13 @@ from app.services.helper_service import now_iso
 class MongoUserLibrariesRepository(UserLibrariesRepository):
 
     async def create(self, user_id: str,  games: dict) -> Optional[dict]:
-        await db.user_libraries.insert_one({"user_id": user_id, "games": games})
+        return await db.user_libraries.insert_one({"user_id": user_id, "games": games})
 
     async def get_by_user_id(self, user_id: str) -> Optional[dict]:
-        await db.user_libraries.find_one({"user_id": user_id})
+        return await db.user_libraries.find_one({"user_id": user_id})
 
     async def get_by_user_ids(self, user_ids: list,limit: int = 100) -> Optional[List]:
-        await db.user_libraries.find({"user_id": {"$in": user_ids}}, {"_id": 0}).to_list(limit)
+        return await db.user_libraries.find({"user_id": {"$in": user_ids}}, {"_id": 0}).to_list(limit)
 
     async def add_boardgame(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
         await db.user_libraries.update_one(

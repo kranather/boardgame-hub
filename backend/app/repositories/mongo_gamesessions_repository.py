@@ -12,8 +12,8 @@ class MongoGameSessionsRepository(GameSessionsRepository):
         return await db.gamesessions.find().sort("created_at", -1).to_list(limit)
     #todo: find a way to possibly pass the order
     
-    async def update(self, gamesession_id: str, update_data: dict ):
-        return await db.gamesessions.update_one({"id" : gamesession_id}, update_data)
+    async def update(self, gamesession_id: str, update_data: dict ) -> None:
+        await db.gamesessions.update_one({"id" : gamesession_id}, update_data)
     
     async def create(self, gamesession: dict) -> None:
         await db.gamesessions.insert_one(gamesession)
