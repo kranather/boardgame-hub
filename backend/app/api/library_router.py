@@ -4,8 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.services.helper_user_service import get_current_user
 from app.services.helper_service import  now_iso
 
-from app.db import db
 from app.models.boardgame import BoardGameResponse, UserLibraryResponse
+from app.dependencies import get_boardgames_repository, get_user_libraries_repository
+from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 
 
 library_router = APIRouter(prefix="/library", tags=["library"])
@@ -17,9 +19,11 @@ async def get_my_library(
     search: Optional[str] = None,
     min_players: Optional[int] = None,
     max_players: Optional[int] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository)
 ):
-    library = await db.user_libraries.find_one({"user_id": current_user["id"]}, {"_id": 0})
+    library = await user_libraries_repo.get_by_user_id(current_user["id"])
     if not library or not library.get("games"):
         return UserLibraryResponse(games=[], total=0)
     
@@ -33,38 +37,45 @@ async def get_my_library(
     if max_players:
         query["$or"] = [{"max_players": {"$gte": max_players}}, {"max_players": None}]
     
-    games = await db.boardgames.find(query, {"_id": 0}).to_list(500)
+    games = await boardgames_repo.find_all(query, 500)
     return UserLibraryResponse(games=[BoardGameResponse(**g) for g in games], total=len(games))
 
 @library_router.post("/{game_id}")
-async def add_to_library(game_id: str, current_user: dict = Depends(get_current_user)):
-    game = await db.boardgames.find_one({"id": game_id})
+async def add_to_library(
+        game_id: str,
+        current_user: dict = Depends(get_current_user),
+        boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+        user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository)):
+    #todo: check why here is game_id instead of boardgame_id
+    game = await boardgames_repo.get_by_id(game_id)
     if not game:
         raise HTTPException(status_code=404, detail="BoardGame not found")
     
-    library = await db.user_libraries.find_one({"user_id": current_user["id"]})
+    library = await user_libraries_repo(current_user["id"])
     if library and any(g["board_game_id"] == game_id for g in library.get("games", [])):
         raise HTTPException(status_code=400, detail="Game already in library")
     
-    await db.user_libraries.update_one(
-        {"user_id": current_user["id"]},
-        {"$push": {"games": {"board_game_id": game_id, "is_visible": True, "added_at": now_iso()}}},
-        upsert=True
-    )
+    await user_libraries_repo.add_boardgame(current_user["id"], game_id, True)
+
     return {"message": "Game added to library"}
 
 @library_router.delete("/{game_id}")
-async def remove_from_library(game_id: str, current_user: dict = Depends(get_current_user)):
-    await db.user_libraries.update_one(
-        {"user_id": current_user["id"]},
-        {"$pull": {"games": {"board_game_id": game_id}}}
-    )
+async def remove_from_library(
+            game_id: str,
+            current_user: dict = Depends(get_current_user),
+            user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository)):
+    
+    await user_libraries_repo.remove_boardgame(current_user["id"], game_id)
+    
     return {"message": "Game removed from library"}
 
 @library_router.patch("/{game_id}/visibility")
-async def toggle_visibility(game_id: str, visible: bool = Query(...), current_user: dict = Depends(get_current_user)):
-    await db.user_libraries.update_one(
-        {"user_id": current_user["id"], "games.board_game_id": game_id},
-        {"$set": {"games.$.is_visible": visible}}
-    )
+async def toggle_visibility(
+        game_id: str, 
+        visible: bool = Query(...), 
+        current_user: dict = Depends(get_current_user),
+        user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository)
+        ):
+    await user_libraries_repo.set_visibility(current_user["id"], game_id, visible )
+
     return {"message": "Visibility updated"}

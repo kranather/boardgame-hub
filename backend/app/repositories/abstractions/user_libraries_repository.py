@@ -16,4 +16,10 @@ class UserLibrariesRepository(ABC):
     async def add_boardgame(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
         pass
 
-    #todo: remove_boardgame()
+    @abstractmethod
+    async def remove_boardgame(self, user_id: str, boardgame_id: str) -> None:
+        pass
+
+    @abstractmethod
+    async def set_visibility(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
+        pass

@@ -14,8 +14,20 @@ class MongoUserLibrariesRepository(UserLibrariesRepository):
         await db.user_libraries.find_one({"user_id": user_id})
 
     async def add_boardgame(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
-         await db.user_libraries.update_one(
+        await db.user_libraries.update_one(
                 {"user_id": user_id},
                 {"$push": {"games": {"board_game_id": boardgame_id, "is_visible": is_visible, "added_at": now_iso()}}},
                 upsert=True
+            )
+         
+    async def remove_boardgame(self, user_id: str, boardgame_id: str) -> None:   
+        await db.user_libraries.update_one(
+                {"user_id": user_id},
+                {"$pull": {"games": {"board_game_id": boardgame_id}}}
+            )   
+    
+    async def set_visibility(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
+        await db.user_libraries.update_one(
+                {"user_id": user_id, "games.board_game_id": boardgame_id},
+                {"$set": {"games.$.is_visible": is_visible}}
             )
