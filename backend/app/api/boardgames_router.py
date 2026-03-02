@@ -2,7 +2,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.services.helper_user_service import get_current_user
-from app.services.helper_service import generate_id, hash_password, now_iso, verify_password, create_token
+from app.services.helper_service import generate_id, now_iso
 
 from app.models.boardgame import BoardGameCreate, BoardGameResponse
 from app.services.helper_game_service import find_matching_game, merge_game_metadata, normalize_game_name

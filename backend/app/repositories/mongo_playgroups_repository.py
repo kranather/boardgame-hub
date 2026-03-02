@@ -1,5 +1,4 @@
 from typing import List, Optional
-
 from app.db import db
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 

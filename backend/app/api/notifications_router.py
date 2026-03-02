@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.services.helper_user_service import get_current_user
@@ -9,7 +9,6 @@ from app.repositories.abstractions.notifications_repository import Notifications
 
 
 notifications_router = APIRouter(prefix="/notifications", tags=["notifications"])
-
 
 # ==================== NOTIFICATION ENDPOINTS ====================
 

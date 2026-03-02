@@ -4,12 +4,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.services.helper_user_service import get_current_user
 
 from app.models.gamesession import GameSessionCreate, GameSessionResponse, ParticipantResponse, VoteRequest
-from app.services.helper_service import generate_id, now_iso, create_notification
-from app.dependencies import get_boardgames_repository, get_gamesessions_repository, get_playgroups_repository, get_user_libraries_repository
+from app.services.helper_service import generate_id, now_iso
+from app.dependencies import get_boardgames_repository, get_gamesessions_repository, get_playgroups_repository, get_user_libraries_repository, get_notifications_repository
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.repositories.abstractions.notifications_repository import NotificationsRepository
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
@@ -72,7 +73,8 @@ async def check_and_close_session(session_id: str, gamesessions_repo: GameSessio
 async def create_gamesession(
         data: GameSessionCreate,
         current_user: dict = Depends(get_current_user),
-        gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
+        gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+        notifications_repo: NotificationsRepository = Depends(get_notifications_repository)
     ):
     # Verify play group exists and user is member
     group = await gamesessions_repo.get_by_id(data.play_group_id)
@@ -132,7 +134,7 @@ async def create_gamesession(
     # Send notifications to participants
     for p in participants:
         if p["user_id"] != current_user["id"]:
-            await create_notification(
+            await notifications_repo.create_new_notification(
                 p["user_id"],
                 "session_invite",
                 "New Game Session",
@@ -254,7 +256,8 @@ async def vote_game(
 async def cancel_session(
             session_id: str, 
             current_user: dict = Depends(get_current_user),
-            gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository)
+            gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+            notifications_repo: NotificationsRepository = Depends(get_notifications_repository)
           ):
     session = await gamesessions_repo.get_by_id(session_id)
     if not session:
@@ -267,7 +270,7 @@ async def cancel_session(
     # Notify participants
     for p in session["participants"]:
         if p["user_id"] != current_user["id"]:
-            await create_notification(
+            await notifications_repo.create_new_notification(
                 p["user_id"],
                 "session_cancelled",
                 "Game Session Cancelled",

@@ -1,10 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import uuid
 import bcrypt
-from fastapi import logger
 import jwt
-
-from app import db
 
 from ..config import JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_ALGORITHM
 
@@ -29,21 +26,6 @@ def create_token(user_id: str, email: str) -> str:
         "iat": datetime.now(timezone.utc)
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
-
-async def create_notification(user_id: str, notification_type: str, title: str, message: str, data: dict = None):
-    notification = {
-        "id": generate_id(),
-        "user_id": user_id,
-        "notification_type": notification_type,
-        "title": title,
-        "message": message,
-        "data": data or {},
-        "read": False,
-        "created_at": now_iso()
-    }
-    await db.notifications.insert_one(notification)
-    logger.info(f"[MOCK EMAIL] To: {user_id} | Subject: {title} | Body: {message}")
-    return notification
     
     
         

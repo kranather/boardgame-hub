@@ -1,7 +1,8 @@
 from typing import List, Optional
-
+from fastapi import logger
 from app.db import db
 from app.repositories.abstractions.notifications_repository import NotificationsRepository
+from app.services.helper_service import generate_id, now_iso
 
 
 class MongoNotificationsRepository(NotificationsRepository):
@@ -20,5 +21,30 @@ class MongoNotificationsRepository(NotificationsRepository):
                                     {"user_id": current_user_id, "read": False},
                                     {"$set": {"read": True}}
                                 )
+    
+    async def add_new_notification(self, notification: dict) -> None:
+        await db.notifications.insert_one(notification)
+
+    async def create_new_notification(
+            user_id: str, 
+            notification_type: str, 
+            title: str, 
+            message: str, 
+            data: dict = None) -> dict[str, any]:
+        notification = {
+            "id": generate_id(),
+            "user_id": user_id,
+            "notification_type": notification_type,
+            "title": title,
+            "message": message,
+            "data": data or {},
+            "read": False,
+            "created_at": now_iso()
+        }
+        #todo: replace with Notification Model
+        await db.notifications.insert_one(notification)
+        #todo: create logger servoice maybe?
+        logger.info(f"[MOCK EMAIL] To: {user_id} | Subject: {title} | Body: {message}")
+        return notification
 
     
