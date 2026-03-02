@@ -73,11 +73,12 @@ async def check_and_close_session(session_id: str, gamesessions_repo: GameSessio
 async def create_gamesession(
         data: GameSessionCreate,
         current_user: dict = Depends(get_current_user),
+        playgroups_repo: PlaygroupRepository= Depends(get_playgroups_repository),
         gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
         notifications_repo: NotificationsRepository = Depends(get_notifications_repository)
     ):
     # Verify play group exists and user is member
-    group = await gamesessions_repo.get_by_id(data.play_group_id)
+    group = await playgroups_repo.get_by_id(data.play_group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     if not any(m["user_id"] == current_user["id"] for m in group["members"]):
