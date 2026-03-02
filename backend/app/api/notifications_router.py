@@ -22,7 +22,6 @@ async def get_notifications(
     query = {"user_id": current_user["id"]}
     if unread_only:
         query["read"] = False
-    #notifications = await db.notifications.find(query, {"_id": 0}).sort("created_at", -1).to_list(50)
     #todo: check the returns.. if dict or list
     notifications = await notifications_repo.find_all(query, 50)
     return [NotificationResponse(**n) for n in notifications]

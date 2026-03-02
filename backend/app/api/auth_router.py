@@ -45,7 +45,6 @@ async def register(
     await users_repo.create(user)
 
     # Create user library
-    #await db.user_libraries.insert_one({"user_id": user_id, "games": []})
     await user_libraries_repo.create(user_id = user_id, games = [])
     
     token = create_token(user_id, user_data.email)
@@ -57,7 +56,6 @@ async def login(
         credentials: UserLogin,
         users_repo: UserRepository = Depends(get_user_repository)
         ):
-    #user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
     user = await users_repo.get_by_email(user_email=credentials.email)
 
     if not user or not verify_password(credentials.password, user.get("password_hash", "")):

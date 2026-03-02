@@ -136,7 +136,6 @@ async def remove_member(
                             current_user: dict = Depends(get_current_user),
                             playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
                         ):
-    #group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
     group = await playgroups_repo.get_by_id(group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
