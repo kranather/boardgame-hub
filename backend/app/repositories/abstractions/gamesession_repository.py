@@ -8,7 +8,7 @@ class GameSessionsRepository(ABC):
         pass
     
     @abstractmethod
-    async def get_all(self, limit: int) -> Optional[dict]: #todo: replace with GameSession
+    async def get_all(self, limit: int) -> Optional[List]: #todo: replace with GameSession
         pass
 
     @abstractmethod

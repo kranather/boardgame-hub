@@ -8,6 +8,8 @@ from app.repositories.abstractions.gamesession_repository import GameSessionsRep
 from app.repositories.mongo_gamesessions_repository import MongoGameSessionsRepository
 from app.repositories.mongo_playgroups_repository import MongoPlaygroupRepository
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.repositories.abstractions.notifications_repository import NotificationsRepository
+from app.repositories.mongo_notifications_repository import MongoNotificationsRepository
 
 def get_user_repository() -> UserRepository:
     return MongoUserRepository()
@@ -23,3 +25,6 @@ def get_gamesessions_repository() -> GameSessionsRepository:
 
 def get_playgroups_repository() -> PlaygroupRepository:
     return MongoPlaygroupRepository()
+
+def get_notifications_repository() -> NotificationsRepository:
+    return MongoNotificationsRepository()

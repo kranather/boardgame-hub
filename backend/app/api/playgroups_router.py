@@ -6,15 +6,20 @@ from app.services.helper_user_service import get_current_user
 from app.services.helper_service import generate_id, now_iso
 from app.models.playgroup import PlayGroupCreate, PlayGroupResponse, PlayGroupUpdate
 
-from app.db import db
+from app.dependencies import get_playgroups_repository
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 
 playgroups_router = APIRouter(prefix="/playgroups", tags=["playgroups"])
 
 # ==================== PLAYGROUP ENDPOINTS ====================
 
 @playgroups_router.post("/", response_model=PlayGroupResponse)
-async def create_playgroup(data: PlayGroupCreate, current_user: dict = Depends(get_current_user)):
+async def create_playgroup(
+                    data: PlayGroupCreate, 
+                    current_user: dict = Depends(get_current_user),
+                    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)):
     group_id = generate_id()
+    #todo: change in hadrly typed playgroup
     group = {
         "id": group_id,
         "name": data.name,
@@ -27,20 +32,24 @@ async def create_playgroup(data: PlayGroupCreate, current_user: dict = Depends(g
         "created_at": now_iso(),
         "created_by": current_user["id"]
     }
-    await db.playgroups.insert_one(group)
+    await playgroups_repo.create(group)
     return PlayGroupResponse(**group)
 
 @playgroups_router.get("/", response_model=List[PlayGroupResponse])
-async def get_playgroups(current_user: dict = Depends(get_current_user)):
-    groups = await db.playgroups.find(
-        {"members.user_id": current_user["id"]},
-        {"_id": 0}
-    ).to_list(100)
+async def get_playgroups(
+                current_user: dict = Depends(get_current_user),
+                playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+                ):
+    groups = await playgroups_repo.get_user_playgroups(current_user["id"], 100)
     return [PlayGroupResponse(**g) for g in groups]
 
 @playgroups_router.get("/{group_id}", response_model=PlayGroupResponse)
-async def get_playgroup(group_id: str, current_user: dict = Depends(get_current_user)):
-    group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+async def get_playgroup(
+                        group_id: str, 
+                        current_user: dict = Depends(get_current_user),
+                        playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+                    ):
+    group = await playgroups_repo.get_by_id(group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     if not any(m["user_id"] == current_user["id"] for m in group["members"]):
@@ -48,8 +57,13 @@ async def get_playgroup(group_id: str, current_user: dict = Depends(get_current_
     return PlayGroupResponse(**group)
 
 @playgroups_router.patch("/{group_id}", response_model=PlayGroupResponse)
-async def update_playgroup(group_id: str, data: PlayGroupUpdate, current_user: dict = Depends(get_current_user)):
-    group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+async def update_playgroup(
+                        group_id: str, 
+                        data: PlayGroupUpdate, 
+                        current_user: dict = Depends(get_current_user),
+                        playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+                    ):
+    group = await playgroups_repo.get_by_id(group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     
@@ -57,17 +71,21 @@ async def update_playgroup(group_id: str, data: PlayGroupUpdate, current_user: d
     if not member or member["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only admins can update the group")
     
-    update_dict = {k: v for k, v in data.model_dump().items() if v is not None}
-    if update_dict:
-        await db.playgroups.update_one({"id": group_id}, {"$set": update_dict})
+    update_data = {k: v for k, v in data.model_dump().items() if v is not None}
+    if update_data:
+        await playgroups_repo.update(group_id, update_data)
     
-    updated = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+    updated = await playgroups_repo.get_by_id(group_id)
     return PlayGroupResponse(**updated)
 
 
 @playgroups_router.post("/playgroups/{group_id}/invitations")
-async def create_invitation(group_id: str, current_user: dict = Depends(get_current_user)):
-    group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+async def create_invitation(
+                            group_id: str, 
+                            current_user: dict = Depends(get_current_user),
+                            playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+                        ):
+    group = await playgroups_repo.get_by_id(group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     
@@ -75,6 +93,7 @@ async def create_invitation(group_id: str, current_user: dict = Depends(get_curr
     if not member or member["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only admins can create invitations")
     
+    #todo: replace with hard type
     invitation = {
         "id": generate_id(),
         "code": str(uuid.uuid4())[:8].upper(),
@@ -83,15 +102,16 @@ async def create_invitation(group_id: str, current_user: dict = Depends(get_curr
         "used": False,
         "used_by": None
     }
-    await db.playgroups.update_one({"id": group_id}, {"$push": {"invitations": invitation}})
+    await playgroups_repo.add_invitation(group_id, invitation)
     return invitation
 
 @playgroups_router.post("/playgroups/join/{invite_code}")
-async def join_playgroup(invite_code: str, current_user: dict = Depends(get_current_user)):
-    group = await db.playgroups.find_one(
-        {"invitations.code": invite_code, "invitations.used": False},
-        {"_id": 0}
-    )
+async def join_playgroup(
+                            invite_code: str, 
+                            current_user: dict = Depends(get_current_user),
+                            playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+                        ):
+    group = await playgroups_repo.get_by_invite_code(invite_code)
     if not group:
         raise HTTPException(status_code=404, detail="Invalid or expired invitation")
     
@@ -104,20 +124,20 @@ async def join_playgroup(invite_code: str, current_user: dict = Depends(get_curr
         "joined_at": now_iso()
     }
     
-    await db.playgroups.update_one(
-        {"id": group["id"], "invitations.code": invite_code},
-        {
-            "$push": {"members": new_member},
-            "$set": {"invitations.$.used": True, "invitations.$.used_by": current_user["id"]}
-        }
-    )
+    await playgroups_repo.add_playgroups_member(group["id"], invite_code, new_member, current_user["id"])
     
-    updated = await db.playgroups.find_one({"id": group["id"]}, {"_id": 0})
+    updated = await playgroups_repo.get_by_id(group["id"])
     return PlayGroupResponse(**updated)
 
 @playgroups_router.delete("/playgroups/{group_id}/members/{user_id}")
-async def remove_member(group_id: str, user_id: str, current_user: dict = Depends(get_current_user)):
-    group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+async def remove_member(
+                            group_id: str, 
+                            user_id: str, 
+                            current_user: dict = Depends(get_current_user),
+                            playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+                        ):
+    #group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+    group = await playgroups_repo.get_by_id(group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     
@@ -128,15 +148,17 @@ async def remove_member(group_id: str, user_id: str, current_user: dict = Depend
     if user_id == current_user["id"]:
         raise HTTPException(status_code=400, detail="Cannot remove yourself")
     
-    await db.playgroups.update_one(
-        {"id": group_id},
-        {"$pull": {"members": {"user_id": user_id}}}
-    )
+    await playgroups_repo.remove_playgroups_member(group_id, user_id)
     return {"message": "Member removed"}
 
 @playgroups_router.patch("/playgroups/{group_id}/members/{user_id}/promote")
-async def promote_member(group_id: str, user_id: str, current_user: dict = Depends(get_current_user)):
-    group = await db.playgroups.find_one({"id": group_id}, {"_id": 0})
+async def promote_member(
+                group_id: str, 
+                user_id: str, 
+                current_user: dict = Depends(get_current_user),
+                playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository)
+                ):
+    group = await playgroups_repo.get_by_id(group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     
@@ -144,8 +166,6 @@ async def promote_member(group_id: str, user_id: str, current_user: dict = Depen
     if not current_member or current_member["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only admins can promote members")
     
-    await db.playgroups.update_one(
-        {"id": group_id, "members.user_id": user_id},
-        {"$set": {"members.$.role": "admin"}}
-    )
+    await playgroups_repo.promote_admin_playgroups_member(group_id, user_id)
+    
     return {"message": "Member promoted to admin"}

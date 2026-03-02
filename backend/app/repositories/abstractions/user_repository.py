@@ -22,3 +22,5 @@ class UserRepository(ABC):
     @abstractmethod
     async def create(self, user: dict) -> None:
         pass
+
+
