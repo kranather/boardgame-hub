@@ -8,7 +8,7 @@ class UserRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_by_nickname(self, user_username: str) -> Optional[dict]:
+    async def get_by_nickname(self, user_nickname: str) -> Optional[dict]:
         pass
     
     @abstractmethod
