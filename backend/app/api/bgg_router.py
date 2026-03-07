@@ -2,12 +2,12 @@ import xml.etree.ElementTree as ET
 
 from fastapi import APIRouter, Depends, HTTPException, logger
 import httpx
-from app.services.helper_user_service import get_current_user
-from app.services.helper_service import generate_id, now_iso
+from app.helpers.helper_user_service import get_current_user
+from app.helpers.helper_service import generate_id, now_iso
 
 from app.config import BGG_API_TOKEN, BGG_URL_COLLECTION, BGG_URL_SEARCH, BGG_URL_THING
 from app.models.boardgame import BoardGameResponse
-from app.services.helper_game_service import find_matching_game, merge_game_metadata
+from app.helpers.helper_game_service import find_matching_game, merge_game_metadata
 from app.models.bgg import CollectionImportResponse
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.dependencies import get_boardgames_repository

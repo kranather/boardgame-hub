@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from app.models.user import UserCreate, UserResponse
 from app.models.auth import TokenResponse, UserLogin
-from app.services.helper_user_service import get_current_user
-from app.services.helper_service import generate_id, hash_password, now_iso, verify_password, create_token
+from app.helpers.helper_user_service import get_current_user
+from app.helpers.helper_service import generate_id, hash_password, now_iso, verify_password, create_token
 from app.dependencies import get_user_libraries_repository, get_user_repository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
@@ -23,9 +23,11 @@ async def register(
     
     # Check if nickname already exists
     existing_nickname = await users_repo.get_by_nickname(user_data.nickname)
-    
     if existing_nickname:
         raise HTTPException(status_code=400, detail="Nickname already taken")
+    
+    # Create the new user
+
     
     user_id = generate_id()
     user = {
@@ -35,12 +37,14 @@ async def register(
         "nickname": user_data.nickname,
         "avatar_url": None,
         "theme_preference": "dark",
-        "notification_settings": {"email_enabled": False, "in_app_enabled": True},
         "bgg_username": None,
-        "oauth_accounts": [],
         "created_at": now_iso(),
-        "is_email_verified": False
+        "is_email_verified": False,
+        "notification_settings": {"email_enabled": False, "in_app_enabled": True},
+        "oauth_accounts": []
     }
+    
+    # todo: qui serve il service. Dove farà la traduzione tra il modello di dominio e quello per il repository
     await users_repo.create(user)
 
     # Create user library

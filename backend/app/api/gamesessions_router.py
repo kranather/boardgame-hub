@@ -1,10 +1,10 @@
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from app.services.helper_user_service import get_current_user
+from app.helpers.helper_user_service import get_current_user
 
 from app.models.gamesession import GameSessionCreate, GameSessionResponse, ParticipantResponse, VoteRequest
-from app.services.helper_service import generate_id, now_iso
+from app.helpers.helper_service import generate_id, now_iso
 from app.dependencies import get_boardgames_repository, get_gamesessions_repository, get_playgroups_repository, get_user_libraries_repository, get_notifications_repository
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository

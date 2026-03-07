@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from app.models.user import UserResponse, UserUpdate
-from app.services.helper_user_service import get_current_user
+from app.helpers.helper_user_service import get_current_user
 
 from app.dependencies import get_user_repository
 from app.repositories.abstractions.user_repository import UserRepository;

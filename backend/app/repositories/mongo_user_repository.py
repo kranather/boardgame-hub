@@ -1,7 +1,7 @@
 from typing import Optional
-
 from app.db import db
 from app.repositories.abstractions.user_repository import UserRepository
+from app.repositories.temp_sql.schemas.user_schema import NewUserSchema
 
 class MongoUserRepository(UserRepository):
 

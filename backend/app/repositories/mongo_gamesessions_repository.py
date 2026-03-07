@@ -2,7 +2,7 @@ from typing import List, Literal, Optional
 
 from app.db import db
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
-from app.services.helper_service import now_iso
+from app.helpers.helper_service import now_iso
 
 class MongoGameSessionsRepository(GameSessionsRepository):
     async def get_by_id(self, gamesession_id: str) -> Optional[dict]: #todo: replace with BoardGame

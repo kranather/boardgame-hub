@@ -1,7 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from app.services.helper_user_service import get_current_user
+from app.helpers.helper_user_service import get_current_user
 
 from app.models.boardgame import BoardGameResponse, UserLibraryResponse
 from app.dependencies import get_boardgames_repository, get_user_libraries_repository

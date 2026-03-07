@@ -2,7 +2,7 @@ from typing import List, Optional
 from fastapi import logger
 from app.db import db
 from app.repositories.abstractions.notifications_repository import NotificationsRepository
-from app.services.helper_service import generate_id, now_iso
+from app.helpers.helper_service import generate_id, now_iso
 
 
 class MongoNotificationsRepository(NotificationsRepository):

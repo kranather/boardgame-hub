@@ -1,7 +1,7 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
-from app.services.helper_user_service import get_current_user
+from app.helpers.helper_user_service import get_current_user
 
 from app.models.notification import NotificationResponse
 from app.dependencies import get_notifications_repository

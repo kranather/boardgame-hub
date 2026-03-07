@@ -1,11 +1,11 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from app.services.helper_user_service import get_current_user
-from app.services.helper_service import generate_id, now_iso
+from app.helpers.helper_user_service import get_current_user
+from app.helpers.helper_service import generate_id, now_iso
 
 from app.models.boardgame import BoardGameCreate, BoardGameResponse
-from app.services.helper_game_service import find_matching_game, merge_game_metadata, normalize_game_name
+from app.helpers.helper_game_service import find_matching_game, merge_game_metadata, normalize_game_name
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.dependencies import get_boardgames_repository, get_user_libraries_repository

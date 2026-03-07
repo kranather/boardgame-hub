@@ -2,8 +2,8 @@ from typing import List
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from app.services.helper_user_service import get_current_user
-from app.services.helper_service import generate_id, now_iso
+from app.helpers.helper_user_service import get_current_user
+from app.helpers.helper_service import generate_id, now_iso
 from app.models.playgroup import PlayGroupCreate, PlayGroupResponse, PlayGroupUpdate
 
 from app.dependencies import get_playgroups_repository

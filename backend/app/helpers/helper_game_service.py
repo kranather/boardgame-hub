@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-from app.services.helper_service import now_iso
+from app.helpers.helper_service import now_iso
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 
 def normalize_game_name(name: str) -> str:
