@@ -9,10 +9,8 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     nickname: str
-    display_name: Optional[str] = None
 
 class UserUpdate(BaseModel):
-    display_name: Optional[str] = None
     avatar_url: Optional[str] = None
     theme_preference: Optional[Literal["dark", "light"]] = None
     notification_settings: Optional[NotificationSettings] = None
@@ -23,7 +21,6 @@ class UserResponse(BaseModel):
     id: str
     email: str
     nickname: str
-    display_name: str
     avatar_url: Optional[str] = None
     theme_preference: str = "dark"
     notification_settings: NotificationSettings
@@ -33,7 +30,6 @@ class UserResponse(BaseModel):
 class UserBase(BaseModel):
     email: EmailStr
     nickname: str
-    display_name: str
     avatar_url: Optional[str] = None
     theme_preference: Literal["dark", "light"] = "dark"
     notification_settings: NotificationSettings = Field(default_factory=NotificationSettings)

@@ -33,7 +33,6 @@ async def register(
         "email": user_data.email,
         "password_hash": hash_password(user_data.password),
         "nickname": user_data.nickname,
-        "display_name": user_data.display_name or user_data.nickname,
         "avatar_url": None,
         "theme_preference": "dark",
         "notification_settings": {"email_enabled": False, "in_app_enabled": True},
