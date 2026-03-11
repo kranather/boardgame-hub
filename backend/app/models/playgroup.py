@@ -8,6 +8,7 @@ class PlayGroupMember(BaseModel):
     role: Literal["admin", "member"]
     joined_at: str
 
+
 class PlayGroupInvitation(BaseModel):
     id: str
     code: str
@@ -16,8 +17,10 @@ class PlayGroupInvitation(BaseModel):
     used: bool = False
     used_by: Optional[str] = None
 
+
 class PlayGroupCreate(BaseModel):
     name: str
+
 
 class PlayGroupResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -27,6 +30,7 @@ class PlayGroupResponse(BaseModel):
     invitations: List[PlayGroupInvitation] = []
     created_at: str
     created_by: str
+
 
 class PlayGroupUpdate(BaseModel):
     name: Optional[str] = None

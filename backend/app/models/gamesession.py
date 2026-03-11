@@ -7,10 +7,12 @@ class DateOption(BaseModel):
     date: str
     time: Optional[str] = None
 
+
 class PollVote(BaseModel):
     user_id: str
     option_id: str
     voted_at: str
+
 
 class Poll(BaseModel):
     id: str
@@ -18,10 +20,12 @@ class Poll(BaseModel):
     options: List[Dict[str, Any]]
     votes: List[PollVote] = []
 
+
 class SessionParticipant(BaseModel):
     user_id: str
     status: Literal["pending", "accepted", "declined"]
     responded_at: Optional[str] = None
+
 
 class GameSessionCreate(BaseModel):
     play_group_id: str
@@ -33,6 +37,7 @@ class GameSessionCreate(BaseModel):
     game_options: Optional[List[str]] = None  # List of board game IDs
     deadline: Optional[str] = None
     game_source: Literal["creator", "group"] = "creator"
+
 
 class GameSessionResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -52,16 +57,20 @@ class GameSessionResponse(BaseModel):
     final_board_game_id: Optional[str] = None
     created_at: str
 
+
 class GameSessionUpdate(BaseModel):
     status: Optional[Literal["proposed", "voting", "closed", "cancelled"]] = None
+
 
 class VoteRequest(BaseModel):
     option_id: str
 
+
 class ParticipantResponse(BaseModel):
     status: Literal["accepted", "declined"]
 
-#todo: replace this model to the rest of the code instead GameSessionResponse or simple dict
+
+# todo: replace this model to the rest of the code instead GameSessionResponse or simple dict
 class GameSession(BaseModel):
     id: str
     play_group_id: str
@@ -78,4 +87,4 @@ class GameSession(BaseModel):
     final_date: Optional[str] = None
     final_board_game_id: Optional[str] = None
     created_at: str
-    #todo: change date in a date format
+    # todo: change date in a date format
