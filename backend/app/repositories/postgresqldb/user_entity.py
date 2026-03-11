@@ -5,8 +5,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.repositories.postgresqldb.base import Base
 
+
 def utcnow():
     return datetime.now(timezone.utc)
+
 
 class User(Base):
     __tablename__ = "users"
@@ -18,11 +20,19 @@ class User(Base):
     nickname: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     avatar_url: Mapped[str | None] = mapped_column(String(500))
-    theme_preference: Mapped[str] = mapped_column(String(50), nullable=False, default="dark")
+    theme_preference: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="dark"
+    )
     bgg_username: Mapped[str | None] = mapped_column(String(100))
-    is_email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    is_email_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
     # Relazioni
     oauth_accounts: Mapped[list["UserOAuthAccount"]] = relationship(

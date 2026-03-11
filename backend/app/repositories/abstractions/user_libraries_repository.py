@@ -1,10 +1,11 @@
 from abc import ABC, abstractmethod
 from typing import List, Optional
 
+
 class UserLibrariesRepository(ABC):
-    
+
     @abstractmethod
-    async def create(self, user_id: str,  games: dict) -> Optional[dict]:
+    async def create(self, user_id: str, games: dict) -> Optional[dict]:
         pass
 
     @abstractmethod
@@ -15,9 +16,11 @@ class UserLibrariesRepository(ABC):
     async def get_by_user_ids(self, user_ids: list, limit: int) -> Optional[List]:
         pass
 
-    #todo: temporary, replace maybe with corret Model
+    # todo: temporary, replace maybe with corret Model
     @abstractmethod
-    async def add_boardgame(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
+    async def add_boardgame(
+        self, user_id: str, boardgame_id: str, is_visible: bool = True
+    ) -> None:
         pass
 
     @abstractmethod
@@ -25,5 +28,7 @@ class UserLibrariesRepository(ABC):
         pass
 
     @abstractmethod
-    async def set_visibility(self, user_id: str, boardgame_id: str, is_visible: bool = True) -> None:
+    async def set_visibility(
+        self, user_id: str, boardgame_id: str, is_visible: bool = True
+    ) -> None:
         pass
