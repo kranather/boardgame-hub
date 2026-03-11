@@ -1,9 +1,12 @@
 from typing import Any, Dict
 from pydantic import BaseModel, ConfigDict
 
+
 class NotificationSettings(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     email_enabled: bool = False
     in_app_enabled: bool = True
+
 
 # Notification Models
 class NotificationResponse(BaseModel):

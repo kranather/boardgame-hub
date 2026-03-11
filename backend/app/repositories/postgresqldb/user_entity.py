@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy import String, Boolean, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
-from app.models.temp_sql.base import Base
+from app.repositories.postgresqldb.base import Base
 
 def utcnow():
     return datetime.now(timezone.utc)

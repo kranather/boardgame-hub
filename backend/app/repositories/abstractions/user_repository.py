@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import Optional
+from app.repositories.models.user import NewUserDTO
+
 
 class UserRepository(ABC):
 
@@ -20,7 +22,7 @@ class UserRepository(ABC):
         pass
 
     @abstractmethod
-    async def create(self, user: dict) -> None:
+    async def create(self, user: NewUserDTO) -> None:
         pass
 
 
