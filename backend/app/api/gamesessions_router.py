@@ -1,4 +1,6 @@
+from datetime import datetime, time
 from typing import List, Literal, Optional
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.helpers.helper_user_service import get_current_user
@@ -27,6 +29,7 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.models.user import UserResponse
+from app.repositories.models.game_session import GameSessionFilter
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
@@ -34,15 +37,15 @@ gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
 
 async def check_and_close_session(
-    session_id: str, gamesessions_repo: GameSessionsRepository
+    session_id: uuid.UUID, gamesessions_repo: GameSessionsRepository
 ):
     """Check if session should be closed and finalize if so."""
     session = await gamesessions_repo.get_by_id(session_id)
-    if not session or session["status"] != "voting":
+    if not session or session.status != "voting":
         return
 
     accepted_users = [
-        p["user_id"] for p in session["participants"] if p["status"] == "accepted"
+        p.user_id for p in session.participants if p.status == "accepted"
     ]
     if not accepted_users:
         return
@@ -50,56 +53,60 @@ async def check_and_close_session(
     # Check if all accepted users have voted on all polls
     all_voted = True
 
-    if session.get("date_poll"):
-        voted_users = {v["user_id"] for v in session["date_poll"]["votes"]}
+    if session.date_poll:
+        voted_users = {v.user_id for v in session.date_poll.votes}
         if not all(u in voted_users for u in accepted_users):
             all_voted = False
 
-    if session.get("game_poll"):
-        voted_users = {v["user_id"] for v in session["game_poll"]["votes"]}
+    if session.game_poll:
+        voted_users = {v.user_id for v in session.game_poll.votes}
         if not all(u in voted_users for u in accepted_users):
             all_voted = False
 
     if all_voted:
         # Determine winners and close
-        final_date = session.get("fixed_date")
-        final_game = session.get("fixed_board_game_id")
+        final_date = session.fixed_date
+        final_game = session.fixed_board_game_id
 
-        if session.get("date_poll"):
+        if session.date_poll:
             # Count votes and pick winner
-            vote_counts = {}
-            for v in session["date_poll"]["votes"]:
-                vote_counts[v["option_id"]] = vote_counts.get(v["option_id"], 0) + 1
-            if vote_counts:
-                winner_id = max(vote_counts, key=vote_counts.get)
-                winner_opt = next(
+            date_vote_counts: dict[uuid.UUID,int] = {}
+            for v in session.date_poll.votes:
+                date_vote_counts[v.option_id] = date_vote_counts.get(v.option_id, 0) + 1
+            if date_vote_counts:
+                winner_date_id = max(date_vote_counts, key=lambda k: date_vote_counts[k])
+                winner_date_opt = next(
                     (
                         o
-                        for o in session["date_poll"]["options"]
-                        if o["id"] == winner_id
+                        for o in session.date_poll.options
+                        if o.id == winner_date_id
                     ),
                     None,
                 )
-                if winner_opt:
-                    final_date = winner_opt["date"]
+                if winner_date_opt:
+                    final_date = datetime.combine(winner_date_opt.date, winner_date_opt.time or time.min)
 
-        if session.get("game_poll"):
-            vote_counts = {}
-            for v in session["game_poll"]["votes"]:
-                vote_counts[v["option_id"]] = vote_counts.get(v["option_id"], 0) + 1
-            if vote_counts:
-                winner_id = max(vote_counts, key=vote_counts.get)
-                winner_opt = next(
+        if session.game_poll:
+            # Count votes and pick winner
+            game_vote_counts: dict[uuid.UUID,int] = {}
+            for v in session.game_poll.votes:
+                game_vote_counts[v.option_id] = game_vote_counts.get(v.option_id, 0) + 1
+            if game_vote_counts:
+                winner_game_id = max(game_vote_counts, key=lambda k: game_vote_counts[k])
+                winner_game_opt = next(
                     (
                         o
-                        for o in session["game_poll"]["options"]
-                        if o["id"] == winner_id
+                        for o in session.game_poll.options
+                        if o.id == winner_game_id
                     ),
                     None,
                 )
-                if winner_opt:
-                    final_game = winner_opt["board_game_id"]
-
+                if winner_game_opt:
+                    final_game = winner_game_opt.id
+        if (final_date == None):
+            raise Exception("There is not a defined final date")
+        if (final_game == None):
+            raise Exception("There is not a defined final game")
         await gamesessions_repo.close_session(session_id, final_date, final_game)
 
 
@@ -202,62 +209,63 @@ async def get_gamesessions(
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    current_user_id = str(current_user.id)
-    query = {"participants.user_id": current_user_id}
-    if group_id:
-        query["play_group_id"] = group_id
-    if status:
-        query["status"] = status
-    elif not include_closed:
-        query["status"] = {"$nin": ["closed", "cancelled"]}
-
-    sessions = await gamesessions_repo.find_all(query, 100)
-
-    return [GameSessionResponse(**s) for s in sessions]
-
+    
+    filters = GameSessionFilter(
+        user_id = uuid.UUID( current_user.id),
+        group_id = uuid.UUID(group_id),
+        status= status,
+        include_closed = include_closed
+    )
+    
+    sessions = await gamesessions_repo.find_all(filters, 100)
+    return [GameSessionResponse.model_validate(item) for item in sessions]
 
 @gamesessions_router.get("/{session_id}", response_model=GameSessionResponse)
 async def get_gamesession(
     session_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    session = await gamesessions_repo.get_by_id(session_id)
+    session = await gamesessions_repo.get_by_id(uuid.UUID(session_id))
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if not any(p["user_id"] == current_user["id"] for p in session["participants"]):
+    if not any(p.user_id == current_user.id for p in session.participants):
         raise HTTPException(status_code=403, detail="Not a participant of this session")
-    return GameSessionResponse(**session)
+    return GameSessionResponse.model_validate(session)
 
 
 @gamesessions_router.post("/{session_id}/respond")
 async def respond_to_session(
     session_id: str,
     response: ParticipantResponse,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    session = await gamesessions_repo.get_by_id(session_id)
+    session_id_uuid = uuid.UUID(session_id)
+    session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
 
     participant = next(
-        (p for p in session["participants"] if p["user_id"] == current_user["id"]), None
+        (p for p in session.participants if p.user_id == current_user.id), None
     )
     if not participant:
         raise HTTPException(status_code=403, detail="Not a participant of this session")
 
     await gamesessions_repo.update_session_status_response(
-        session_id, current_user["id"], response.status
+        session.id, uuid.UUID(current_user.id) , response.status
     )
 
     # Check if all have responded
-    updated = await gamesessions_repo.get_by_id(session_id)
-    all_responded = all(p["status"] != "pending" for p in updated["participants"])
+    updated = await gamesessions_repo.get_by_id(session_id_uuid)
+    if (updated == None):
+        raise HTTPException("GameSession not found")
+    
+    all_responded = all(p.status != "pending" for p in updated.participants)
 
-    if all_responded and updated["status"] == "voting":
+    if all_responded and updated.status == "voting":
         # Auto-close if no polls or all votes in
-        await check_and_close_session(session_id, gamesessions_repo)
+        await check_and_close_session(session_id_uuid, gamesessions_repo)
 
     return {"message": "Response recorded"}
 
@@ -266,26 +274,28 @@ async def respond_to_session(
 async def vote_date(
     session_id: str,
     vote: VoteRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    session = await gamesessions_repo.get_by_id(session_id)
+    session_id_uuid = uuid.UUID(session_id)
+    session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session["status"] != "voting":
+    if session.status  != "voting":
         raise HTTPException(status_code=400, detail="Session is not in voting status")
-    if not session.get("date_poll"):
+    if not session.date_poll:
         raise HTTPException(status_code=400, detail="No date poll for this session")
 
+    user_id_uuid =  uuid.UUID(current_user.id)  
     # Remove existing vote
-    await gamesessions_repo.remove_session_vote(session_id, current_user["id"])
+    await gamesessions_repo.remove_session_vote(session_id_uuid, user_id_uuid)
 
     # Add new vote
     await gamesessions_repo.add_session_vote(
-        session_id, current_user["id"], vote.option_id
+        session_id_uuid, user_id_uuid, uuid.UUID(vote.option_id)
     )
 
-    await check_and_close_session(session_id, gamesessions_repo)
+    await check_and_close_session(session_id_uuid, gamesessions_repo)
     return {"message": "Vote recorded"}
 
 
@@ -293,49 +303,54 @@ async def vote_date(
 async def vote_game(
     session_id: str,
     vote: VoteRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    session = await gamesessions_repo.get_by_id(session_id)
+    session_id_uuid = uuid.UUID(session_id)
+    session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session["status"] != "voting":
+    if session.status != "voting":
         raise HTTPException(status_code=400, detail="Session is not in voting status")
-    if not session.get("game_poll"):
+    if not session.game_poll:
         raise HTTPException(status_code=400, detail="No game poll for this session")
 
+    current_user_id_uuid = uuid.UUID(current_user.id)
     # Remove existing vote
-    await gamesessions_repo.remove_session_vote(session_id, current_user["id"])
+    await gamesessions_repo.remove_session_vote(session_id_uuid, current_user_id_uuid)
 
     # Add new vote
     await gamesessions_repo.add_session_vote(
-        session_id, current_user["id"], vote.option_id
+        session_id_uuid, current_user_id_uuid, uuid.UUID(vote.option_id)
     )
 
-    await check_and_close_session(session_id, gamesessions_repo)
+    await check_and_close_session(session_id_uuid, gamesessions_repo)
     return {"message": "Vote recorded"}
 
 
 @gamesessions_router.patch("/{session_id}/cancel")
 async def cancel_session(
     session_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
-    session = await gamesessions_repo.get_by_id(session_id)
+    session_id_uuid = uuid.UUID(session_id)
+    current_user_id_uuid = uuid.UUID(current_user.id)
+    session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session["created_by"] != current_user["id"]:
+    if session.created_by != current_user_id_uuid :
         raise HTTPException(status_code=403, detail="Only creator can cancel session")
 
-    await gamesessions_repo.cancel_session(session_id)
+    await gamesessions_repo.cancel_session(session_id_uuid)
 
     # Notify participants
-    for p in session["participants"]:
-        if p["user_id"] != current_user["id"]:
+    for p in session.participants:
+        if p.user_id != current_user_id_uuid:
+            #todo: TO COMPLETE. Change type with notifications from repository
             await notifications_repo.create_new_notification(
-                p["user_id"],
+                p.user_id,
                 "session_cancelled",
                 "Game Session Cancelled",
                 "A game session you were part of has been cancelled",

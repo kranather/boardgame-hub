@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Literal
+from typing import Any, List, Literal
 import uuid
 
 from app.db import db
@@ -8,6 +8,7 @@ from app.helpers.helper_service import now_iso
 from app.repositories.models.game_session import (
     GameSessionCreateDb,
     GameSessionDb,
+    GameSessionFilter,
     GameSessionUpdateDb,
 )
 
@@ -27,7 +28,15 @@ class MongoGameSessionsRepository(GameSessionsRepository):
         return [GameSessionDb.model_validate(item) for item in response]
 
     # todo: find a way to possibly pass the order
-    async def find_all(self, query: dict, limit: int = 500) -> List[GameSessionDb]:
+    async def find_all(self, filters: GameSessionFilter, limit: int = 500) -> List[GameSessionDb]:
+        query: dict[str, Any]  = {"participants.user_id": str(filters.user_id)}
+        if filters.group_id:
+            query["play_group_id"] = str(filters.group_id)
+        if filters.status:
+            query["status"] = filters.status
+        elif not filters.include_closed:
+            query["status"] = {"$nin": ["closed", "cancelled"]}
+        
         response = await db.gamesessions.find(query, {"_id": 0}).to_list(limit)
         return [GameSessionDb.model_validate(item) for item in response]
 

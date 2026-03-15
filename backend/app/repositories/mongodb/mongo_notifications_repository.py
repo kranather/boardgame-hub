@@ -1,5 +1,6 @@
 import logging
 from typing import Any, List
+import uuid
 from app.db import db
 from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
@@ -33,7 +34,7 @@ class MongoNotificationsRepository(NotificationsRepository):
 
     async def create_new_notification(
         self,
-        user_id: str,
+        user_id: uuid.UUID,
         notification_type: str,
         title: str,
         message: str,

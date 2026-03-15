@@ -56,7 +56,7 @@ async def register(
     await users_repo.create(user)
 
     # Create user library
-    await user_libraries_repo.create2(user_id=user_id, games=[])
+    await user_libraries_repo.create(user_id=user_id, games=[])
 
     user_response = UserResponse.model_validate(user.model_dump(mode="json"))
     token = create_token(user_response.id, user_data.email)

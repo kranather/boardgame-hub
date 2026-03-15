@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List, Literal
 import uuid
 
-from app.repositories.models.game_session import GameSessionCreateDb, GameSessionDb, GameSessionUpdateDb
+from app.repositories.models.game_session import GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionUpdateDb
 
 
 class GameSessionsRepository(ABC):
@@ -35,8 +35,8 @@ class GameSessionsRepository(ABC):
 
     @abstractmethod
     async def find_all(
-        self, query: dict, limit: int
-    ) -> List[GameSessionDb]:  # todo: replace with List of GameSession
+        self, filters: GameSessionFilter, limit: int
+    ) -> List[GameSessionDb]: 
         pass
 
     @abstractmethod

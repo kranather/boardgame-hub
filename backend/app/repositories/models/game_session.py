@@ -8,9 +8,14 @@ from helper_service import now_iso
 
 class DateOptionDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    id: uuid.UUID
     date: Date
     time: Optional[Time] = None
-
+    
+class GameOptionDb(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    id: uuid.UUID
+    boardgame_id = uuid.UUID 
 
 class PollVoteDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
@@ -18,12 +23,18 @@ class PollVoteDb(BaseModel):
     option_id: uuid.UUID
     voted_at: datetime
 
-# todo: split needed. date and boardgame
-class PollDb(BaseModel):
+class GamePollDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
     id: uuid.UUID
-    poll_type: Literal["date", "boardgame"]
-    options: List[Dict[str, Any]]
+    poll_type: Literal[ "boardgame"]
+    options: List[GameOptionDb]
+    votes: List[PollVoteDb] = []
+
+class DatePollDb(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    id: uuid.UUID
+    poll_type: Literal["date"]
+    options: List[DateOptionDb]
     votes: List[PollVoteDb] = []
     
 
@@ -43,11 +54,11 @@ class GameSessionCreateDb(BaseModel):
     participants: List[SessionParticipantDb]
     date_selection_type: Literal["fixed", "poll"]
     fixed_date: Optional[datetime] = None
-    date_poll: Optional[PollDb] = None
+    date_poll: Optional[DatePollDb] = None
     date_options: Optional[List[DateOptionDb]] = None
     game_selection_type: Literal["fixed", "poll"]
     fixed_board_game_id: Optional[uuid.UUID] = None
-    game_poll: Optional[PollDb] = None
+    game_poll: Optional[GamePollDb] = None
     final_date: Optional[datetime] = None
     final_board_game_id: Optional[uuid.UUID] = None
     created_by: uuid.UUID 
@@ -82,10 +93,16 @@ class GameSessionDb(BaseModel):
     participants: List[SessionParticipantDb]
     date_selection_type: Literal["fixed", "poll"]
     fixed_date: Optional[datetime] = None
-    date_poll: Optional[PollDb] = None
+    date_poll: Optional[DatePollDb] = None
     game_selection_type: Literal["fixed", "poll"]
     fixed_board_game_id: Optional[uuid.UUID] = None
-    game_poll: Optional[PollDb] = None
+    game_poll: Optional[GamePollDb] = None
     final_date: Optional[datetime] = None
     final_board_game_id: Optional[uuid.UUID] = None
     created_at: datetime
+    
+class GameSessionFilter(BaseModel):
+    user_id: uuid.UUID
+    group_id: Optional[uuid.UUID] = None
+    status: Optional[str] = None
+    include_closed: bool = False

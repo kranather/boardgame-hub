@@ -40,7 +40,7 @@ class GameSessionCreateRequest(BaseModel):
 
 
 class GameSessionResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
     id: str
     play_group_id: str
     created_by: str

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import Any, List
+import uuid
 
 
 class NotificationsRepository(ABC):
@@ -23,7 +24,7 @@ class NotificationsRepository(ABC):
     @abstractmethod
     async def create_new_notification(
         self,
-        user_id: str,
+        user_id: uuid.UUID,
         notification_type: str,
         title: str,
         message: str,
