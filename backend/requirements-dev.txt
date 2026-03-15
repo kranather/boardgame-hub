@@ -1,0 +1,4 @@
+-r requirements.txt
+motor-stubs
+mypy
+pytest

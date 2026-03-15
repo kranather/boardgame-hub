@@ -1,33 +1,30 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from typing import List
+import uuid
+
+from app.repositories.models.boardgame import BoardGameDb, UpdateBoardGameDb
 
 
 class BoardgamesRepository(ABC):
 
     @abstractmethod
-    async def get_by_id(
-        self, boardgame_id: str
-    ) -> Optional[dict]:  # todo: replace with BoardGame
+    async def get_by_id(self, boardgame_id: uuid.UUID) -> BoardGameDb | None:
         pass
 
     @abstractmethod
-    async def get_by_bgg_id(
-        self, bgg_id: str
-    ) -> Optional[dict]:  # todo: replace with BoardGame
+    async def get_by_bgg_id(self, bgg_id: str) -> BoardGameDb | None:
         pass
 
     @abstractmethod
-    async def get_all(
-        self, limit: int
-    ) -> Optional[List]:  # todo: replace with BoardGame
+    async def get_all(self, limit: int) -> List[BoardGameDb] | None:
         pass
 
     @abstractmethod
-    async def find_all(self, query: dict, limit: int) -> List:
+    async def find_all(self, query: dict, limit: int) -> List[BoardGameDb]:
         pass
 
     @abstractmethod
-    async def update(self, boardgame_id: str, update_data: dict):
+    async def update(self, boardgame_id: uuid.UUID, update_data: UpdateBoardGameDb):
         pass
 
     @abstractmethod

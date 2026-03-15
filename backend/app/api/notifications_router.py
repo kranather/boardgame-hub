@@ -8,6 +8,7 @@ from app.dependencies import get_notifications_repository
 from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
+from app.models.user import UserResponse
 
 
 notifications_router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -18,10 +19,11 @@ notifications_router = APIRouter(prefix="/notifications", tags=["notifications"]
 @notifications_router.get("/", response_model=List[NotificationResponse])
 async def get_notifications(
     unread_only: bool = False,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
-    query = {"user_id": current_user["id"]}
+    current_user_id = str(current_user.id)
+    query = {"user_id": current_user_id}
     if unread_only:
         query["read"] = False
     # todo: check the returns.. if dict or list

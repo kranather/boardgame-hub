@@ -8,6 +8,7 @@ from app.models.playgroup import PlayGroupCreate, PlayGroupResponse, PlayGroupUp
 
 from app.dependencies import get_playgroups_repository
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.models.user import UserResponse
 
 playgroups_router = APIRouter(prefix="/playgroups", tags=["playgroups"])
 
@@ -38,17 +39,18 @@ async def create_playgroup(
 
 @playgroups_router.get("/", response_model=List[PlayGroupResponse])
 async def get_playgroups(
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    groups = await playgroups_repo.get_user_playgroups(current_user["id"], 100)
+    current_user_id = str(current_user.id)
+    groups = await playgroups_repo.get_user_playgroups(current_user_id, 100)
     return [PlayGroupResponse(**g) for g in groups]
 
 
 @playgroups_router.get("/{group_id}", response_model=PlayGroupResponse)
 async def get_playgroup(
     group_id: str,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     group = await playgroups_repo.get_by_id(group_id)

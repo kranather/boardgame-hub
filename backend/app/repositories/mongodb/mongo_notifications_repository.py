@@ -1,15 +1,16 @@
-from typing import List, Optional
-from fastapi import logger
+import logging
+from typing import Any, List
 from app.db import db
 from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.helpers.helper_service import generate_id, now_iso
 
+logger = logging.getLogger(__name__)
 
 class MongoNotificationsRepository(NotificationsRepository):
 
-    async def find_all(self, query: dict, limit: int) -> Optional[List]:
+    async def find_all(self, query: dict, limit: int) -> List | None:
         return (
             await db.notifications.find(query, {"_id": 0})
             .sort("created_at", -1)
@@ -31,12 +32,13 @@ class MongoNotificationsRepository(NotificationsRepository):
         await db.notifications.insert_one(notification)
 
     async def create_new_notification(
+        self,
         user_id: str,
         notification_type: str,
         title: str,
         message: str,
-        data: dict = None,
-    ) -> dict[str, any]:
+        data: dict | None = None,
+    ) -> dict[str, Any]:
         notification = {
             "id": generate_id(),
             "user_id": user_id,

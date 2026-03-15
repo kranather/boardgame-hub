@@ -1,15 +1,15 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from typing import List
 
 
 class PlaygroupRepository(ABC):
 
     @abstractmethod
-    async def get_by_id(self, playgroup_id: str) -> Optional[dict]:
+    async def get_by_id(self, playgroup_id: str) -> dict | None:
         pass
 
     @abstractmethod
-    async def get_by_invite_code(self, invite_code: str) -> Optional[dict]:
+    async def get_by_invite_code(self, invite_code: str) -> dict | None:
         pass
 
     @abstractmethod

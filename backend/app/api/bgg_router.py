@@ -1,6 +1,7 @@
+import logging
 import xml.etree.ElementTree as ET
 
-from fastapi import APIRouter, Depends, HTTPException, logger
+from fastapi import APIRouter, Depends, HTTPException
 import httpx
 from app.helpers.helper_user_service import get_current_user
 from app.helpers.helper_service import generate_id, now_iso
@@ -15,7 +16,7 @@ from app.dependencies import get_user_libraries_repository
 from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
 )
-
+logger = logging.getLogger(__name__)
 bgg_router = APIRouter(prefix="/bgg", tags=["bgg"])
 
 
@@ -172,7 +173,7 @@ async def import_from_bgg(
             for results in poll.findall("results"):
                 numplayers = results.get("numplayers")
                 best_result = results.find("result[@value='Best']")
-                if best_result is not None and int(best_result.get("numvotes", 0)) > 0:
+                if best_result is not None and numplayers is not None and int(best_result.get("numvotes", 0)) > 0:
                     try:
                         best_counts.append(int(numplayers.replace("+", "")))
                     except:

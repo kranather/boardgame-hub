@@ -1,4 +1,5 @@
 from typing import List, Optional
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.helpers.helper_user_service import get_current_user
@@ -15,6 +16,7 @@ from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
 )
 from app.dependencies import get_boardgames_repository, get_user_libraries_repository
+from app.models.user import UserResponse
 
 
 boardgames_router = APIRouter(prefix="/boardgames", tags=["boardgames"])
@@ -26,7 +28,7 @@ boardgames_router = APIRouter(prefix="/boardgames", tags=["boardgames"])
 @boardgames_router.post("/", response_model=BoardGameResponse)
 async def create_boardgame(
     data: BoardGameCreate,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
@@ -34,7 +36,8 @@ async def create_boardgame(
 ):
     # Check for existing game with similar name (deduplication)
     existing = await find_matching_game(
-        data.canonical_name, boardgames_repo=boardgames_repo
+        data.canonical_name, 
+        boardgames_repo=boardgames_repo
     )
 
     if existing:
@@ -71,9 +74,10 @@ async def create_boardgame(
             await boardgames_repo.update(existing["id"], merge_update)
 
         # Add to user's library if not already there
-        library = await user_libraries_repo.get_by_user_id(current_user["id"])
+        current_user_id = uuid.UUID(current_user.id)
+        library = await user_libraries_repo.get_by_user_id(current_user_id)
         if not library or not any(
-            g["board_game_id"] == existing["id"] for g in library.get("games", [])
+            g["board_game_id"] == existing["id"] for g in library.games
         ):
             await user_libraries_repo.add_boardgame(
                 current_user["id"], existing["id"], True

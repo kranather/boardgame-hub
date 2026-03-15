@@ -9,9 +9,14 @@ from ..config import JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_ALGORITHM
 def generate_id() -> str:
     return str(uuid.uuid4())
 
+def generate_uuid() -> uuid.UUID:
+    return uuid.uuid4()
 
-def now_iso() -> str:
+def now_iso_str() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+def now_iso() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def hash_password(password: str) -> str:
@@ -23,8 +28,9 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def create_token(user_id: str, email: str) -> str:
+    user_id_str = str(user_id)
     payload = {
-        "sub": user_id,
+        "sub": user_id_str,
         "email": email,
         "exp": datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS),
         "iat": datetime.now(timezone.utc),

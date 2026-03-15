@@ -1,26 +1,27 @@
 from abc import ABC, abstractmethod
-from typing import Optional
-from app.repositories.models.user import NewUserDTO
+import uuid
+from app.repositories.models.user import NewUserDb, UserDb, UserUpdateDb
+from app.models.user import UserResponse
 
 
 class UserRepository(ABC):
 
     @abstractmethod
-    async def get_by_id(self, user_id: str) -> Optional[dict]:
+    async def get_by_id(self, user_id: uuid.UUID) -> UserDb | None:
         pass
 
     @abstractmethod
-    async def get_by_nickname(self, user_nickname: str) -> Optional[dict]:
+    async def get_by_nickname(self, user_nickname: str) -> UserDb | None:
         pass
 
     @abstractmethod
-    async def get_by_email(self, user_email: str) -> Optional[dict]:
+    async def get_by_email(self, user_email: str) -> UserDb | None:
         pass
 
     @abstractmethod
-    async def update(self, user_id: str, update_data: dict) -> None:
+    async def update(self, user_id: uuid.UUID, update_data: UserUpdateDb) -> None:
         pass
 
     @abstractmethod
-    async def create(self, user: NewUserDTO) -> None:
+    async def create(self, user: NewUserDb) -> None:
         pass

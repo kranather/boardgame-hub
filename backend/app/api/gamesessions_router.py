@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.helpers.helper_user_service import get_current_user
 
 from app.models.gamesession import (
-    GameSessionCreate,
+    GameSessionCreateRequest,
     GameSessionResponse,
     ParticipantResponse,
     VoteRequest,
@@ -26,6 +26,7 @@ from app.repositories.abstractions.playgroups_repository import PlaygroupReposit
 from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
+from app.models.user import UserResponse
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
@@ -107,8 +108,8 @@ async def check_and_close_session(
 
 @gamesessions_router.post("/", response_model=GameSessionResponse)
 async def create_gamesession(
-    data: GameSessionCreate,
-    current_user: dict = Depends(get_current_user),
+    data: GameSessionCreateRequest,
+    current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
@@ -198,10 +199,11 @@ async def get_gamesessions(
     group_id: Optional[str] = None,
     status: Optional[str] = None,
     include_closed: bool = False,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    query = {"participants.user_id": current_user["id"]}
+    current_user_id = str(current_user.id)
+    query = {"participants.user_id": current_user_id}
     if group_id:
         query["play_group_id"] = group_id
     if status:

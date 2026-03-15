@@ -27,7 +27,7 @@ class SessionParticipant(BaseModel):
     responded_at: Optional[str] = None
 
 
-class GameSessionCreate(BaseModel):
+class GameSessionCreateRequest(BaseModel):
     play_group_id: str
     date_selection_type: Literal["fixed", "poll"]
     fixed_date: Optional[str] = None

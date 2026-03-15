@@ -1,11 +1,11 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from typing import Any, List
 
 
 class NotificationsRepository(ABC):
 
     @abstractmethod
-    async def find_all(self, query: dict, limit: int) -> Optional[List]:
+    async def find_all(self, query: dict, limit: int) -> List | None:
         pass
 
     @abstractmethod
@@ -22,10 +22,11 @@ class NotificationsRepository(ABC):
 
     @abstractmethod
     async def create_new_notification(
+        self,
         user_id: str,
         notification_type: str,
         title: str,
         message: str,
-        data: dict = None,
-    ) -> dict[str, any]:
+        data: dict | None = None,
+    ) -> dict[str, Any]:
         pass
