@@ -2,62 +2,84 @@ from typing import List
 import uuid
 from app.db import db
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.repositories.models.playgroup import (
+    NewPlayGroupDb,
+    PlayGroupDb,
+    UpdatePlayGroupDb,
+    PlayGroupInvitationDb,
+    PlayGroupMemberDb,
+    PlayGroupMemberRole,
+)
 
-#todo: tO COMPLETE
+
+# todo: tO COMPLETE
 class MongoPlaygroupRepository(PlaygroupRepository):
 
-    async def get_by_id(self, playgroup_id: uuid.UUID) -> dict | None:
-        return await db.playgroups.find_one({"id": playgroup_id}, {"_id": 0})
+    async def get_by_id(self, playgroup_id: uuid.UUID) -> PlayGroupDb | None:
+        response = await db.playgroups.find_one({"id": str(playgroup_id)}, {"_id": 0})
+        return PlayGroupDb.model_validate(response)
 
-    async def get_by_invite_code(self, invite_code: str) -> dict | None:
-        return await db.playgroups.find_one(
+    async def get_by_invite_code(self, invite_code: str) -> PlayGroupDb | None:
+        response = await db.playgroups.find_one(
             {"invitations.code": invite_code, "invitations.used": False}, {"_id": 0}
         )
+        return PlayGroupDb.model_validate(response)
 
-    async def get_user_playgroups(self, user_id: uuid.UUID, limit: int) -> List:
-        return await db.playgroups.find(
-            {"members.user_id": user_id}, {"_id": 0}
+    async def get_user_playgroups(
+        self, user_id: uuid.UUID, limit: int
+    ) -> List[PlayGroupDb]:
+        response = await db.playgroups.find(
+            {"members.user_id": str(user_id)}, {"_id": 0}
         ).to_list(limit)
+        return [PlayGroupDb.model_validate(item) for item in response]
 
-    async def create(self, group: dict) -> None:
-        await db.playgroups.insert_one(group)
+    async def create(self, group: NewPlayGroupDb) -> None:
+        raw_dto = group.model_dump(mode="json")
+        await db.playgroups.insert_one(raw_dto)
 
-    async def update(self, group_id: uuid.UUID, update_data: dict) -> None:
-        await db.playgroups.update_one({"id": group_id}, {"$set": update_data})
+    async def update(self, group_id: uuid.UUID, update_data: UpdatePlayGroupDb) -> None:
+        update_dict = update_data.model_dump(mode="json", exclude_unset=True)
+        await db.playgroups.update_one({"id": str(group_id)}, {"$set": update_dict})
 
-    async def add_invitation(self, group_id: uuid.UUID, invitation: dict[str, any]) -> None:
+    async def add_invitation(
+        self, group_id: uuid.UUID, invitation: PlayGroupInvitationDb
+    ) -> None:
+        update_dict = invitation.model_dump(mode="json", exclude_unset=True)
         await db.playgroups.update_one(
-            {"id": group_id}, {"$push": {"invitations": invitation}}
+            {"id": str(group_id)}, {"$push": {"invitations": update_dict}}
         )
 
     async def add_playgroups_member(
         self,
         group_id: uuid.UUID,
         invite_code: str,
-        member: dict[str, any],
-        added_by_user_id: str,
+        member: PlayGroupMemberDb,
+        added_by_user_id: uuid.UUID,
     ) -> None:
+        new_member = member.model_dump(mode="json", exclude_unset=True)
         await db.playgroups.update_one(
-            {"id": group_id, "invitations.code": invite_code},
+            {"id": str(group_id), "invitations.code": invite_code},
             {
-                "$push": {"members": member},
+                "$push": {"members": new_member},
                 "$set": {
                     "invitations.$.used": True,
-                    "invitations.$.used_by": added_by_user_id,
+                    "invitations.$.used_by": str(added_by_user_id),
                 },
             },
         )
 
-    async def remove_playgroups_member(self, group_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    async def remove_playgroups_member(
+        self, group_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
         await db.playgroups.update_one(
-            {"id": group_id}, {"$pull": {"members": {"user_id": user_id}}}
+            {"id": str(group_id)}, {"$pull": {"members": {"user_id": str(user_id)}}}
         )
 
-    # todo: insert change_role and change roles in Literal["admin", "user"]
+    # todo: insert change_role and change roles in PlayGroupMemberRole
     async def promote_admin_playgroups_member(
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
         await db.playgroups.update_one(
-            {"id": group_id, "members.user_id": user_id},
-            {"$set": {"members.$.role": "admin"}},
+            {"id": str(group_id), "members.user_id": str(user_id)},
+            {"$set": {"members.$.role": str(PlayGroupMemberRole.ROLE_ADMIN)}},
         )

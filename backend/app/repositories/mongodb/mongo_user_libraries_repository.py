@@ -5,7 +5,7 @@ from app.repositories.abstractions.user_libraries_repository import (
 )
 from app.db import db
 from app.helpers.helper_service import now_iso
-from app.repositories.models.user_libraries import UserLibraryDb, UserLibraryGameDb
+from app.repositories.models.user_libraries import UserLibraryDb
 
 
 class MongoUserLibrariesRepository(UserLibrariesRepository):
@@ -15,17 +15,17 @@ class MongoUserLibrariesRepository(UserLibrariesRepository):
         await db.user_libraries.insert_one(raw_library_dto)
 
     async def get_by_user_id(self, user_id: uuid.UUID) -> UserLibraryDb | None:
-        user_id_str = str(user_id)
-        response = await db.user_libraries.find_one({"user_id": user_id_str})
+        response = await db.user_libraries.find_one({"user_id": str(user_id)})
         if response == None:
             return response
         return UserLibraryDb.model_validate(response)
 
     async def get_by_user_ids(
-        self, user_ids: list, limit: int = 100
+        self, user_ids: list[uuid.UUID], limit: int = 100
     ) -> List[UserLibraryDb] | None:
+        user_ids_str = [str(uid) for uid in user_ids]
         response = await db.user_libraries.find(
-            {"user_id": {"$in": user_ids}}, {"_id": 0}
+            {"user_id": {"$in": user_ids_str}}, {"_id": 0}
         ).to_list(limit)
         return [UserLibraryDb.model_validate(item) for item in response]
 

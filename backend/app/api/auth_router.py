@@ -4,7 +4,8 @@ from app.models.auth import TokenResponse, UserLogin
 from app.models.user import UserCreate, UserResponse
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.repositories.abstractions.user_repository import UserRepository
-from app.repositories.models.user import NewUserDb, NotificationSettingsSchema
+from app.repositories.models.user_libraries import UserLibraryDb
+from app.repositories.models.user import NewUserDb, NotificationSettingsSchemaDb
 from helper_service import create_token, generate_uuid, hash_password, now_iso, verify_password
 from helper_user_service import get_current_user
 
@@ -32,7 +33,6 @@ async def register(
         raise HTTPException(status_code=400, detail="Nickname already taken")
 
     # Create the new user
-    #user_id = generate_id()
     user_id = generate_uuid()
 
     user = NewUserDb(
@@ -45,19 +45,24 @@ async def register(
         bgg_username=None,
         created_at=now_iso(),
         is_email_verified=False,
-        notification_settings=NotificationSettingsSchema(
+        notification_settings=NotificationSettingsSchemaDb(
             email_enabled=False,
             in_app_enabled=True
         ),
         oauth_accounts=[],
     )
     
-    # todo: qui serve il service. Dove farà la traduzione tra il modello di dominio e quello per il repository
     await users_repo.create(user)
 
+    user_library = UserLibraryDb(
+        user_id=user_id,
+        games=[]
+    )
     # Create user library
-    await user_libraries_repo.create(user_id=user_id, games=[])
+    await user_libraries_repo.create(user_library)
 
+    #todo: remove token from here. User need to verify auth via email
+    #todo: send notification via mail
     user_response = UserResponse.model_validate(user.model_dump(mode="json"))
     token = create_token(user_response.id, user_data.email)
     
@@ -70,6 +75,9 @@ async def login(
 ):
     user_dto = await users_repo.get_by_email(user_email=credentials.email)
 
+    if not user_dto or not user_dto.is_email_verified:
+        raise HTTPException(status_code=401, detail="User not valid")
+    
     if not user_dto or not verify_password(
         credentials.password, user_dto.password_hash
     ):

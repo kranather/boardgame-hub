@@ -33,7 +33,7 @@ class MongoGameSessionsRepository(GameSessionsRepository):
         if filters.group_id:
             query["play_group_id"] = str(filters.group_id)
         if filters.status:
-            query["status"] = filters.status
+            query["status"] = filters.status.value
         elif not filters.include_closed:
             query["status"] = {"$nin": ["closed", "cancelled"]}
         

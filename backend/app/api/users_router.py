@@ -28,8 +28,7 @@ async def update_user(
     if updated_user == None:
         raise HTTPException(404, "User not found")
 
-    response = UserResponse.model_validate(updated_user.model_dump())
-    return response
+    return UserResponse.model_validate(updated_user.model_dump())
 
 
 @users_router.get("/{user_id}", response_model=UserResponse)

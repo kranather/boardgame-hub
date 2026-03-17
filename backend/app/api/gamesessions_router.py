@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import List, Literal, Optional
 import uuid
 
@@ -11,7 +11,7 @@ from app.models.gamesession import (
     ParticipantResponse,
     VoteRequest,
 )
-from app.helpers.helper_service import generate_id, now_iso
+from app.helpers.helper_service import generate_id, generate_uuid, now_iso
 from app.dependencies import (
     get_boardgames_repository,
     get_gamesessions_repository,
@@ -29,7 +29,8 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.models.user import UserResponse
-from app.repositories.models.game_session import GameSessionFilter
+from app.repositories.models.notification import NewNotificationDb, NotificationDataDb, NotificationType
+from app.repositories.models.game_session import DateOptionDb, DatePollDb, GameOptionDb, GamePollDb, GameSessionCreateDb, GameSessionDb, GameSessionParticipantState, GameSessionState, GameSessionSelectionType, SessionParticipantDb
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
@@ -122,89 +123,137 @@ async def create_gamesession(
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
     # Verify play group exists and user is member
-    group = await playgroups_repo.get_by_id(data.play_group_id)
-    if not group:
+    play_group_id = uuid.UUID(data.play_group_id)
+    current_user_id = uuid.UUID(current_user.id)
+    session_id = generate_uuid()
+    
+    playgroup = await playgroups_repo.get_by_id(play_group_id)
+    
+    if not playgroup:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
-    if not any(m["user_id"] == current_user["id"] for m in group["members"]):
+    if not any(m.user_id == current_user_id for m in playgroup.members):
         raise HTTPException(status_code=403, detail="Not a member of this group")
 
-    session_id = generate_id()
+    
 
     # Initialize participants from group members
     participants = [
-        {
-            "user_id": m["user_id"],
-            "status": "accepted" if m["user_id"] == current_user["id"] else "pending",
-            "responded_at": now_iso() if m["user_id"] == current_user["id"] else None,
-        }
-        for m in group["members"]
+        SessionParticipantDb(
+            user_id=member.user_id,
+            status = GameSessionParticipantState.ACCEPTED if member.user_id == current_user_id else GameSessionParticipantState.PENDING,
+            responded_at=now_iso() if member.user_id == current_user_id else None
+        )
+        for member in playgroup.members
     ]
 
     # Build date poll if needed
     date_poll = None
     if data.date_selection_type == "poll" and data.date_options:
-        date_poll = {
-            "id": generate_id(),
-            "poll_type": "date",
-            "options": [
-                {"id": generate_id(), "date": opt.date, "time": opt.time}
+        date_poll = DatePollDb(
+            id= generate_uuid(),
+            poll_type="date",
+            options= [
+                DateOptionDb(
+                    id=generate_uuid(),
+                    #todo: check if it is correct
+                    date= date.fromisoformat(opt.date),
+                    time= time.fromisoformat(opt.time) if opt.time else None
+                )
                 for opt in data.date_options
-            ],
-            "votes": [],
-        }
+            ]
+            )
 
     # Build game poll if needed
     game_poll = None
     if data.game_selection_type == "poll" and data.game_options:
-        game_poll = {
-            "id": generate_id(),
-            "poll_type": "boardgame",
-            "options": [
-                {"id": generate_id(), "board_game_id": gid} for gid in data.game_options
-            ],
-            "votes": [],
-        }
+         game_poll = GamePollDb(
+            id= generate_uuid(),
+            poll_type="boardgame",
+            options= [
+                GameOptionDb(
+                    id=generate_uuid(),
+                    boardgame_id= uuid.UUID(opt)
+                )
+                for opt in data.game_options
+            ]
+            )
+    
+    date_selection_type = GameSessionSelectionType(data.date_selection_type)
+    game_selection_type = GameSessionSelectionType(data.game_selection_type)
+    fixed_board_game_id = uuid.UUID(data.fixed_board_game_id)
+    final_board_game_id= (
+            fixed_board_game_id if game_selection_type == GameSessionSelectionType.FIXED else None
+        )
+    gamesession = GameSessionCreateDb(
+        id= session_id,
+        play_group_id= play_group_id,
+        created_by=current_user_id,
+        status=  GameSessionState.VOTING if (date_poll or game_poll) else GameSessionState.PROPOSED,
+        deadline= datetime.fromisoformat(data.deadline) if data.deadline else None,
+        participants=participants,
+        date_selection_type=date_selection_type,
+        fixed_date=datetime.fromisoformat(data.fixed_date) if data.fixed_date else None,
+        date_poll=date_poll,
+        game_selection_type=game_selection_type,
+        fixed_board_game_id=fixed_board_game_id,
+        final_date = datetime.fromisoformat(data.fixed_date) if date_selection_type == GameSessionSelectionType.FIXED and data.fixed_date else None,
+        final_board_game_id=final_board_game_id if final_board_game_id else None,
+        created_at=now_iso()
+    )
+    # session = {
+    #     "id": session_id,
+    #     "play_group_id": data.play_group_id,
+    #     "created_by":  current_user["id"],
+    #     "status":  "voting" if (date_poll or game_poll) else "proposed",
+    #     "deadline": data.deadline,
+    #     "participants": participants,
+    #     "date_selection_type": data.date_selection_type,
+    #     "fixed_date": data.fixed_date,
+    #     "date_poll": date_poll,
+    #     "game_selection_type": data.game_selection_type,
+    #     "fixed_board_game_id": data.fixed_board_game_id,
+    #     "game_poll": game_poll,
+    #     "final_date": data.fixed_date if data.date_selection_type == "fixed" else None,
+    #     "final_board_game_id": (
+    #         data.fixed_board_game_id if data.game_selection_type == "fixed" else None
+    #     ),
+    #     "created_at": now_iso(),
+    # }
 
-    session = {
-        "id": session_id,
-        "play_group_id": data.play_group_id,
-        "created_by": current_user["id"],
-        "status": "voting" if (date_poll or game_poll) else "proposed",
-        "deadline": data.deadline,
-        "participants": participants,
-        "date_selection_type": data.date_selection_type,
-        "fixed_date": data.fixed_date,
-        "date_poll": date_poll,
-        "game_selection_type": data.game_selection_type,
-        "fixed_board_game_id": data.fixed_board_game_id,
-        "game_poll": game_poll,
-        "final_date": data.fixed_date if data.date_selection_type == "fixed" else None,
-        "final_board_game_id": (
-            data.fixed_board_game_id if data.game_selection_type == "fixed" else None
-        ),
-        "created_at": now_iso(),
-    }
-
-    await gamesessions_repo.create(session)
+    await gamesessions_repo.create(gamesession)
 
     # Send notifications to participants
     for p in participants:
-        if p["user_id"] != current_user["id"]:
-            await notifications_repo.create_new_notification(
-                p["user_id"],
-                "session_invite",
-                "New Game Session",
-                f"You've been invited to a game session in {group['name']}",
-                {"session_id": session_id, "group_id": data.play_group_id},
+        if p.user_id != current_user_id:
+            notification = NewNotificationDb(
+                id= generate_uuid(),
+                user_id=p.user_id,
+                notification_type=NotificationType.SESSION_INVITE,
+                title="New Game Session",
+                created_at= now_iso(),
+                message=f"You've been invited to a game session in {playgroup.name}",
+                read=False,
+                data= NotificationDataDb(
+                    group_id=play_group_id,
+                    session_id=session_id
+                )
             )
+            await notifications_repo.create_new_notification(notification)
+            # await notifications_repo.create_new_notification(
+            #     p["user_id"],
+            #     "session_invite",
+            #     "New Game Session",
+            #     f"You've been invited to a game session in {group['name']}",
+            #     {"session_id": session_id, "group_id": data.play_group_id},
+            # )
 
-    return GameSessionResponse(**session)
+    return GameSessionResponse.model_validate(gamesession.model_dump())
 
 
 @gamesessions_router.get("/", response_model=List[GameSessionResponse])
 async def get_gamesessions(
     group_id: Optional[str] = None,
-    status: Optional[str] = None,
+    status: Optional[GameSessionState] = None,
     include_closed: bool = False,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
@@ -325,6 +374,7 @@ async def vote_game(
     )
 
     await check_and_close_session(session_id_uuid, gamesessions_repo)
+    #todo: create VoteGameResponse
     return {"message": "Vote recorded"}
 
 
@@ -349,6 +399,7 @@ async def cancel_session(
     for p in session.participants:
         if p.user_id != current_user_id_uuid:
             #todo: TO COMPLETE. Change type with notifications from repository
+            notification= NewNotificationDb()
             await notifications_repo.create_new_notification(
                 p.user_id,
                 "session_cancelled",
@@ -356,7 +407,8 @@ async def cancel_session(
                 "A game session you were part of has been cancelled",
                 {"session_id": session_id},
             )
-
+            
+    #todo: create VoteGameResponse
     return {"message": "Session cancelled"}
 
 
@@ -366,7 +418,7 @@ async def get_available_games(
     group_id: str,
     source: Literal["creator", "group"] = "creator",
     player_count: Optional[int] = None,
-    current_user: dict = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository

@@ -27,7 +27,6 @@ class UserLibrariesRepository(ABC):
     ) -> List[UserLibraryDb] | None:
         pass
 
-    # todo: temporary, replace maybe with corret Model
     @abstractmethod
     async def add_boardgame(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True

@@ -27,7 +27,7 @@ class MongoUserRepository(UserRepository):
         return UserDb.model_validate(response)
 
     async def update(self, user_id: uuid.UUID, update_data: UserUpdateDb) -> None:
-        update_dict = update_data.model_dump(exclude_unset=True)
+        update_dict = update_data.model_dump(mode="json", exclude_unset=True)
         await db.users.update_one({"id": str(user_id)}, {"$set": update_dict})
 
     async def create(self, user: NewUserDb) -> None:

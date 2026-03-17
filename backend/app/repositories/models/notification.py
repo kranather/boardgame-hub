@@ -1,0 +1,44 @@
+from datetime import datetime
+from enum import Enum
+import uuid
+from pydantic import BaseModel, ConfigDict
+
+from helper_service import now_iso
+
+# Notification Models
+
+class NotificationType(Enum):
+    SESSION_CANCELLED = "session_cancelled"
+    SESSION_INVITE = "session_invite"
+    
+class NotificationDataDb(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    session_id: uuid.UUID | None
+    group_id: uuid.UUID | None
+
+class NotificationDb(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    id: uuid.UUID
+    user_id: uuid.UUID
+    notification_type: NotificationType
+    title: str
+    message: str
+    data: NotificationDataDb | None
+    read: bool = False
+    created_at: datetime
+
+class NewNotificationDb(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: uuid.UUID
+    user_id: uuid.UUID
+    notification_type: NotificationType
+    title: str
+    message: str
+    data: NotificationDataDb | None
+    read: bool = False
+    created_at: datetime = now_iso()
+
+class NotificationFilter(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    user_id: uuid.UUID
+    read: bool
