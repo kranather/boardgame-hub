@@ -2,17 +2,11 @@ from abc import ABC, abstractmethod
 from typing import List
 import uuid
 
-from app.repositories.models.user_libraries import UserLibraryDb, UserLibraryGameDb
+from app.repositories.models.user_libraries_repo import UserLibraryDb
 
 
 class UserLibrariesRepository(ABC):
-
-    # @abstractmethod
-    # async def create(
-    #     self, user_id: uuid.UUID, games: list[UserLibraryGameDb]
-    # ) -> None:
-    #     pass
-
+    
     @abstractmethod
     async def create(self, user_library: UserLibraryDb) -> None:
         pass

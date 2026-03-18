@@ -2,8 +2,7 @@ import uuid
 
 from app.db import db
 from app.repositories.abstractions.user_repository import UserRepository
-from app.repositories.models.user import NewUserDb, UserDb, UserUpdateDb
-from app.models.user import UserResponse
+from app.repositories.models.user_repo import NewUserDb, UserDb, UserUpdateDb
 
 
 class MongoUserRepository(UserRepository):

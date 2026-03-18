@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List, Literal
 import uuid
 
-from app.repositories.models.game_session import GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionUpdateDb
+from app.repositories.models.game_session_repo import GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionUpdateDb
 
 
 class GameSessionsRepository(ABC):

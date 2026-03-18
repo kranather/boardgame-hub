@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Literal, Optional
 import uuid
 from pydantic import BaseModel, ConfigDict
 
-from helper_service import now_iso
+from app.helpers.helper_service import now_iso
 # GameSession repository Models
 
 

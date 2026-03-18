@@ -6,7 +6,7 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.helpers.helper_service import generate_id, now_iso
-from app.repositories.models.notification import NewNotificationDb, NotificationDb, NotificationFilter
+from app.repositories.models.notification_repo import NewNotificationDb, NotificationDb, NotificationFilter
 
 logger = logging.getLogger(__name__)
 

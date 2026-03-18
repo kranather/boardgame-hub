@@ -5,8 +5,8 @@ from app.models.user import UserResponse, UserUpdateRequest
 
 from app.dependencies import get_user_repository
 from app.repositories.abstractions.user_repository import UserRepository
-from app.repositories.models.user import UserUpdateDb
-from helper_user_service import get_current_user
+from app.repositories.models.user_repo import UserUpdateDb
+from app.helpers.helper_user_service import get_current_user
 
 users_router = APIRouter(prefix="/users", tags=["users"])
 

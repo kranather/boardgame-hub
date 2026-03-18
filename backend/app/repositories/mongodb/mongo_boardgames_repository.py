@@ -3,7 +3,7 @@ import uuid
 
 from app.db import db
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
-from app.repositories.models.boardgame import BoardGameDb, BoardGameFilter, NewBoardGameDb, UpdateBoardGameDb
+from app.repositories.models.boardgame_repo import BoardGameDb, BoardGameFilter, NewBoardGameDb, UpdateBoardGameDb
 
 
 class MongoBoardGameRepository(BoardgamesRepository):

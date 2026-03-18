@@ -5,7 +5,7 @@ import uuid
 from app.db import db
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.helpers.helper_service import now_iso
-from app.repositories.models.game_session import (
+from app.repositories.models.game_session_repo import (
     GameSessionCreateDb,
     GameSessionDb,
     GameSessionFilter,

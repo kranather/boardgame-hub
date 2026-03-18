@@ -1,9 +1,8 @@
 # BoardGame Models
-from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict
 
-from app.repositories.models.boardgame import MetadataSourceType
+from app.repositories.models.boardgame_repo import MetadataSourceType
 
 # class MetadataSource(BaseModel):
 #     source: MetadataSourceType

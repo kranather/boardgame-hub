@@ -5,7 +5,7 @@ import unicodedata
 
 from app.helpers.helper_service import generate_uuid, now_iso
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
-from app.repositories.models.boardgame import (
+from app.repositories.models.boardgame_repo import (
     BoardGameDb,
     MetadataSourceDb,
     MetadataSourceType,

@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import List
 import uuid
 
-from app.repositories.models.boardgame import BoardGameDb, BoardGameFilter, NewBoardGameDb, UpdateBoardGameDb
+from app.repositories.models.boardgame_repo import BoardGameDb, BoardGameFilter, NewBoardGameDb, UpdateBoardGameDb
 
 
 class BoardgamesRepository(ABC):

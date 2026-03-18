@@ -5,7 +5,7 @@ from app.repositories.abstractions.user_libraries_repository import (
 )
 from app.db import db
 from app.helpers.helper_service import now_iso
-from app.repositories.models.user_libraries import UserLibraryDb
+from app.repositories.models.user_libraries_repo import UserLibraryDb
 
 
 class MongoUserLibrariesRepository(UserLibrariesRepository):

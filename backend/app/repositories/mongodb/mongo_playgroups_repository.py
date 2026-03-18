@@ -2,7 +2,7 @@ from typing import List
 import uuid
 from app.db import db
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
-from app.repositories.models.playgroup import (
+from app.repositories.models.playgroup_repo import (
     NewPlayGroupDb,
     PlayGroupDb,
     UpdatePlayGroupDb,

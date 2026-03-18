@@ -24,7 +24,7 @@ from app.repositories.abstractions.user_libraries_repository import (
 )
 from app.dependencies import get_boardgames_repository, get_user_libraries_repository
 from app.models.user import UserResponse
-from app.repositories.models.boardgame import (
+from app.repositories.models.boardgame_repo import (
     BoardGameFilter,
     MetadataSourceDb,
     MetadataSourceType,

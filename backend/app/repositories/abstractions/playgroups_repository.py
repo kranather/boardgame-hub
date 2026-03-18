@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import List
 import uuid
 
-from app.repositories.models.playgroup import (
+from app.repositories.models.playgroup_repo import (
     NewPlayGroupDb,
     PlayGroupDb,
     UpdatePlayGroupDb,

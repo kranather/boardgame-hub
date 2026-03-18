@@ -10,7 +10,7 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.models.user import UserResponse
-from app.repositories.models.notification import NotificationFilter
+from app.repositories.models.notification_repo import NotificationFilter
 
 
 notifications_router = APIRouter(prefix="/notifications", tags=["notifications"])

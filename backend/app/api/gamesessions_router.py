@@ -29,12 +29,12 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.models.user import UserResponse
-from app.repositories.models.notification import (
+from app.repositories.models.notification_repo import (
     NewNotificationDb,
     NotificationDataDb,
     NotificationType,
 )
-from app.repositories.models.game_session import (
+from app.repositories.models.game_session_repo import (
     DateOptionDb,
     DatePollDb,
     GameOptionDb,
@@ -47,7 +47,7 @@ from app.repositories.models.game_session import (
     GameSessionSelectionType,
     SessionParticipantDb,
 )
-from app.repositories.models.boardgame import BoardGameFilter
+from app.repositories.models.boardgame_repo import BoardGameFilter
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 

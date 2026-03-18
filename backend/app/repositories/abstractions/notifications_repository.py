@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import List
 import uuid
-from app.repositories.models.notification import NewNotificationDb, NotificationDb, NotificationFilter
+from app.repositories.models.notification_repo import NewNotificationDb, NotificationDb, NotificationFilter
 
 
 class NotificationsRepository(ABC):

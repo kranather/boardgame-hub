@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 import uuid
-from app.repositories.models.user import NewUserDb, UserDb, UserUpdateDb
-from app.models.user import UserResponse
+from app.repositories.models.user_repo import NewUserDb, UserDb, UserUpdateDb
 
 
 class UserRepository(ABC):

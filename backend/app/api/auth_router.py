@@ -4,10 +4,10 @@ from app.models.auth import TokenResponse, UserLogin
 from app.models.user import UserCreate, UserResponse
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.repositories.abstractions.user_repository import UserRepository
-from app.repositories.models.user_libraries import UserLibraryDb
-from app.repositories.models.user import NewUserDb, NotificationSettingsSchemaDb
-from helper_service import create_token, generate_uuid, hash_password, now_iso, verify_password
-from helper_user_service import get_current_user
+from app.repositories.models.user_libraries_repo import UserLibraryDb
+from app.repositories.models.user_repo import NewUserDb, NotificationSettingsSchemaDb
+from app.helpers.helper_service import create_token, generate_uuid, hash_password, now_iso, verify_password
+from app.helpers.helper_user_service import get_current_user
 
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
@@ -83,7 +83,7 @@ async def login(
     ):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    token = create_token(user_dto.id, user_dto.email)
+    token = create_token(str(user_dto.id), user_dto.email)
 
     return TokenResponse(access_token=token, user=UserResponse(**user_dto.model_dump(mode="json")))
 

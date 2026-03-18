@@ -11,7 +11,7 @@ from app.repositories.abstractions.user_libraries_repository import (
 )
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.models.user import UserResponse
-from app.repositories.models.boardgame import BoardGameFilter
+from app.repositories.models.boardgame_repo import BoardGameFilter
 
 
 library_router = APIRouter(prefix="/library", tags=["library"])

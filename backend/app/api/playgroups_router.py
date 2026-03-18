@@ -14,7 +14,7 @@ from app.models.playgroup import (
 from app.dependencies import get_playgroups_repository
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.models.user import UserResponse
-from app.repositories.models.playgroup import (
+from app.repositories.models.playgroup_repo import (
     NewPlayGroupDb,
     PlayGroupInvitationDb,
     UpdatePlayGroupDb,
