@@ -38,9 +38,9 @@ class MongoNotificationsRepository(NotificationsRepository):
 
     async def create_new_notification(
         self,
-        notify: NewNotificationDb
+        notification: NewNotificationDb
     ) -> None:
-        raw_dto = notify.model_dump(mode="json")
+        raw_dto = notification.model_dump(mode="json")
         await db.notifications.insert_one(raw_dto)
         
         #logger.info(f"[MOCK EMAIL] To: {user_id} | Subject: {title} | Body: {message}")

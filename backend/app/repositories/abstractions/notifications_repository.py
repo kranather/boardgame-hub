@@ -25,5 +25,5 @@ class NotificationsRepository(ABC):
     #     pass
 
     @abstractmethod
-    async def create_new_notification(self, notify: NewNotificationDb) -> None:
+    async def create_new_notification(self, notification: NewNotificationDb) -> None:
         pass

@@ -30,6 +30,7 @@ class MongoBoardGameRepository(BoardgamesRepository):
     async def create(self, boardgame: dict) -> None:
         return await db.boardgames.insert_one(boardgame)
 
-    async def find_all(self, query: dict, limit: int = 500) -> List[BoardGameDb]:
-        response = await db.boardgames.find(query, {"_id": 0}).to_list(limit)
+    async def find_all(self, ids: List[uuid.UUID], limit: int = 500) -> List[BoardGameDb]:
+        str_ids = [str(id) for id in ids]
+        response = await db.boardgames.find(str_ids, {"_id": 0}).to_list(limit)
         return [BoardGameDb.model_validate(doc) for doc in response]

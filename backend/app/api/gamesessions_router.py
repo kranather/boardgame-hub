@@ -29,8 +29,24 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.models.user import UserResponse
-from app.repositories.models.notification import NewNotificationDb, NotificationDataDb, NotificationType
-from app.repositories.models.game_session import DateOptionDb, DatePollDb, GameOptionDb, GamePollDb, GameSessionCreateDb, GameSessionDb, GameSessionParticipantState, GameSessionState, GameSessionSelectionType, SessionParticipantDb
+from app.repositories.models.notification import (
+    NewNotificationDb,
+    NotificationDataDb,
+    NotificationType,
+)
+from app.repositories.models.game_session import (
+    DateOptionDb,
+    DatePollDb,
+    GameOptionDb,
+    GamePollDb,
+    GameSessionCreateDb,
+    GameSessionDb,
+    GameSessionFilter,
+    GameSessionParticipantState,
+    GameSessionState,
+    GameSessionSelectionType,
+    SessionParticipantDb,
+)
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
@@ -45,9 +61,7 @@ async def check_and_close_session(
     if not session or session.status != "voting":
         return
 
-    accepted_users = [
-        p.user_id for p in session.participants if p.status == "accepted"
-    ]
+    accepted_users = [p.user_id for p in session.participants if p.status == "accepted"]
     if not accepted_users:
         return
 
@@ -71,42 +85,40 @@ async def check_and_close_session(
 
         if session.date_poll:
             # Count votes and pick winner
-            date_vote_counts: dict[uuid.UUID,int] = {}
+            date_vote_counts: dict[uuid.UUID, int] = {}
             for v in session.date_poll.votes:
                 date_vote_counts[v.option_id] = date_vote_counts.get(v.option_id, 0) + 1
             if date_vote_counts:
-                winner_date_id = max(date_vote_counts, key=lambda k: date_vote_counts[k])
+                winner_date_id = max(
+                    date_vote_counts, key=lambda k: date_vote_counts[k]
+                )
                 winner_date_opt = next(
-                    (
-                        o
-                        for o in session.date_poll.options
-                        if o.id == winner_date_id
-                    ),
+                    (o for o in session.date_poll.options if o.id == winner_date_id),
                     None,
                 )
                 if winner_date_opt:
-                    final_date = datetime.combine(winner_date_opt.date, winner_date_opt.time or time.min)
+                    final_date = datetime.combine(
+                        winner_date_opt.date, winner_date_opt.time or time.min
+                    )
 
         if session.game_poll:
             # Count votes and pick winner
-            game_vote_counts: dict[uuid.UUID,int] = {}
+            game_vote_counts: dict[uuid.UUID, int] = {}
             for v in session.game_poll.votes:
                 game_vote_counts[v.option_id] = game_vote_counts.get(v.option_id, 0) + 1
             if game_vote_counts:
-                winner_game_id = max(game_vote_counts, key=lambda k: game_vote_counts[k])
+                winner_game_id = max(
+                    game_vote_counts, key=lambda k: game_vote_counts[k]
+                )
                 winner_game_opt = next(
-                    (
-                        o
-                        for o in session.game_poll.options
-                        if o.id == winner_game_id
-                    ),
+                    (o for o in session.game_poll.options if o.id == winner_game_id),
                     None,
                 )
                 if winner_game_opt:
                     final_game = winner_game_opt.id
-        if (final_date == None):
+        if final_date == None:
             raise Exception("There is not a defined final date")
-        if (final_game == None):
+        if final_game == None:
             raise Exception("There is not a defined final game")
         await gamesessions_repo.close_session(session_id, final_date, final_game)
 
@@ -126,22 +138,24 @@ async def create_gamesession(
     play_group_id = uuid.UUID(data.play_group_id)
     current_user_id = uuid.UUID(current_user.id)
     session_id = generate_uuid()
-    
+
     playgroup = await playgroups_repo.get_by_id(play_group_id)
-    
+
     if not playgroup:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     if not any(m.user_id == current_user_id for m in playgroup.members):
         raise HTTPException(status_code=403, detail="Not a member of this group")
 
-    
-
     # Initialize participants from group members
     participants = [
         SessionParticipantDb(
             user_id=member.user_id,
-            status = GameSessionParticipantState.ACCEPTED if member.user_id == current_user_id else GameSessionParticipantState.PENDING,
-            responded_at=now_iso() if member.user_id == current_user_id else None
+            status=(
+                GameSessionParticipantState.ACCEPTED
+                if member.user_id == current_user_id
+                else GameSessionParticipantState.PENDING
+            ),
+            responded_at=now_iso() if member.user_id == current_user_id else None,
         )
         for member in playgroup.members
     ]
@@ -150,55 +164,62 @@ async def create_gamesession(
     date_poll = None
     if data.date_selection_type == "poll" and data.date_options:
         date_poll = DatePollDb(
-            id= generate_uuid(),
+            id=generate_uuid(),
             poll_type="date",
-            options= [
+            options=[
                 DateOptionDb(
                     id=generate_uuid(),
-                    #todo: check if it is correct
-                    date= date.fromisoformat(opt.date),
-                    time= time.fromisoformat(opt.time) if opt.time else None
+                    # todo: check if it is correct
+                    date=date.fromisoformat(opt.date),
+                    time=time.fromisoformat(opt.time) if opt.time else None,
                 )
                 for opt in data.date_options
-            ]
-            )
+            ],
+        )
 
     # Build game poll if needed
     game_poll = None
     if data.game_selection_type == "poll" and data.game_options:
-         game_poll = GamePollDb(
-            id= generate_uuid(),
+        game_poll = GamePollDb(
+            id=generate_uuid(),
             poll_type="boardgame",
-            options= [
-                GameOptionDb(
-                    id=generate_uuid(),
-                    boardgame_id= uuid.UUID(opt)
-                )
+            options=[
+                GameOptionDb(id=generate_uuid(), boardgame_id=uuid.UUID(opt))
                 for opt in data.game_options
-            ]
-            )
-    
+            ],
+        )
+
     date_selection_type = GameSessionSelectionType(data.date_selection_type)
     game_selection_type = GameSessionSelectionType(data.game_selection_type)
     fixed_board_game_id = uuid.UUID(data.fixed_board_game_id)
-    final_board_game_id= (
-            fixed_board_game_id if game_selection_type == GameSessionSelectionType.FIXED else None
-        )
+    final_board_game_id = (
+        fixed_board_game_id
+        if game_selection_type == GameSessionSelectionType.FIXED
+        else None
+    )
     gamesession = GameSessionCreateDb(
-        id= session_id,
-        play_group_id= play_group_id,
+        id=session_id,
+        play_group_id=play_group_id,
         created_by=current_user_id,
-        status=  GameSessionState.VOTING if (date_poll or game_poll) else GameSessionState.PROPOSED,
-        deadline= datetime.fromisoformat(data.deadline) if data.deadline else None,
+        status=(
+            GameSessionState.VOTING
+            if (date_poll or game_poll)
+            else GameSessionState.PROPOSED
+        ),
+        deadline=datetime.fromisoformat(data.deadline) if data.deadline else None,
         participants=participants,
         date_selection_type=date_selection_type,
         fixed_date=datetime.fromisoformat(data.fixed_date) if data.fixed_date else None,
         date_poll=date_poll,
         game_selection_type=game_selection_type,
         fixed_board_game_id=fixed_board_game_id,
-        final_date = datetime.fromisoformat(data.fixed_date) if date_selection_type == GameSessionSelectionType.FIXED and data.fixed_date else None,
+        final_date=(
+            datetime.fromisoformat(data.fixed_date)
+            if date_selection_type == GameSessionSelectionType.FIXED and data.fixed_date
+            else None
+        ),
         final_board_game_id=final_board_game_id if final_board_game_id else None,
-        created_at=now_iso()
+        created_at=now_iso(),
     )
     # session = {
     #     "id": session_id,
@@ -226,17 +247,14 @@ async def create_gamesession(
     for p in participants:
         if p.user_id != current_user_id:
             notification = NewNotificationDb(
-                id= generate_uuid(),
+                id=generate_uuid(),
                 user_id=p.user_id,
                 notification_type=NotificationType.SESSION_INVITE,
                 title="New Game Session",
-                created_at= now_iso(),
+                created_at=now_iso(),
                 message=f"You've been invited to a game session in {playgroup.name}",
                 read=False,
-                data= NotificationDataDb(
-                    group_id=play_group_id,
-                    session_id=session_id
-                )
+                data=NotificationDataDb(group_id=play_group_id, session_id=session_id),
             )
             await notifications_repo.create_new_notification(notification)
             # await notifications_repo.create_new_notification(
@@ -258,16 +276,17 @@ async def get_gamesessions(
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    
+
     filters = GameSessionFilter(
-        user_id = uuid.UUID( current_user.id),
-        group_id = uuid.UUID(group_id),
-        status= status,
-        include_closed = include_closed
+        user_id=uuid.UUID(current_user.id),
+        group_id=uuid.UUID(group_id),
+        status=status,
+        include_closed=include_closed,
     )
-    
+
     sessions = await gamesessions_repo.find_all(filters, 100)
     return [GameSessionResponse.model_validate(item) for item in sessions]
+
 
 @gamesessions_router.get("/{session_id}", response_model=GameSessionResponse)
 async def get_gamesession(
@@ -302,14 +321,14 @@ async def respond_to_session(
         raise HTTPException(status_code=403, detail="Not a participant of this session")
 
     await gamesessions_repo.update_session_status_response(
-        session.id, uuid.UUID(current_user.id) , response.status
+        session.id, uuid.UUID(current_user.id), response.status
     )
 
     # Check if all have responded
     updated = await gamesessions_repo.get_by_id(session_id_uuid)
-    if (updated == None):
-        raise HTTPException("GameSession not found")
-    
+    if updated == None:
+        raise HTTPException(404, "GameSession not found")
+
     all_responded = all(p.status != "pending" for p in updated.participants)
 
     if all_responded and updated.status == "voting":
@@ -330,12 +349,12 @@ async def vote_date(
     session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session.status  != "voting":
+    if session.status != "voting":
         raise HTTPException(status_code=400, detail="Session is not in voting status")
     if not session.date_poll:
         raise HTTPException(status_code=400, detail="No date poll for this session")
 
-    user_id_uuid =  uuid.UUID(current_user.id)  
+    user_id_uuid = uuid.UUID(current_user.id)
     # Remove existing vote
     await gamesessions_repo.remove_session_vote(session_id_uuid, user_id_uuid)
 
@@ -374,7 +393,7 @@ async def vote_game(
     )
 
     await check_and_close_session(session_id_uuid, gamesessions_repo)
-    #todo: create VoteGameResponse
+    # todo: create VoteGameResponse
     return {"message": "Vote recorded"}
 
 
@@ -387,10 +406,11 @@ async def cancel_session(
 ):
     session_id_uuid = uuid.UUID(session_id)
     current_user_id_uuid = uuid.UUID(current_user.id)
+
     session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session.created_by != current_user_id_uuid :
+    if session.created_by != current_user_id_uuid:
         raise HTTPException(status_code=403, detail="Only creator can cancel session")
 
     await gamesessions_repo.cancel_session(session_id_uuid)
@@ -398,17 +418,27 @@ async def cancel_session(
     # Notify participants
     for p in session.participants:
         if p.user_id != current_user_id_uuid:
-            #todo: TO COMPLETE. Change type with notifications from repository
-            notification= NewNotificationDb()
-            await notifications_repo.create_new_notification(
-                p.user_id,
-                "session_cancelled",
-                "Game Session Cancelled",
-                "A game session you were part of has been cancelled",
-                {"session_id": session_id},
+            # todo: TO COMPLETE. Change type with notifications from repository
+            notification = NewNotificationDb(
+                created_at=now_iso(),
+                data=NotificationDataDb(group_id=None, session_id=session_id_uuid),
+                id=generate_uuid(),
+                message="A game session you were part of has been cancelled",
+                notification_type=NotificationType.SESSION_CANCELLED,
+                title="Game Session Cancelled",
+                read=False,
+                user_id=current_user_id_uuid,
             )
-            
-    #todo: create VoteGameResponse
+            await notifications_repo.create_new_notification(notification)
+            # await notifications_repo.create_new_notification(
+            #     p.user_id,
+            #     "session_cancelled",
+            #     "Game Session Cancelled",
+            #     "A game session you were part of has been cancelled",
+            #     {"session_id": session_id},
+            # )
+
+    # todo: create VoteGameResponse
     return {"message": "Session cancelled"}
 
 
@@ -425,37 +455,40 @@ async def get_available_games(
     ),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    group = await playgroups_repo.get_by_id(group_id)
-    if not group:
+    playgroup_id_uuid = uuid.UUID(group_id)
+    current_user_id_uuid = uuid.UUID(current_user.id)
+
+    playgroup = await playgroups_repo.get_by_id(playgroup_id_uuid)
+    if not playgroup:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
 
     if source == "creator":
-        user_ids = [current_user["id"]]
+        user_ids = [current_user_id_uuid]
     else:
-        user_ids = [m["user_id"] for m in group["members"]]
+        user_ids = [m.user_id for m in playgroup.members]
 
     # Get all games from relevant libraries
     libraries = await user_libraries_repo.get_by_user_ids(user_ids, 100)
 
     game_ids = set()
+    libraries = libraries if libraries is not None else []
     for lib in libraries:
-        for g in lib.get("games", []):
-            if g.get("is_visible", True):
-                game_ids.add(g["board_game_id"])
+        for g in lib.games:
+            if g.is_visible == True:
+                game_ids.add(g.boardgame_id)
 
     if not game_ids:
         return []
 
-    query = {"id": {"$in": list(game_ids)}}
-    games = await boardgames_repo.find_all(query, 500)
+    games = await boardgames_repo.find_all(list(game_ids), 500)
 
     # Categorize games by player count compatibility
     result = []
     for game in games:
         compatible = True
         if player_count:
-            min_p = game.get("min_players")
-            max_p = game.get("max_players")
+            min_p = game.min_players
+            max_p = game.max_players
             if min_p and player_count < min_p:
                 compatible = False
             if max_p and player_count > max_p:
@@ -463,10 +496,10 @@ async def get_available_games(
 
         result.append(
             {
-                **game,
+                **game.model_dump(),
                 "compatible": compatible,
                 "is_best": (
-                    player_count in (game.get("best_player_count") or [])
+                    player_count in (game.best_player_count or [])
                     if player_count
                     else False
                 ),

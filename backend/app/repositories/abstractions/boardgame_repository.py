@@ -20,7 +20,7 @@ class BoardgamesRepository(ABC):
         pass
 
     @abstractmethod
-    async def find_all(self, query: dict, limit: int) -> List[BoardGameDb]:
+    async def find_all(self, query: List[uuid.UUID], limit: int) -> List[BoardGameDb]:
         pass
 
     @abstractmethod
