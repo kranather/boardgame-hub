@@ -1,8 +1,15 @@
 # BoardGame Models
+from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict
 
+from app.repositories.models.boardgame import MetadataSourceType
 
+# class MetadataSource(BaseModel):
+#     source: MetadataSourceType
+#     data: Dict[str, Any]
+#     last_updated: datetime
+    
 class MetadataSource(BaseModel):
     source: Literal["manual", "boardgamegeek", "other"]
     data: Dict[str, Any]
@@ -53,7 +60,6 @@ class UserLibraryResponse(BaseModel):
     total: int
 
 
-# todo: check for all the part of software that use dict instead of BoardGame
 class BoardGame(BaseModel):
     id: str
     canonical_name: str
@@ -70,3 +76,23 @@ class BoardGame(BaseModel):
     metadata_sources: List[MetadataSource] = []
     bgg_id: Optional[str] = None
     created_at: str
+       
+class BoardGameMetadataResponse(BaseModel):
+    id: str
+    canonical_name: str
+    bgg_id: str | None = None
+    metadata_sources: List[MetadataSource] = []
+    source_count: int
+    has_manual: bool
+    has_bgg: bool
+
+class ExistingGameSummary(BaseModel):
+    id: str
+    canonical_name: str
+    source_count: int
+
+class CheckDuplicateResponse(BaseModel):
+    is_duplicate: bool
+    existing_game: ExistingGameSummary | None = None
+    normalized_input: str
+    normalized_match: str | None = None

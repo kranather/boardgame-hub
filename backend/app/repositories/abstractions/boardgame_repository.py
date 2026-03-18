@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import List
 import uuid
 
-from app.repositories.models.boardgame import BoardGameDb, UpdateBoardGameDb
+from app.repositories.models.boardgame import BoardGameDb, BoardGameFilter, NewBoardGameDb, UpdateBoardGameDb
 
 
 class BoardgamesRepository(ABC):
@@ -20,7 +20,7 @@ class BoardgamesRepository(ABC):
         pass
 
     @abstractmethod
-    async def find_all(self, query: List[uuid.UUID], limit: int) -> List[BoardGameDb]:
+    async def find_all(self, filter: BoardGameFilter, limit: int) -> List[BoardGameDb]:
         pass
 
     @abstractmethod
@@ -28,5 +28,5 @@ class BoardgamesRepository(ABC):
         pass
 
     @abstractmethod
-    async def create(self, boardgame: dict) -> None:
+    async def create(self, boardgame: NewBoardGameDb) -> None:
         pass

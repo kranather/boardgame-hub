@@ -7,7 +7,8 @@ ROOT_DIR = Path(__file__).parent.parent
 load_dotenv(ROOT_DIR / ".env")
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
-
+if DATABASE_URL is None:
+    raise Exception("fix Database Url")
 engine = create_async_engine(
     DATABASE_URL, echo=False  # metti True per vedere le query in console (utile in dev)
 )

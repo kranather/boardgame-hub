@@ -47,6 +47,7 @@ from app.repositories.models.game_session import (
     GameSessionSelectionType,
     SessionParticipantDb,
 )
+from app.repositories.models.boardgame import BoardGameFilter
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
@@ -221,26 +222,7 @@ async def create_gamesession(
         final_board_game_id=final_board_game_id if final_board_game_id else None,
         created_at=now_iso(),
     )
-    # session = {
-    #     "id": session_id,
-    #     "play_group_id": data.play_group_id,
-    #     "created_by":  current_user["id"],
-    #     "status":  "voting" if (date_poll or game_poll) else "proposed",
-    #     "deadline": data.deadline,
-    #     "participants": participants,
-    #     "date_selection_type": data.date_selection_type,
-    #     "fixed_date": data.fixed_date,
-    #     "date_poll": date_poll,
-    #     "game_selection_type": data.game_selection_type,
-    #     "fixed_board_game_id": data.fixed_board_game_id,
-    #     "game_poll": game_poll,
-    #     "final_date": data.fixed_date if data.date_selection_type == "fixed" else None,
-    #     "final_board_game_id": (
-    #         data.fixed_board_game_id if data.game_selection_type == "fixed" else None
-    #     ),
-    #     "created_at": now_iso(),
-    # }
-
+    
     await gamesessions_repo.create(gamesession)
 
     # Send notifications to participants
@@ -257,14 +239,7 @@ async def create_gamesession(
                 data=NotificationDataDb(group_id=play_group_id, session_id=session_id),
             )
             await notifications_repo.create_new_notification(notification)
-            # await notifications_repo.create_new_notification(
-            #     p["user_id"],
-            #     "session_invite",
-            #     "New Game Session",
-            #     f"You've been invited to a game session in {group['name']}",
-            #     {"session_id": session_id, "group_id": data.play_group_id},
-            # )
-
+            
     return GameSessionResponse.model_validate(gamesession.model_dump())
 
 
@@ -480,7 +455,8 @@ async def get_available_games(
     if not game_ids:
         return []
 
-    games = await boardgames_repo.find_all(list(game_ids), 500)
+    boardgame_filter = BoardGameFilter(game_ids=List(game_ids))
+    games = await boardgames_repo.find_all(boardgame_filter, 500)
 
     # Categorize games by player count compatibility
     result = []
