@@ -1,361 +1,453 @@
+import asyncio
 import logging
+import uuid
 import xml.etree.ElementTree as ET
 
 from fastapi import APIRouter, Depends, HTTPException
 import httpx
 from app.helpers.helper_user_service import get_current_user
-from app.helpers.helper_service import generate_id, now_iso
+from app.helpers.helper_service import generate_uuid, now_iso
 
 from app.config import BGG_API_TOKEN, BGG_URL_COLLECTION, BGG_URL_SEARCH, BGG_URL_THING
 from app.models.boardgame import BoardGameResponse
 from app.helpers.helper_game_service import find_matching_game, merge_game_metadata
-from app.models.bgg import CollectionImportResponse
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.dependencies import get_boardgames_repository
 from app.dependencies import get_user_libraries_repository
 from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
 )
+from app.models.bgg import (
+    BggGameData,
+    BggSearchResponse,
+    BggSearchResult,
+    BggStatusResponse,
+    CollectionImportResponse,
+)
+from app.repositories.models.boardgame_repo import (
+    MetadataSourceDb,
+    MetadataSourceType,
+    NewBoardGameDb,
+)
+from app.models.user import UserResponse
+
 logger = logging.getLogger(__name__)
 bgg_router = APIRouter(prefix="/bgg", tags=["bgg"])
 
 
-def get_bgg_headers():
+def _get_bgg_headers() -> dict:
     """Get headers for BGG API requests, including token if configured."""
+
     headers = {"User-Agent": "BoardGameHub/1.0", "Accept": "application/xml"}
     if BGG_API_TOKEN:
         headers["Authorization"] = f"Bearer {BGG_API_TOKEN}"
     return headers
 
 
-# ==================== BGG IMPORT ====================
-
-
-@bgg_router.get("/status")
-async def bgg_status():
-    """Check BGG API configuration status."""
-    return {
-        "token_configured": bool(BGG_API_TOKEN),
-        "message": (
-            "BGG API token is configured"
-            if BGG_API_TOKEN
-            else "BGG API token not configured. Set BGG_API_TOKEN in .env file."
-        ),
-    }
-
-
-@bgg_router.get("/search")
-async def search_bgg(query: str):
-    import asyncio
-
+def _require_token() -> None:
     if not BGG_API_TOKEN:
         raise HTTPException(
             status_code=503,
-            detail="BGG API token not configured. Please set BGG_API_TOKEN in server configuration.",
+            detail="BGG API token not configured. Please set BGG_API_TOKEN in server configuration",
         )
 
-    headers = get_bgg_headers()
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        for attempt in range(3):
+
+# ==================== XML PARSERS ====================
+
+
+def _parse_search_results(root: ET.Element) -> list[BggSearchResult]:
+    results = []
+    for item in root.findall("item")[:20]:
+        name_elem = item.find("name")
+        year_elem = item.find("yearpublished")
+
+        bgg_id: str = item.get("id") or ""
+        name: str = (
+            name_elem.get("value") or "Unknown" if name_elem is not None else "Unknown"
+        )
+        year: str | None = year_elem.get("value") if year_elem is not None else None
+
+        results.append(BggSearchResult(bgg_id=bgg_id, name=name, year=year))
+    return results
+
+
+def _parse_best_player_counts(item: ET.Element) -> list[int]:
+    best_counts: list[int] = []
+    poll = item.find("poll[@name='suggested_numplayers']")
+    if poll is None:
+        return best_counts
+    for results in poll.findall("results"):
+        numplayers = results.get("numplayers")
+        best_result = results.find("result[@value='Best']")
+        if (
+            best_result is not None
+            and numplayers
+            and int(best_result.get("numvotes", 0)) > 0
+        ):
             try:
-                response = await client.get(
-                    BGG_URL_SEARCH,
-                    params={"query": query, "type": "boardgame"},
-                    follow_redirects=True,
-                    headers=headers,
-                )
-                if response.status_code == 200:
-                    break
-                if response.status_code == 202:  # BGG queued request
-                    await asyncio.sleep(2)
-                    continue
-                if response.status_code == 401:
-                    raise HTTPException(
-                        status_code=401, detail="BGG API token is invalid or expired"
-                    )
-                logger.warning(f"BGG returned status {response.status_code}")
-            except HTTPException:
-                raise
-            except Exception as e:
-                logger.error(f"BGG search attempt {attempt + 1} failed: {e}")
-            if attempt < 2:
-                await asyncio.sleep(1)
-        else:
-            raise HTTPException(
-                status_code=502, detail="BGG API temporarily unavailable"
-            )
-
-        root = ET.fromstring(response.content)
-        results = []
-        for item in root.findall("item")[:20]:
-            name_elem = item.find("name")
-            year_elem = item.find("yearpublished")
-            results.append(
-                {
-                    "bgg_id": item.get("id"),
-                    "name": (
-                        name_elem.get("value") if name_elem is not None else "Unknown"
-                    ),
-                    "year": year_elem.get("value") if year_elem is not None else None,
-                }
-            )
-        return results
+                best_counts.append(int(numplayers.replace("+", "")))
+            except ValueError:
+                pass
+    return best_counts
 
 
-@bgg_router.post("/import/{bgg_id}", response_model=BoardGameResponse)
-async def import_from_bgg(
-    bgg_id: str,
-    current_user: dict = Depends(get_current_user),
-    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
-    user_libraries_repo: UserLibrariesRepository = Depends(
-        get_user_libraries_repository
-    ),
-):
-    if not BGG_API_TOKEN:
-        raise HTTPException(
-            status_code=503,
-            detail="BGG API token not configured. Please set BGG_API_TOKEN in server configuration.",
-        )
+def _parse_weight(item: ET.Element) -> float | None:
+    stats = item.find("statistics/ratings/averageweight")
+    if stats is None:
+        return None
+    try:
+        return float(stats.get("value", 0)) or None
+    except (ValueError, TypeError):
+        return None
 
-    # First fetch game data from BGG
-    headers = get_bgg_headers()
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        response = await client.get(
-            BGG_URL_THING,
-            params={"id": bgg_id, "stats": 1},
-            follow_redirects=True,
-            headers=headers,
-        )
-        if response.status_code == 401:
-            raise HTTPException(
-                status_code=401, detail="BGG API token is invalid or expired"
-            )
-        if response.status_code != 200:
-            raise HTTPException(status_code=502, detail="BGG API error")
 
-        root = ET.fromstring(response.content)
-        item = root.find("item")
-        if item is None:
-            raise HTTPException(status_code=404, detail="Game not found on BGG")
+def _get_int(elem: ET.Element | None, attr: str = "value") -> int | None:
+    if elem is None:
+        return None
+    value = elem.get(attr)
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
-        name = item.find("name[@type='primary']")
-        name_value = name.get("value") if name is not None else "Unknown"
 
-        # Extract all BGG data
-        min_players_elem = item.find("minplayers")
-        max_players_elem = item.find("maxplayers")
-        playing_time_elem = item.find("playingtime")
+def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
+    """Extract data of a single game from XML BGG Thing API"""
+    name = item.find("name[@type='primary']")
+    min_players_elem = item.find("minplayers")
+    max_players_elem = item.find("maxplayers")
+    playing_time_elem = item.find("playingtime")
+    image_elem = item.find("image")
+    description_elem = item.find("description")
+    year_elem = item.find("yearpublished")
+
+    categories: list[str] = [
+        v
+        for link in item.findall("link[@type='boardgamecategory']")
+        if (v := link.get("value")) is not None
+    ]
+
+    genres: list[str] = [
+        v
+        for link in item.findall("link[@type='boardgamemechanic']")
+        if (v := link.get("value")) is not None
+    ]
+
+    description = None
+    if description_elem is not None and description_elem.text:
+        description = description_elem.text[:500]
+
+    return BggGameData(
+        bgg_id=bgg_id,
+        canonical_name=(
+            name.get("value") or "Unknown" if name is not None else "Unknown"
+        ),
+        min_players=_get_int(min_players_elem),
+        max_players=_get_int(max_players_elem),
+        best_player_count=_parse_best_player_counts(item),
+        genres=genres[:10],
+        categories=categories[:10],
+        weight=_parse_weight(item),
+        playing_time=_get_int(playing_time_elem),
+        year_released=_get_int(year_elem),
+        image_url=image_elem.text if image_elem is not None else None,
+        description=description,
+    )
+
+
+def _parse_collection_item(item: ET.Element) -> BggGameData | None:
+    """Extract game data from BGG XML collection"""
+
+    try:
+        bgg_id = item.get("objectid") or ""
+        name_elem = item.find("name")
+        name = name_elem.text or "Unknown" if name_elem is not None else "Unknown"
+
+        stats = item.find("stats")
+        min_players = max_players = playing_time = None
+        if stats is not None:
+            min_players = int(v) if (v := stats.get("minplayers")) else None
+            max_players = int(v) if (v := stats.get("maxplayers")) else None
+            playing_time = int(v) if (v := stats.get("playingtime")) else None
+
         image_elem = item.find("image")
-        description_elem = item.find("description")
         year_elem = item.find("yearpublished")
 
         weight = None
-        stats = item.find("statistics/ratings/averageweight")
-        if stats is not None:
+        rating_elem = item.find("stats/rating/averageweight")
+        if rating_elem is not None:
             try:
-                weight = float(stats.get("value", 0))
-            except:
+                weight = float(rating_elem.get("value", 0)) or None
+            except (ValueError, TypeError):
                 pass
 
-        # Get categories (boardgamecategory)
-        categories = []
-        for link in item.findall("link[@type='boardgamecategory']"):
-            categories.append(link.get("value"))
-
-        # Get mechanics/genres (boardgamemechanic)
-        genres = []
-        for link in item.findall("link[@type='boardgamemechanic']"):
-            genres.append(link.get("value"))
-
-        best_counts = []
-        poll = item.find("poll[@name='suggested_numplayers']")
-        if poll is not None:
-            for results in poll.findall("results"):
-                numplayers = results.get("numplayers")
-                best_result = results.find("result[@value='Best']")
-                if best_result is not None and numplayers is not None and int(best_result.get("numvotes", 0)) > 0:
-                    try:
-                        best_counts.append(int(numplayers.replace("+", "")))
-                    except:
-                        pass
-
-        bgg_data = {
-            "bgg_id": bgg_id,
-            "canonical_name": name_value,
-            "min_players": (
-                int(min_players_elem.get("value"))
-                if min_players_elem is not None
+        return BggGameData(
+            bgg_id=bgg_id,
+            canonical_name=name,
+            min_players=min_players,
+            max_players=max_players,
+            playing_time=playing_time,
+            year_released=(
+                int(year_elem.text)
+                if year_elem is not None and year_elem.text
                 else None
             ),
-            "max_players": (
-                int(max_players_elem.get("value"))
-                if max_players_elem is not None
-                else None
-            ),
-            "best_player_count": best_counts,
-            "genres": genres[:10],
-            "categories": categories[:10],
-            "weight": weight,
-            "playing_time": (
-                int(playing_time_elem.get("value"))
-                if playing_time_elem is not None
-                else None
-            ),
-            "year_released": (
-                int(year_elem.get("value")) if year_elem is not None else None
-            ),
-            "image_url": image_elem.text if image_elem is not None else None,
-            "description": (
-                description_elem.text[:500]
-                if description_elem is not None and description_elem.text
-                else None
-            ),
-        }
+            image_url=image_elem.text if image_elem is not None else None,
+            weight=weight,
+        )
+    except Exception as e:
+        logger.error(f"Error parsing collection item: {e}")
+        return None
 
-    # Check for existing game (by BGG ID or name) - DEDUPLICATION
+
+# ==================== HTTP FETCHERS ====================
+
+
+async def _fetch_bgg_search(client: httpx.AsyncClient, query: str) -> ET.Element:
+    headers = _get_bgg_headers()
+    for attempt in range(3):
+        try:
+            response = await client.get(
+                BGG_URL_SEARCH,
+                params={"query": query, "type": "boardgame"},
+                follow_redirects=True,
+                headers=headers,
+            )
+            if response.status_code == 200:
+                return ET.fromstring(response.content)
+            if response.status_code == 202:
+                await asyncio.sleep(2)
+                continue
+            if response.status_code == 401:
+                raise HTTPException(
+                    status_code=401, detail="BGG API token non valido o scaduto"
+                )
+            logger.warning(f"BGG ha risposto con status {response.status_code}")
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"BGG search tentativo {attempt + 1} fallito: {e}")
+        if attempt < 2:
+            await asyncio.sleep(1)
+
+    raise HTTPException(
+        status_code=502, detail="BGG API temporaneamente non disponibile"
+    )
+
+
+async def _fetch_bgg_thing(client: httpx.AsyncClient, bgg_id: str) -> ET.Element:
+    headers = _get_bgg_headers()
+    response = await client.get(
+        BGG_URL_THING,
+        params={"id": bgg_id, "stats": 1},
+        follow_redirects=True,
+        headers=headers,
+    )
+    if response.status_code == 401:
+        raise HTTPException(
+            status_code=401, detail="BGG API token non valido o scaduto"
+        )
+    if response.status_code != 200:
+        raise HTTPException(status_code=502, detail="BGG API error")
+
+    root = ET.fromstring(response.content)
+    item = root.find("item")
+    if item is None:
+        raise HTTPException(status_code=404, detail="Gioco non trovato su BGG")
+    return item
+
+
+async def _fetch_bgg_collection(client: httpx.AsyncClient, username: str) -> bytes:
+    headers = _get_bgg_headers()
+    for attempt in range(5):
+        try:
+            response = await client.get(
+                BGG_URL_COLLECTION,
+                params={"username": username, "own": 1, "stats": 1},
+                follow_redirects=True,
+                headers=headers,
+            )
+            if response.status_code == 200:
+                return response.content
+            if response.status_code == 401:
+                raise HTTPException(
+                    status_code=401, detail="BGG API token non valido o scaduto"
+                )
+            if response.status_code == 202:
+                logger.info(f"BGG collection in coda, tentativo {attempt + 1}")
+                await asyncio.sleep(3)
+                continue
+            if response.status_code == 404:
+                raise HTTPException(
+                    status_code=404, detail=f"Utente BGG '{username}' non trovato"
+                )
+            logger.warning(
+                f"BGG collection ha risposto con status {response.status_code}"
+            )
+        except httpx.TimeoutException:
+            logger.error(f"BGG collection timeout tentativo {attempt + 1}")
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"BGG collection error: {e}")
+        if attempt < 4:
+            await asyncio.sleep(2)
+
+    raise HTTPException(
+        status_code=502,
+        detail="BGG API temporaneamente non disponibile. Riprova più tardi.",
+    )
+
+
+# ==================== BUSINESS LOGIC ====================
+
+
+async def _upsert_game(
+    game_data: BggGameData,
+    boardgames_repo: BoardgamesRepository,
+) -> uuid.UUID:
+    """
+    Cerca un gioco esistente e lo aggiorna, oppure ne crea uno nuovo.
+    Ritorna l'id del gioco (nuovo o esistente).
+    """
     existing = await find_matching_game(
-        name_value, bgg_id, boardgames_repo=boardgames_repo
+        game_data.canonical_name,
+        game_data.bgg_id,
+        boardgames_repo=boardgames_repo,
     )
 
     if existing:
-        # Game exists - merge BGG data (manual data takes priority)
         merge_update = await merge_game_metadata(
-            existing, "boardgamegeek", bgg_data, bgg_id
+            existing,
+            MetadataSourceType.BOARDGAMEGEEK,
+            game_data.model_dump(),
+            game_data.bgg_id,
         )
+        if merge_update:  # "$set" in merge_update or "$push" in merge_update:
+            await boardgames_repo.update(existing.id, merge_update)
+        return existing.id
 
-        if "$set" in merge_update or "$push" in merge_update:
-            await boardgames_repo.update(existing["id"], merge_update)
+    game_id = generate_uuid()
 
-        # Add to user's library if not already there
-        library = await user_libraries_repo.get_by_user_id(current_user["id"])
-        if not library or not any(
-            g["board_game_id"] == existing["id"] for g in library.get("games", [])
-        ):
-            await user_libraries_repo.add_boardgame(
-                current_user["id"], existing["id"], True
+    new_game = NewBoardGameDb(
+        id=game_id,
+        canonical_name=game_data.canonical_name,
+        min_players=game_data.min_players,
+        max_players=game_data.max_players,
+        best_player_count=game_data.best_player_count,
+        genres=game_data.genres,
+        categories=game_data.categories,
+        weight=game_data.weight,
+        playing_time=game_data.playing_time,
+        year_released=game_data.year_released,
+        image_url=game_data.image_url,
+        description=game_data.description,
+        bgg_id=game_data.bgg_id,
+        metadata_sources=[
+            MetadataSourceDb(
+                source=MetadataSourceType.BOARDGAMEGEEK,
+                data={"bgg_id": game_data.bgg_id},
+                last_updated=now_iso(),
             )
-
-        # Return updated game
-        updated_game = await boardgames_repo.get_by_id(existing["id"])
-        return BoardGameResponse(**updated_game)
-
-    # No existing game - create new
-    game_id = generate_id()
-    game = {
-        "id": game_id,
-        "canonical_name": name_value,
-        "min_players": bgg_data["min_players"],
-        "max_players": bgg_data["max_players"],
-        "best_player_count": bgg_data["best_player_count"],
-        "genres": bgg_data["genres"],
-        "categories": bgg_data["categories"],
-        "weight": bgg_data["weight"],
-        "playing_time": bgg_data["playing_time"],
-        "year_released": bgg_data["year_released"],
-        "image_url": bgg_data["image_url"],
-        "description": bgg_data["description"],
-        "metadata_sources": [
-            {
-                "source": "boardgamegeek",
-                "data": {"bgg_id": bgg_id},
-                "last_updated": now_iso(),
-            }
         ],
-        "bgg_id": bgg_id,
-        "created_at": now_iso(),
-    }
+    )
+    await boardgames_repo.create(new_game)
+    return game_id
 
-    await boardgames_repo.create(game)
 
-    # Add to user's library
-    await user_libraries_repo.add_boardgame(current_user["id"], game_id, True)
-
-    return BoardGameResponse(**game)
+async def _add_to_library_if_missing(
+    user_id: uuid.UUID,
+    game_id: uuid.UUID,
+    user_libraries_repo: UserLibrariesRepository,
+) -> bool:
+    """
+    Aggiunge il gioco alla libreria dell'utente se non è già presente.
+    Ritorna True se aggiunto, False se già presente.
+    """
+    library = await user_libraries_repo.get_by_user_id(user_id)
+    already_present = library and any(g.boardgame_id == game_id for g in library.games)
+    if not already_present:
+        await user_libraries_repo.add_boardgame(user_id, game_id, True)
+        return True
+    return False
 
 
 # ==================== BGG COLLECTION IMPORT ====================
 
 
-@bgg_router.post("/import-collection", response_model=CollectionImportResponse)
-async def import_bgg_collection(
-    current_user: dict = Depends(get_current_user),
+@bgg_router.get("/status", response_model=BggStatusResponse)
+async def bgg_status():
+    return BggStatusResponse(
+        token_configured=bool(BGG_API_TOKEN),
+        message=(
+            "BGG API token configurato"
+            if BGG_API_TOKEN
+            else "BGG API token non configurato. Imposta BGG_API_TOKEN nel file .env."
+        ),
+    )
+
+
+@bgg_router.get("/search", response_model=BggSearchResponse)
+async def search_bgg(
+    query: str, current_user: UserResponse = Depends(get_current_user)
+):
+    _require_token()
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        root = await _fetch_bgg_search(client, query)
+    results = _parse_search_results(root)
+    return BggSearchResponse(results=results, total=len(results))
+
+
+@bgg_router.post("/import/{bgg_id}", response_model=BoardGameResponse)
+async def import_from_bgg(
+    bgg_id: str,
+    current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
     ),
 ):
-    """Import user's entire BGG collection using their BGG username from settings."""
-    import asyncio
+    _require_token()
 
-    if not BGG_API_TOKEN:
-        raise HTTPException(
-            status_code=503,
-            detail="BGG API token not configured. Please set BGG_API_TOKEN in server configuration.",
-        )
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        item = await _fetch_bgg_thing(client, bgg_id)
 
-    # Check if user has BGG username set
-    bgg_username = current_user.get("bgg_username")
+    game_data = _parse_bgg_thing(item, bgg_id)
+    game_id = await _upsert_game(game_data, boardgames_repo)
+    await _add_to_library_if_missing(current_user.id, game_id, user_libraries_repo)
+
+    updated_game = await boardgames_repo.get_by_id(game_id)
+    return BoardGameResponse.model_validate(updated_game)
+
+
+@bgg_router.post("/import-collection", response_model=CollectionImportResponse)
+
+async def import_bgg_collection(
+    current_user: UserResponse = Depends(get_current_user),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    user_libraries_repo: UserLibrariesRepository = Depends(
+        get_user_libraries_repository
+    ),
+):
+    _require_token()
+
+    bgg_username = current_user.bgg_username
     if not bgg_username:
         raise HTTPException(
             status_code=400,
-            detail="BGG username not set. Please set your BoardGameGeek username in Settings first.",
+            detail="Username BGG non impostato. Configuralo nelle impostazioni.",
         )
 
-    headers = get_bgg_headers()
-
-    # Fetch collection from BGG (with retries for 202 queued responses)
     async with httpx.AsyncClient(timeout=60.0) as client:
-        collection_xml = None
-        for attempt in range(5):
-            try:
-                response = await client.get(
-                    BGG_URL_COLLECTION,
-                    params={"username": bgg_username, "own": 1, "stats": 1},
-                    follow_redirects=True,
-                    headers=headers,
-                )
-                if response.status_code == 200:
-                    collection_xml = response.content
-                    break
-                elif response.status_code == 401:
-                    raise HTTPException(
-                        status_code=401, detail="BGG API token is invalid or expired"
-                    )
-                elif response.status_code == 202:
-                    # BGG queues collection requests, need to retry
-                    logger.info(f"BGG collection request queued, attempt {attempt + 1}")
-                    await asyncio.sleep(3)
-                    continue
-                elif response.status_code == 404:
-                    raise HTTPException(
-                        status_code=404, detail=f"BGG user '{bgg_username}' not found"
-                    )
-                else:
-                    logger.warning(
-                        f"BGG collection returned status {response.status_code}"
-                    )
-            except httpx.TimeoutException:
-                logger.error(f"BGG collection timeout attempt {attempt + 1}")
-            except HTTPException:
-                raise
-            except Exception as e:
-                logger.error(f"BGG collection error: {e}")
+        collection_xml = await _fetch_bgg_collection(client, bgg_username)
 
-            if attempt < 4:
-                await asyncio.sleep(2)
-
-        if not collection_xml:
-            raise HTTPException(
-                status_code=502,
-                detail="BGG API temporarily unavailable. Please try again later.",
-            )
-
-    # Parse collection XML
     try:
         root = ET.fromstring(collection_xml)
     except ET.ParseError as e:
-        logger.error(f"Failed to parse BGG collection XML: {e}")
-        raise HTTPException(status_code=502, detail="Invalid response from BGG API")
+        logger.error(f"Errore parsing XML collezione BGG: {e}")
+        raise HTTPException(status_code=502, detail="Risposta non valida da BGG API")
 
     items = root.findall("item")
     if not items:
@@ -363,134 +455,33 @@ async def import_bgg_collection(
             total_found=0, imported=0, skipped=0, errors=0, games=[]
         )
 
-    imported_games = []
+    imported_games: list[str] = []
     skipped = 0
     errors = 0
 
     for item in items:
-        try:
-            bgg_id = item.get("objectid")
-            name_elem = item.find("name")
-            name = name_elem.text if name_elem is not None else "Unknown"
-
-            # Get stats if available
-            stats = item.find("stats")
-            min_players = None
-            max_players = None
-            playing_time = None
-
-            if stats is not None:
-                min_p = stats.get("minplayers")
-                max_p = stats.get("maxplayers")
-                play_t = stats.get("playingtime")
-                min_players = int(min_p) if min_p else None
-                max_players = int(max_p) if max_p else None
-                playing_time = int(play_t) if play_t else None
-
-            # Get image
-            image_elem = item.find("image")
-            image_url = image_elem.text if image_elem is not None else None
-
-            # Get year published
-            year_elem = item.find("yearpublished")
-            year_released = (
-                int(year_elem.text)
-                if year_elem is not None and year_elem.text
-                else None
-            )
-
-            # Get rating/weight if available
-            weight = None
-            rating_elem = item.find("stats/rating/averageweight")
-            if rating_elem is not None:
-                try:
-                    weight = float(rating_elem.get("value", 0))
-                    if weight == 0:
-                        weight = None
-                except:
-                    pass
-
-            # Check for existing game (deduplication)
-            existing = await find_matching_game(
-                name, bgg_id, boardgames_repo=boardgames_repo
-            )
-
-            if existing:
-                # Game exists - merge BGG data
-                bgg_data = {
-                    "bgg_id": bgg_id,
-                    "canonical_name": name,
-                    "min_players": min_players,
-                    "max_players": max_players,
-                    "playing_time": playing_time,
-                    "image_url": image_url,
-                    "weight": weight,
-                    "year_released": year_released,
-                    "genres": [],
-                    "categories": [],
-                    "best_player_count": [],
-                    "description": None,
-                }
-                merge_update = await merge_game_metadata(
-                    existing, "boardgamegeek", bgg_data, bgg_id
-                )
-
-                if "$set" in merge_update or "$push" in merge_update:
-                    await boardgames_repo.update(existing["id"], merge_update)
-
-                # Add to library if not already there
-                library = await user_libraries_repo.get_by_user_id(current_user["id"])
-                if not library or not any(
-                    g["board_game_id"] == existing["id"]
-                    for g in library.get("games", [])
-                ):
-                    await user_libraries_repo.add_boardgame(
-                        current_user["id"], existing["id"], True
-                    )
-                    imported_games.append(name)
-                else:
-                    skipped += 1
-            else:
-                # Create new game
-                game_id = generate_id()
-                game = {
-                    "id": game_id,
-                    "canonical_name": name,
-                    "min_players": min_players,
-                    "max_players": max_players,
-                    "best_player_count": [],
-                    "genres": [],
-                    "categories": [],
-                    "weight": weight,
-                    "playing_time": playing_time,
-                    "year_released": year_released,
-                    "image_url": image_url,
-                    "description": None,
-                    "metadata_sources": [
-                        {
-                            "source": "boardgamegeek",
-                            "data": {"bgg_id": bgg_id},
-                            "last_updated": now_iso(),
-                        }
-                    ],
-                    "bgg_id": bgg_id,
-                    "created_at": now_iso(),
-                }
-                await boardgames_repo.create(game)
-
-                # Add to library
-                await user_libraries_repo.add_boardgame(
-                    current_user["id"], game_id, True
-                )
-                imported_games.append(name)
-
-        except Exception as e:
-            logger.error(f"Error importing game from BGG: {e}")
+        game_data = _parse_collection_item(item)
+        if game_data is None:
             errors += 1
             continue
+        try:
+            game_id = await _upsert_game(game_data, boardgames_repo)
+            added = await _add_to_library_if_missing(
+                current_user.id, game_id, user_libraries_repo
+            )
+            if added:
+                imported_games.append(game_data.canonical_name)
+            else:
+                skipped += 1
+        except Exception as e:
+            logger.error(
+                f"Errore importazione gioco BGG '{game_data.canonical_name}': {e}"
+            )
+            errors += 1
 
     logger.info(
-        f"BGG collection import for {bgg_username}: {len(imported_games)} imported, {skipped} skipped, {errors} errors"
+        f"BGG import collezione per {bgg_username}: "
+        f"{len(imported_games)} importati, {skipped} saltati, {errors} errori"
     )
 
     return CollectionImportResponse(
@@ -498,5 +489,5 @@ async def import_bgg_collection(
         imported=len(imported_games),
         skipped=skipped,
         errors=errors,
-        games=imported_games[:50],  # Limit response size
+        games=imported_games[:50],
     )

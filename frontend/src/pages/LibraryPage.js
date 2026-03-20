@@ -104,8 +104,8 @@ export const LibraryPage = () => {
     if (!bggSearchQuery.trim()) return;
     setBggSearching(true);
     try {
-      const response = await api().get(`/bgg/search?query=${encodeURIComponent(bggSearchQuery)}`);
-      setBggResults(response.data);
+      const response = await api().get(`/bgg/search?query=${encodeURIComponent(bggSearchQuery)}`);      
+      setBggResults(response.data.results);
     } catch (error) {
       toast.error('BGG search failed');
     } finally {
