@@ -1,6 +1,6 @@
 from datetime import datetime, date as Date, time as Time
 from enum import Enum
-from typing import Any, Dict, List, Literal, Optional
+from typing import List, Literal, Optional
 import uuid
 from pydantic import BaseModel, ConfigDict
 
@@ -13,7 +13,6 @@ class GameSessionParticipantState(Enum):
     ACCEPTED = "accepted"
     DECLINED = "declined"
 
-#Literal["proposed", "voting", "closed", "cancelled"]    
 class GameSessionState(Enum):
     PROPOSED = "proposed"
     VOTING = "voting"
@@ -25,31 +24,31 @@ class GameSessionSelectionType(Enum):
     POLL = "poll"
 
 class DateOptionDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
-    date: Date
-    time: Optional[Time] = None
+    date: datetime
+    time: Time| None = None
     
 class GameOptionDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     boardgame_id: uuid.UUID
 
 class PollVoteDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     user_id: uuid.UUID
     option_id: uuid.UUID
     voted_at: datetime
 
 class GamePollDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     poll_type: Literal[ "boardgame"] = "boardgame"
     options: List[GameOptionDb]
     votes: List[PollVoteDb] = []
 
 class DatePollDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     poll_type: Literal["date"] = "date"
     options: List[DateOptionDb]
@@ -57,14 +56,14 @@ class DatePollDb(BaseModel):
     
 
 class SessionParticipantDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     user_id: uuid.UUID
     status: GameSessionParticipantState
     responded_at: Optional[datetime] = None
 
 
 class GameSessionCreateDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     play_group_id: uuid.UUID
     status: GameSessionState
@@ -75,15 +74,15 @@ class GameSessionCreateDb(BaseModel):
     date_poll: DatePollDb | None = None
     date_options: List[DateOptionDb] | None = None
     game_selection_type: GameSessionSelectionType
-    fixed_board_game_id: Optional[uuid.UUID] = None
+    fixed_boardgame_id: Optional[uuid.UUID] = None
     game_poll: GamePollDb | None = None
     final_date: datetime | None = None
-    final_board_game_id: uuid.UUID | None = None
+    final_boardgame_id: uuid.UUID | None = None
     created_by: uuid.UUID 
     created_at: datetime = now_iso()
 
 class GameSessionUpdateDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     status: Optional[GameSessionState] = None
     deadline: Optional[datetime] = None
     # date_selection_type: Literal["fixed", "poll"]
@@ -92,17 +91,17 @@ class GameSessionUpdateDb(BaseModel):
 
 
 class VoteRequestDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     option_id: uuid.UUID
 
 
 class ParticipantResponseDb(BaseModel):  
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     status: Literal[GameSessionParticipantState.ACCEPTED, GameSessionParticipantState.DECLINED]
 
 
 class GameSessionDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     play_group_id: uuid.UUID
     created_by: uuid.UUID
@@ -113,10 +112,10 @@ class GameSessionDb(BaseModel):
     fixed_date: Optional[datetime] = None
     date_poll: Optional[DatePollDb] = None
     game_selection_type: GameSessionSelectionType
-    fixed_board_game_id: Optional[uuid.UUID] = None
+    fixed_boardgame_id: Optional[uuid.UUID] = None
     game_poll: Optional[GamePollDb] = None
     final_date: Optional[datetime] = None
-    final_board_game_id: Optional[uuid.UUID] = None
+    final_boardgame_id: Optional[uuid.UUID] = None
     created_at: datetime
     
 class GameSessionFilter(BaseModel):

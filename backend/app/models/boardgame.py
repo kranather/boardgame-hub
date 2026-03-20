@@ -1,55 +1,52 @@
 # BoardGame Models
-from typing import Any, Dict, List, Literal, Optional
+from datetime import datetime
+from typing import Any, Dict, List
+import uuid
 from pydantic import BaseModel, ConfigDict
 
 from app.repositories.models.boardgame_repo import MetadataSourceType
 
-# class MetadataSource(BaseModel):
-#     source: MetadataSourceType
-#     data: Dict[str, Any]
-#     last_updated: datetime
-    
 class MetadataSource(BaseModel):
-    source: Literal["manual", "boardgamegeek", "other"]
+    model_config = ConfigDict(extra="ignore",from_attributes=True)
+    source: MetadataSourceType 
     data: Dict[str, Any]
-    last_updated: str
+    last_updated: datetime
 
 
 class BoardGameCreate(BaseModel):
     canonical_name: str
-    min_players: Optional[int] = None
-    max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = None
-    genres: Optional[List[str]] = []
-    categories: Optional[List[str]] = []
-    weight: Optional[float] = None
-    playing_time: Optional[int] = None
-    year_released: Optional[int] = None
-    image_url: Optional[str] = None
-    description: Optional[str] = None
+    min_players: int | None = None
+    max_players: int | None = None
+    best_player_count: List[int] | None = None
+    genres: List[str]| None = []
+    categories: List[str]| None = []
+    weight: float| None = None
+    playing_time: int| None = None
+    year_released: int| None = None
+    image_url: str| None = None
+    description: str| None = None
 
 
 class BoardGameResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID
     canonical_name: str
-    min_players: Optional[int] = None
-    max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = []
+    min_players: int| None = None
+    max_players: int| None = None
+    best_player_count: List[int]| None = []
     genres: List[str] = []
     categories: List[str] = []
-    weight: Optional[float] = None
-    playing_time: Optional[int] = None
-    year_released: Optional[int] = None
-    image_url: Optional[str] = None
-    description: Optional[str] = None
+    weight: float| None = None
+    playing_time: int| None = None
+    year_released: int| None = None
+    image_url: str| None = None
+    description: str| None = None
     metadata_sources: List[MetadataSource] = []
-    bgg_id: Optional[str] = None
-    created_at: str
+    bgg_id: str| None = None
 
 
 class UserBoardGameEntry(BaseModel):
-    board_game_id: str
+    boardgame_id: str
     is_visible: bool = True
     added_at: str
 
@@ -62,18 +59,18 @@ class UserLibraryResponse(BaseModel):
 class BoardGame(BaseModel):
     id: str
     canonical_name: str
-    min_players: Optional[int] = None
-    max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = []
+    min_players: int| None = None
+    max_players: int| None = None
+    best_player_count: List[int] = []
     genres: List[str] = []
     categories: List[str] = []
-    weight: Optional[float] = None
-    playing_time: Optional[int] = None
-    year_released: Optional[int] = None
-    image_url: Optional[str] = None
-    description: Optional[str] = None
+    weight: float| None = None
+    playing_time: int| None = None
+    year_released: int| None = None
+    image_url: str| None = None
+    description: str| None = None
     metadata_sources: List[MetadataSource] = []
-    bgg_id: Optional[str] = None
+    bgg_id: str| None = None
     created_at: str
        
 class BoardGameMetadataResponse(BaseModel):

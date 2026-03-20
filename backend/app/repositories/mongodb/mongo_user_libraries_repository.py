@@ -37,7 +37,7 @@ class MongoUserLibrariesRepository(UserLibrariesRepository):
             {
                 "$push": {
                     "games": {
-                        "board_game_id": str(boardgame_id),
+                        "boardgame_id": str(boardgame_id),
                         "is_visible": is_visible,
                         "added_at": now_iso(),
                     }
@@ -51,13 +51,13 @@ class MongoUserLibrariesRepository(UserLibrariesRepository):
     ) -> None:
         await db.user_libraries.update_one(
             {"user_id": str(user_id)},
-            {"$pull": {"games": {"board_game_id": str(boardgame_id)}}},
+            {"$pull": {"games": {"boardgame_id": str(boardgame_id)}}},
         )
 
     async def set_visibility(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
     ) -> None:
         await db.user_libraries.update_one(
-            {"user_id": str(user_id), "games.board_game_id": str(boardgame_id)},
+            {"user_id": str(user_id), "games.boardgame_id": str(boardgame_id)},
             {"$set": {"games.$.is_visible": is_visible}},
         )

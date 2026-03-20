@@ -12,12 +12,12 @@ class NotificationType(Enum):
     SESSION_INVITE = "session_invite"
     
 class NotificationDataDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     session_id: uuid.UUID | None
     group_id: uuid.UUID | None
 
 class NotificationDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     user_id: uuid.UUID
     notification_type: NotificationType

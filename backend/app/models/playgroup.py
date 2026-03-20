@@ -1,23 +1,27 @@
 # PlayGroup Models
+from datetime import datetime
 from typing import List, Literal, Optional
+import uuid
 from pydantic import BaseModel, ConfigDict
+
+from app.repositories.models.playgroup_repo import PlayGroupMemberRole
 
 
 class PlayGroupMember(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
-    user_id: str
-    role: Literal["admin", "member"]
-    joined_at: str
+    user_id: uuid.UUID
+    role: PlayGroupMemberRole
+    joined_at: datetime
 
 
 class PlayGroupInvitation(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
-    id: str
+    id: uuid.UUID
     code: str
-    created_by: str
-    created_at: str
+    created_by: uuid.UUID
+    created_at: datetime
     used: bool = False
-    used_by: Optional[str] = None
+    used_by: Optional[uuid.UUID] = None
 
 
 class PlayGroupCreateRequest(BaseModel):
@@ -26,16 +30,16 @@ class PlayGroupCreateRequest(BaseModel):
 
 class PlayGroupResponse(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
-    id: str
+    id: uuid.UUID
     name: str
     members: List[PlayGroupMember]
     invitations: List[PlayGroupInvitation] = []
-    created_at: str
-    created_by: str
+    created_at: datetime
+    created_by: uuid.UUID
     
 class PlayGroupInvitationResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
-    id: str
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID
     code: str
     used: bool = False
 

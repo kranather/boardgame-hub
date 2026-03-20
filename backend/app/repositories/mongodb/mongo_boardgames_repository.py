@@ -26,7 +26,7 @@ class MongoBoardGameRepository(BoardgamesRepository):
 
     async def update(self, boardgame_id: uuid.UUID, update_data: UpdateBoardGameDb):
         raw_dto = update_data.model_dump(mode="json")
-        return await db.boardgames.update_one({"id": str(boardgame_id)}, raw_dto)
+        return await db.boardgames.update_one({"id": str(boardgame_id)}, {"$set": raw_dto})
 
     async def create(self, boardgame: NewBoardGameDb) -> None:
         raw_dto = boardgame.model_dump(mode="json")

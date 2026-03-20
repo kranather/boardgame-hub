@@ -22,7 +22,7 @@ class NotificationSettingsSchemaDb(BaseModel):
 
 class UserDb(BaseModel):
     """Return User db Model"""
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     email: EmailStr
     nickname: str
@@ -64,7 +64,7 @@ class UserCreateDb(BaseModel):
 
 class UserUpdateDb(BaseModel):
     """Updatable field (all optionals)"""
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     avatar_url: Optional[str] = None
     theme_preference: Optional[str] = None
     bgg_username: Optional[str] = None

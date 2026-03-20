@@ -59,10 +59,10 @@ async def check_and_close_session(
 ):
     """Check if session should be closed and finalize if so."""
     session = await gamesessions_repo.get_by_id(session_id)
-    if not session or session.status != "voting":
+    if not session or session.status != GameSessionState.VOTING:
         return
 
-    accepted_users = [p.user_id for p in session.participants if p.status == "accepted"]
+    accepted_users = [p.user_id for p in session.participants if p.status == GameSessionParticipantState.ACCEPTED]
     if not accepted_users:
         return
 
@@ -82,7 +82,7 @@ async def check_and_close_session(
     if all_voted:
         # Determine winners and close
         final_date = session.fixed_date
-        final_game = session.fixed_board_game_id
+        final_game = session.fixed_boardgame_id
 
         if session.date_poll:
             # Count votes and pick winner
@@ -136,8 +136,8 @@ async def create_gamesession(
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
     # Verify play group exists and user is member
-    play_group_id = uuid.UUID(data.play_group_id)
-    current_user_id = uuid.UUID(current_user.id)
+    play_group_id = data.play_group_id
+    current_user_id = current_user.id
     session_id = generate_uuid()
 
     playgroup = await playgroups_repo.get_by_id(play_group_id)
@@ -171,8 +171,8 @@ async def create_gamesession(
                 DateOptionDb(
                     id=generate_uuid(),
                     # todo: check if it is correct
-                    date=date.fromisoformat(opt.date),
-                    time=time.fromisoformat(opt.time) if opt.time else None,
+                    date=opt.date,
+                    time=opt.time if opt.time else None
                 )
                 for opt in data.date_options
             ],
@@ -185,16 +185,18 @@ async def create_gamesession(
             id=generate_uuid(),
             poll_type="boardgame",
             options=[
-                GameOptionDb(id=generate_uuid(), boardgame_id=uuid.UUID(opt))
+                GameOptionDb(
+                    id=generate_uuid(),
+                    boardgame_id=uuid.UUID(opt))
                 for opt in data.game_options
             ],
         )
 
     date_selection_type = GameSessionSelectionType(data.date_selection_type)
     game_selection_type = GameSessionSelectionType(data.game_selection_type)
-    fixed_board_game_id = uuid.UUID(data.fixed_board_game_id)
-    final_board_game_id = (
-        fixed_board_game_id
+    fixed_boardgame_id = data.fixed_boardgame_id
+    final_boardgame_id = (
+        fixed_boardgame_id
         if game_selection_type == GameSessionSelectionType.FIXED
         else None
     )
@@ -207,19 +209,19 @@ async def create_gamesession(
             if (date_poll or game_poll)
             else GameSessionState.PROPOSED
         ),
-        deadline=datetime.fromisoformat(data.deadline) if data.deadline else None,
+        deadline=data.deadline if data.deadline else None,
         participants=participants,
         date_selection_type=date_selection_type,
-        fixed_date=datetime.fromisoformat(data.fixed_date) if data.fixed_date else None,
+        fixed_date=data.fixed_date if data.fixed_date else None,
         date_poll=date_poll,
         game_selection_type=game_selection_type,
-        fixed_board_game_id=fixed_board_game_id,
+        fixed_boardgame_id=fixed_boardgame_id,
         final_date=(
-            datetime.fromisoformat(data.fixed_date)
+            data.fixed_date
             if date_selection_type == GameSessionSelectionType.FIXED and data.fixed_date
             else None
         ),
-        final_board_game_id=final_board_game_id if final_board_game_id else None,
+        final_boardgame_id=final_boardgame_id if final_boardgame_id else None,
         created_at=now_iso(),
     )
     
@@ -245,7 +247,7 @@ async def create_gamesession(
 
 @gamesessions_router.get("/", response_model=List[GameSessionResponse])
 async def get_gamesessions(
-    group_id: Optional[str] = None,
+    group_id: Optional[uuid.UUID] = None,
     status: Optional[GameSessionState] = None,
     include_closed: bool = False,
     current_user: UserResponse = Depends(get_current_user),
@@ -253,8 +255,8 @@ async def get_gamesessions(
 ):
 
     filters = GameSessionFilter(
-        user_id=uuid.UUID(current_user.id),
-        group_id=uuid.UUID(group_id),
+        user_id=current_user.id,
+        group_id=group_id,
         status=status,
         include_closed=include_closed,
     )
@@ -296,7 +298,7 @@ async def respond_to_session(
         raise HTTPException(status_code=403, detail="Not a participant of this session")
 
     await gamesessions_repo.update_session_status_response(
-        session.id, uuid.UUID(current_user.id), response.status
+        session.id, current_user.id, response.status
     )
 
     # Check if all have responded
@@ -306,7 +308,7 @@ async def respond_to_session(
 
     all_responded = all(p.status != "pending" for p in updated.participants)
 
-    if all_responded and updated.status == "voting":
+    if all_responded and updated.status == GameSessionState.VOTING:
         # Auto-close if no polls or all votes in
         await check_and_close_session(session_id_uuid, gamesessions_repo)
 
@@ -315,59 +317,57 @@ async def respond_to_session(
 
 @gamesessions_router.post("/{session_id}/vote/date")
 async def vote_date(
-    session_id: str,
+    session_id: uuid.UUID,
     vote: VoteRequest,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    session_id_uuid = uuid.UUID(session_id)
-    session = await gamesessions_repo.get_by_id(session_id_uuid)
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session.status != "voting":
+    if session.status != GameSessionState.VOTING:
         raise HTTPException(status_code=400, detail="Session is not in voting status")
     if not session.date_poll:
         raise HTTPException(status_code=400, detail="No date poll for this session")
 
-    user_id_uuid = uuid.UUID(current_user.id)
+    user_id_uuid = current_user.id
     # Remove existing vote
-    await gamesessions_repo.remove_session_vote(session_id_uuid, user_id_uuid)
+    await gamesessions_repo.remove_session_vote(session_id, user_id_uuid)
 
     # Add new vote
     await gamesessions_repo.add_session_vote(
-        session_id_uuid, user_id_uuid, uuid.UUID(vote.option_id)
+        session_id, user_id_uuid, vote.option_id
     )
 
-    await check_and_close_session(session_id_uuid, gamesessions_repo)
+    await check_and_close_session(session_id, gamesessions_repo)
     return {"message": "Vote recorded"}
 
 
 @gamesessions_router.post("/{session_id}/vote/game")
 async def vote_game(
-    session_id: str,
+    session_id: uuid.UUID,
     vote: VoteRequest,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
 ):
-    session_id_uuid = uuid.UUID(session_id)
-    session = await gamesessions_repo.get_by_id(session_id_uuid)
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session.status != "voting":
+    if session.status != GameSessionState.VOTING:
         raise HTTPException(status_code=400, detail="Session is not in voting status")
     if not session.game_poll:
         raise HTTPException(status_code=400, detail="No game poll for this session")
 
-    current_user_id_uuid = uuid.UUID(current_user.id)
+    current_user_id_uuid = current_user.id
     # Remove existing vote
-    await gamesessions_repo.remove_session_vote(session_id_uuid, current_user_id_uuid)
+    await gamesessions_repo.remove_session_vote(session_id, current_user_id_uuid)
 
     # Add new vote
     await gamesessions_repo.add_session_vote(
-        session_id_uuid, current_user_id_uuid, uuid.UUID(vote.option_id)
+        session_id, current_user_id_uuid, vote.option_id
     )
 
-    await check_and_close_session(session_id_uuid, gamesessions_repo)
+    await check_and_close_session(session_id, gamesessions_repo)
     # todo: create VoteGameResponse
     return {"message": "Vote recorded"}
 
@@ -380,7 +380,7 @@ async def cancel_session(
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
     session_id_uuid = uuid.UUID(session_id)
-    current_user_id_uuid = uuid.UUID(current_user.id)
+    current_user_id_uuid = current_user.id
 
     session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
@@ -420,7 +420,7 @@ async def cancel_session(
 # ==================== AVAILABLE GAMES FOR SESSION ====================
 @gamesessions_router.get("/available-games/{group_id}")
 async def get_available_games(
-    group_id: str,
+    group_id: uuid.UUID,
     source: Literal["creator", "group"] = "creator",
     player_count: Optional[int] = None,
     current_user: UserResponse = Depends(get_current_user),
@@ -430,15 +430,15 @@ async def get_available_games(
     ),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    playgroup_id_uuid = uuid.UUID(group_id)
-    current_user_id_uuid = uuid.UUID(current_user.id)
+    playgroup_id_uuid = group_id
+
 
     playgroup = await playgroups_repo.get_by_id(playgroup_id_uuid)
     if not playgroup:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
 
     if source == "creator":
-        user_ids = [current_user_id_uuid]
+        user_ids = [current_user.id]
     else:
         user_ids = [m.user_id for m in playgroup.members]
 
@@ -455,7 +455,7 @@ async def get_available_games(
     if not game_ids:
         return []
 
-    boardgame_filter = BoardGameFilter(game_ids=List(game_ids))
+    boardgame_filter = BoardGameFilter(game_ids=list(game_ids))
     games = await boardgames_repo.find_all(boardgame_filter, 500)
 
     # Categorize games by player count compatibility

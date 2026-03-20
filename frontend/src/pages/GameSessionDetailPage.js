@@ -48,14 +48,14 @@ export const GameSessionDetailPage = () => {
       
       // Fetch game details if needed
       const gameIds = [];
-      if (sessionRes.data.fixed_board_game_id) {
-        gameIds.push(sessionRes.data.fixed_board_game_id);
+      if (sessionRes.data.fixed_boardgame_id) {
+        gameIds.push(sessionRes.data.fixed_boardgame_id);
       }
       if (sessionRes.data.game_poll?.options) {
-        sessionRes.data.game_poll.options.forEach(o => gameIds.push(o.board_game_id));
+        sessionRes.data.game_poll.options.forEach(o => gameIds.push(o.boardgame_id));
       }
-      if (sessionRes.data.final_board_game_id) {
-        gameIds.push(sessionRes.data.final_board_game_id);
+      if (sessionRes.data.final_boardgame_id) {
+        gameIds.push(sessionRes.data.final_boardgame_id);
       }
       
       const uniqueGameIds = [...new Set(gameIds)];
@@ -264,7 +264,7 @@ export const GameSessionDetailPage = () => {
                     </div>
                   </div>
                 )}
-                {session.final_board_game_id && games[session.final_board_game_id] && (
+                {session.final_boardgame_id && games[session.final_boardgame_id] && (
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
                       <Dice6 className="h-5 w-5 text-primary" />
@@ -272,7 +272,7 @@ export const GameSessionDetailPage = () => {
                     <div>
                       <p className="text-sm text-muted-foreground">Game</p>
                       <p className="font-medium text-foreground">
-                        {games[session.final_board_game_id].canonical_name}
+                        {games[session.final_boardgame_id].canonical_name}
                       </p>
                     </div>
                   </div>
@@ -348,8 +348,8 @@ export const GameSessionDetailPage = () => {
               {session.game_selection_type === 'fixed' ? (
                 <div className="p-4 rounded-lg bg-secondary/50">
                   <p className="font-medium text-foreground">
-                    {session.fixed_board_game_id && games[session.fixed_board_game_id] 
-                      ? games[session.fixed_board_game_id].canonical_name 
+                    {session.fixed_boardgame_id && games[session.fixed_boardgame_id] 
+                      ? games[session.fixed_boardgame_id].canonical_name 
                       : 'No game selected'}
                   </p>
                 </div>
@@ -357,7 +357,7 @@ export const GameSessionDetailPage = () => {
                 <div className="space-y-4">
                   <RadioGroup value={selectedGameOption} onValueChange={setSelectedGameOption} disabled={!canVote}>
                     {session.game_poll.options.map((option) => {
-                      const game = games[option.board_game_id];
+                      const game = games[option.boardgame_id];
                       const voteCount = session.game_poll.votes.filter(v => v.option_id === option.id).length;
                       return (
                         <div key={option.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">

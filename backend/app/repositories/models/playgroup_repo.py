@@ -12,13 +12,13 @@ class PlayGroupMemberRole(Enum):
     ROLE_MEMBER = "member"
 
 class PlayGroupMemberDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     user_id: uuid.UUID
     role: PlayGroupMemberRole
     joined_at: datetime
     
 class PlayGroupInvitationDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     code: str
     created_by: uuid.UUID
@@ -27,7 +27,7 @@ class PlayGroupInvitationDb(BaseModel):
     used_by: uuid.UUID | None = None
     
 class PlayGroupDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     name: str
     members: List[PlayGroupMemberDb]
@@ -36,7 +36,7 @@ class PlayGroupDb(BaseModel):
     created_by: uuid.UUID
     
 class NewPlayGroupDb(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     name: str
     members: List[PlayGroupMemberDb] = []

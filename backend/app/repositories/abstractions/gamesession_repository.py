@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List, Literal
 import uuid
 
-from app.repositories.models.game_session_repo import GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionUpdateDb
+from app.repositories.models.game_session_repo import GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionParticipantState, GameSessionUpdateDb
 
 
 class GameSessionsRepository(ABC):
@@ -29,7 +29,7 @@ class GameSessionsRepository(ABC):
         self,
         session_id: uuid.UUID,
         user_id: uuid.UUID,
-        response: Literal["accepted", "declined"],
+        response: GameSessionParticipantState
     ) -> None:
         pass
 

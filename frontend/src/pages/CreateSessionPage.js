@@ -112,7 +112,7 @@ export const CreateSessionPage = () => {
       }
 
       if (gameSelectionType === 'fixed' && fixedGameId) {
-        payload.fixed_board_game_id = fixedGameId;
+        payload.fixed_boardgame_id = fixedGameId;
       } else if (gameSelectionType === 'poll' && selectedGameIds.length > 0) {
         payload.game_options = selectedGameIds;
       }

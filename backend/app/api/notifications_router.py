@@ -23,10 +23,10 @@ async def get_notifications(
     current_user: UserResponse = Depends(get_current_user),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
     filter = NotificationFilter(
         user_id=current_user_id,
-        read=False
+        read=unread_only
     )
 
     notifications = await notifications_repo.find_all(filter, 50)
@@ -42,7 +42,7 @@ async def mark_notification_read(
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
     notification_id_uuid = uuid.UUID(notification_id)
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
     
     result = await notifications_repo.mark_notification_read(
         notification_id_uuid, current_user_id
@@ -59,7 +59,7 @@ async def mark_all_read(
     current_user: UserResponse = Depends(get_current_user),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
     await notifications_repo.mark_all_notification_read(current_user_id)
     #todo: create a model for response
     return {"message": "All notifications marked as read"}

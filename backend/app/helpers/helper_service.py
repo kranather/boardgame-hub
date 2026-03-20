@@ -27,7 +27,7 @@ def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(password.encode(), hashed.encode())
 
 
-def create_token(user_id: str, email: str) -> str:
+def create_token(user_id: uuid.UUID, email: str) -> str:
     user_id_str = str(user_id)
     payload = {
         "sub": user_id_str,

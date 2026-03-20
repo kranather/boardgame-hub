@@ -60,10 +60,10 @@ async def create_boardgame(
 
         await boardgames_repo.update(existing.id, merge_update)
         # Add to user's library if not already there
-        current_user_id = uuid.UUID(current_user.id)
-        library = await user_libraries_repo.get_by_user_id(current_user_id)
+        
+        library = await user_libraries_repo.get_by_user_id(current_user.id)
         if not library or not any(g.boardgame_id == existing.id for g in library.games):
-            await user_libraries_repo.add_boardgame(current_user_id, existing.id, True)
+            await user_libraries_repo.add_boardgame(current_user.id, existing.id, True)
 
         # Return updated game
         updated_game = await boardgames_repo.get_by_id(existing.id)
@@ -98,8 +98,8 @@ async def create_boardgame(
     await boardgames_repo.create(new_game)
 
     # Add to user's library
-    await user_libraries_repo.add_boardgame(current_user_id, game_id, True)
-
+    await user_libraries_repo.add_boardgame(current_user.id, game_id, True)
+    updated_game = await boardgames_repo.get_by_id(game_id)
     return BoardGameResponse.model_validate(updated_game)
 
 
@@ -113,7 +113,7 @@ async def get_boardgames(
     min_time: Optional[int] = None,
     max_time: Optional[int] = None,
     genres: Optional[str] = None,
-    current_user: UserResponse = Depends(get_current_user),
+    _: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
 ):
     boardgame_filter = BoardGameFilter(

@@ -18,7 +18,7 @@ async def update_user(
     users_repo: UserRepository = Depends(get_user_repository),
 ):
 
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
 
     user_update_db = UserUpdateDb.model_validate(update_data.model_dump())
     if update_data:

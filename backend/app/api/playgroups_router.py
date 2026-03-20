@@ -34,7 +34,7 @@ async def create_playgroup(
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     playgroup_id = generate_uuid()
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
 
     current_user_member = PlayGroupMemberDb(
         user_id=current_user_id,
@@ -66,8 +66,7 @@ async def get_playgroups(
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    current_user_id = uuid.UUID(current_user.id)
-    playgroups = await playgroups_repo.get_user_playgroups(current_user_id, 100)
+    playgroups = await playgroups_repo.get_user_playgroups(current_user.id, 100)
 
     return [PlayGroupResponse.model_validate(playgroup) for playgroup in playgroups]
 
@@ -78,7 +77,7 @@ async def get_playgroup(
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
     group_id_uuid = uuid.UUID(group_id)
 
     playgroup = await playgroups_repo.get_by_id(group_id_uuid)
@@ -89,15 +88,14 @@ async def get_playgroup(
     return PlayGroupResponse.model_validate(playgroup)
 
 
-@playgroups_router.patch("/{group_id}", response_model=PlayGroupResponse)
+@playgroups_router.patch("/{playgroup_id}", response_model=PlayGroupResponse)
 async def update_playgroup(
-    group_id: str,
+    playgroup_id: uuid.UUID,
     data: PlayGroupUpdate,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    playgroup_id = generate_uuid()
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
 
     playgroup = await playgroups_repo.get_by_id(playgroup_id)
     if not playgroup:
@@ -120,7 +118,7 @@ async def update_playgroup(
 
 
 @playgroups_router.post(
-    "/playgroups/{group_id}/invitations", response_model=PlayGroupInvitationResponse
+    "/{group_id}/invitations", response_model=PlayGroupInvitationResponse
 )
 async def create_invitation(
     group_id: str,
@@ -128,7 +126,7 @@ async def create_invitation(
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     playgroup_id = uuid.UUID(group_id)
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
 
     playgroup = await playgroups_repo.get_by_id(playgroup_id)
     if not playgroup:
@@ -163,7 +161,7 @@ async def join_playgroup(
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
 
     playgroup = await playgroups_repo.get_by_invite_code(invite_code)
     if not playgroup:
@@ -196,7 +194,7 @@ async def remove_member(
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     playgroup_id = uuid.UUID(group_id)
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
 
     playgroup = await playgroups_repo.get_by_id(playgroup_id)
     if not playgroup:
@@ -223,7 +221,7 @@ async def promote_member(
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     playgroup_id = uuid.UUID(group_id)
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
 
     playgroup = await playgroups_repo.get_by_id(playgroup_id)
     if not playgroup:

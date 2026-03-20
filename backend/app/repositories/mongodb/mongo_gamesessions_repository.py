@@ -9,6 +9,7 @@ from app.repositories.models.game_session_repo import (
     GameSessionCreateDb,
     GameSessionDb,
     GameSessionFilter,
+    GameSessionParticipantState,
     GameSessionUpdateDb,
 )
 
@@ -54,7 +55,7 @@ class MongoGameSessionsRepository(GameSessionsRepository):
         self,
         session_id: uuid.UUID,
         user_id: uuid.UUID,
-        response: Literal["accepted", "declined"],
+        response: GameSessionParticipantState,
     ) -> None:
         await db.gamesessions.update_one(
             {"id": str(session_id), "participants.user_id": str(user_id)},
@@ -78,7 +79,7 @@ class MongoGameSessionsRepository(GameSessionsRepository):
                 "$set": {
                     "status": "closed",
                     "final_date": final_date,
-                    "final_board_game_id": str(final_boardgame_id),
+                    "final_boardgame_id": str(final_boardgame_id),
                 }
             },
         )

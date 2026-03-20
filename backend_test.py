@@ -220,7 +220,7 @@ class BoardGameOrganizerTester:
             "date_selection_type": "fixed",
             "fixed_date": (datetime.now() + timedelta(days=7)).isoformat(),
             "game_selection_type": "fixed",
-            "fixed_board_game_id": self.test_game_id,
+            "fixed_boardgame_id": self.test_game_id,
             "game_source": "creator"
         }
         

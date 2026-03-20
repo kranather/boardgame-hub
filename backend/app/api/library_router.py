@@ -30,7 +30,7 @@ async def get_my_library(
         get_user_libraries_repository
     ),
 ):
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
     library = await user_libraries_repo.get_by_user_id(current_user_id)
     if not library or not library.games:
         return UserLibraryResponse(games=[], total=0)
@@ -64,7 +64,7 @@ async def add_to_library(
     ),
 ):
     boardgame_id = uuid.UUID(game_id)
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
     
     game = await boardgames_repo.get_by_id(boardgame_id)
     if not game:
@@ -88,7 +88,7 @@ async def remove_from_library(
     ),
 ):
     boardgame_id = uuid.UUID(game_id)
-    current_user_id = uuid.UUID(current_user.id)
+    current_user_id = current_user.id
     
     await user_libraries_repo.remove_boardgame(current_user_id, boardgame_id)
 

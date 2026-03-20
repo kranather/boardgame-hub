@@ -1,90 +1,109 @@
 # GameSession Models
-from typing import Any, Dict, List, Literal, Optional
+from datetime import datetime, time as Time
+from typing import List, Literal
+import uuid
 from pydantic import BaseModel, ConfigDict
 
-
-class DateOption(BaseModel):
-    date: str
-    time: Optional[str] = None
+from app.repositories.models.game_session_repo import GameSessionParticipantState, GameSessionState
 
 
 class PollVote(BaseModel):
-    user_id: str
-    option_id: str
-    voted_at: str
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    user_id: uuid.UUID
+    option_id: uuid.UUID
+    voted_at: datetime
 
 
-class Poll(BaseModel):
-    id: str
+class GameOption(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID | None = None
+    boardgame_id: uuid.UUID
+    
+class DateOption(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID | None = None
+    date: datetime
+    time: Time| None = None
+
+class GamePoll(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID | None = None
     poll_type: Literal["date", "boardgame"]
-    options: List[Dict[str, Any]]
+    options: List[GameOption]
+    votes: List[PollVote] = []
+    
+class DatePoll(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    #id: uuid.UUID
+    poll_type: Literal["date", "boardgame"]
+    options: List[DateOption]
     votes: List[PollVote] = []
 
-
 class SessionParticipant(BaseModel):
-    user_id: str
-    status: Literal["pending", "accepted", "declined"]
-    responded_at: Optional[str] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    user_id: uuid.UUID
+    status: GameSessionParticipantState
+    responded_at: datetime | None = None
 
 
 class GameSessionCreateRequest(BaseModel):
-    play_group_id: str
+    play_group_id: uuid.UUID
     date_selection_type: Literal["fixed", "poll"]
-    fixed_date: Optional[str] = None
-    date_options: Optional[List[DateOption]] = None
+    fixed_date: datetime| None = None
+    date_options: List[DateOption]| None = None
     game_selection_type: Literal["fixed", "poll"]
-    fixed_board_game_id: Optional[str] = None
-    game_options: Optional[List[str]] = None  # List of board game IDs
-    deadline: Optional[str] = None
+    fixed_boardgame_id: uuid.UUID| None = None
+    game_options: List[str]| None = None  # List of board game IDs
+    deadline: datetime| None = None
     game_source: Literal["creator", "group"] = "creator"
 
 
 class GameSessionResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore", from_attributes=True, strict=True)
-    id: str
-    play_group_id: str
-    created_by: str
-    status: Literal["proposed", "voting", "closed", "cancelled"]
-    deadline: Optional[str] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID
+    play_group_id: uuid.UUID
+    created_by: uuid.UUID
+    status: GameSessionState
+    deadline: datetime| None = None
     participants: List[SessionParticipant]
     date_selection_type: str
-    fixed_date: Optional[str] = None
-    date_poll: Optional[Poll] = None
+    fixed_date: datetime| None = None
+    date_poll: DatePoll| None = None
     game_selection_type: str
-    fixed_board_game_id: Optional[str] = None
-    game_poll: Optional[Poll] = None
-    final_date: Optional[str] = None
-    final_board_game_id: Optional[str] = None
-    created_at: str
+    fixed_boardgame_id: uuid.UUID| None = None
+    game_poll: GamePoll| None = None
+    final_date: datetime| None = None
+    final_boardgame_id: uuid.UUID| None = None
+    created_at: datetime
 
 
 class GameSessionUpdate(BaseModel):
-    status: Optional[Literal["proposed", "voting", "closed", "cancelled"]] = None
+    status: GameSessionState| None = None
 
 
 class VoteRequest(BaseModel):
-    option_id: str
+    option_id: uuid.UUID
 
 
 class ParticipantResponse(BaseModel):
-    status: Literal["accepted", "declined"]
+    status: GameSessionParticipantState
 
 
 # todo: replace this model to the rest of the code instead GameSessionResponse or simple dict
 class GameSession(BaseModel):
-    id: str
-    play_group_id: str
-    created_by: str
-    status: Literal["proposed", "voting", "closed", "cancelled"]
-    deadline: Optional[str] = None
+    id: uuid.UUID
+    play_group_id: uuid.UUID
+    created_by: uuid.UUID
+    status: GameSessionState
+    deadline: datetime| None = None
     participants: List[SessionParticipant]
     date_selection_type: str
-    fixed_date: Optional[str] = None
-    date_poll: Optional[Poll] = None
+    fixed_date: datetime| None = None
+    date_poll: DatePoll|None = None
     game_selection_type: str
-    fixed_board_game_id: Optional[str] = None
-    game_poll: Optional[Poll] = None
-    final_date: Optional[str] = None
-    final_board_game_id: Optional[str] = None
-    created_at: str
+    fixed_boardgame_id: uuid.UUID| None = None
+    game_poll: GamePoll| None = None
+    final_date: datetime| None = None
+    final_boardgame_id: uuid.UUID| None = None
+    created_at: datetime
     # todo: change date in a date format
