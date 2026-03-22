@@ -116,7 +116,7 @@ async def check_and_close_session(
                     None,
                 )
                 if winner_game_opt:
-                    final_game = winner_game_opt.id
+                    final_game = winner_game_opt.boardgame_id
         if final_date == None:
             raise Exception("There is not a defined final date")
         if final_game == None:
@@ -214,6 +214,7 @@ async def create_gamesession(
         date_selection_type=date_selection_type,
         fixed_date=data.fixed_date if data.fixed_date else None,
         date_poll=date_poll,
+        game_poll=game_poll,
         game_selection_type=game_selection_type,
         fixed_boardgame_id=fixed_boardgame_id,
         final_date=(
@@ -332,10 +333,10 @@ async def vote_date(
 
     user_id_uuid = current_user.id
     # Remove existing vote
-    await gamesessions_repo.remove_session_vote(session_id, user_id_uuid)
+    await gamesessions_repo.remove_session_date_vote(session_id, user_id_uuid)
 
     # Add new vote
-    await gamesessions_repo.add_session_vote(
+    await gamesessions_repo.add_session_date_vote(
         session_id, user_id_uuid, vote.option_id
     )
 
@@ -360,10 +361,10 @@ async def vote_game(
 
     current_user_id_uuid = current_user.id
     # Remove existing vote
-    await gamesessions_repo.remove_session_vote(session_id, current_user_id_uuid)
+    await gamesessions_repo.remove_session_game_vote(session_id, current_user_id_uuid)
 
     # Add new vote
-    await gamesessions_repo.add_session_vote(
+    await gamesessions_repo.add_session_game_vote(
         session_id, current_user_id_uuid, vote.option_id
     )
 

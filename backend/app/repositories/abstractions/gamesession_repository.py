@@ -53,13 +53,25 @@ class GameSessionsRepository(ABC):
         pass
 
     @abstractmethod
-    async def remove_session_vote(
+    async def remove_session_date_vote(
         self, gamesession_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
         pass
 
     @abstractmethod
-    async def add_session_vote(
+    async def add_session_date_vote(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID
+    ) -> None:
+        pass
+    
+    @abstractmethod
+    async def remove_session_game_vote(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def add_session_game_vote(
         self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID
     ) -> None:
         pass
