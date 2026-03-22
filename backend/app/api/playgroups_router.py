@@ -155,7 +155,7 @@ async def create_invitation(
     return PlayGroupInvitationResponse.model_validate(invitation_db)
 
 
-@playgroups_router.post("/playgroups/join/{invite_code}")
+@playgroups_router.post("/join/{invite_code}")
 async def join_playgroup(
     invite_code: str,
     current_user: UserResponse = Depends(get_current_user),
@@ -186,7 +186,7 @@ async def join_playgroup(
     return PlayGroupResponse.model_validate(updated)
 
 
-@playgroups_router.delete("/playgroups/{group_id}/members/{user_id}")
+@playgroups_router.delete("/{group_id}/members/{user_id}")
 async def remove_member(
     group_id: str,
     user_id: str,
@@ -213,7 +213,7 @@ async def remove_member(
     return {"message": "Member removed"}
 
 
-@playgroups_router.patch("/playgroups/{group_id}/members/{user_id}/promote")
+@playgroups_router.patch("/{group_id}/members/{user_id}/promote")
 async def promote_member(
     group_id: str,
     user_id: str,
