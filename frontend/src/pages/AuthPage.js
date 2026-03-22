@@ -101,7 +101,7 @@ const LoginForm = () => {
       setLoading(false);
     }
   };
-
+  
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
@@ -152,8 +152,9 @@ const RegisterForm = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  // const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [registered, setRegistered] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
 
@@ -161,15 +162,35 @@ const RegisterForm = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      await register(email, password, nickname, displayName);
+      await register(email, password, nickname);
       toast.success('Account created successfully!');
-      navigate('/dashboard');
+      //navigate('/dashboard');
+      setRegistered(true);
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Registration failed');
     } finally {
       setLoading(false);
     }
   };
+
+  
+  if (registered) {
+    return (
+      <div className="text-center space-y-4 py-4">
+        <div className="flex justify-center">
+          <Mail className="h-12 w-12 text-primary" />
+        </div>
+        <h3 className="text-lg font-semibold">Check your email!</h3>
+        <p className="text-sm text-muted-foreground">
+          We've sent a verification link to <span className="font-medium text-foreground">{email}</span>.
+          Click the link in the email to activate your account.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Didn't receive it? Check your spam folder.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -202,21 +223,6 @@ const RegisterForm = () => {
             className="pl-10"
             required
             data-testid="register-nickname-input"
-          />
-        </div>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="displayName">Display Name (optional)</Label>
-        <div className="relative">
-          <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            id="displayName"
-            type="text"
-            placeholder="John Doe"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="pl-10"
-            data-testid="register-displayname-input"
           />
         </div>
       </div>

@@ -24,6 +24,9 @@ from app.repositories.abstractions.notifications_repository import (
 from app.repositories.mongodb.mongo_notifications_repository import (
     MongoNotificationsRepository,
 )
+from app.services.email_services import EmailService
+from app.repositories.abstractions.email_verification_repository import EmailVerificationRepository
+from app.repositories.mongodb.mongo_email_verification_repository import MongoEmailVerificationRepository
 
 
 def get_user_repository() -> UserRepository:
@@ -48,3 +51,9 @@ def get_playgroups_repository() -> PlaygroupRepository:
 
 def get_notifications_repository() -> NotificationsRepository:
     return MongoNotificationsRepository()
+
+def get_email_verification_repository() -> EmailVerificationRepository:
+    return MongoEmailVerificationRepository()
+
+def get_email_services() -> EmailService:
+    return EmailService()

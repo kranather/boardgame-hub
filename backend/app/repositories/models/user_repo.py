@@ -1,6 +1,5 @@
 # --- User ---
 from datetime import datetime
-from typing import Optional
 import uuid
 from pydantic import BaseModel, ConfigDict, EmailStr
 
@@ -27,13 +26,13 @@ class UserDb(BaseModel):
     email: EmailStr
     nickname: str
     password_hash: str
-    avatar_url: Optional[str]
+    avatar_url: str| None
     theme_preference: str
-    bgg_username: Optional[str]
+    bgg_username: str| None
     is_email_verified: bool
     created_at: datetime
     oauth_accounts: list[OAuthAccountSchemaDb] = []
-    notification_settings: Optional[NotificationSettingsSchemaDb] = None
+    notification_settings: NotificationSettingsSchemaDb| None= None
     
     
 
@@ -44,11 +43,11 @@ class NewUserDb(BaseModel):
     email: EmailStr
     password_hash: str
     nickname: str
-    avatar_url: Optional[str] = None
-    theme_preference: Optional[str] = None
-    bgg_username: Optional[str] = None
-    is_email_verified: Optional[bool] = None
-    notification_settings: Optional[NotificationSettingsSchemaDb]
+    avatar_url: str| None = None
+    theme_preference: str| None  = None
+    bgg_username: str| None  = None
+    is_email_verified: bool| None  = None
+    notification_settings: NotificationSettingsSchemaDb| None 
     oauth_accounts: list[OAuthAccountSchemaDb]
     created_at: datetime = now_iso()
 
@@ -59,13 +58,13 @@ class UserCreateDb(BaseModel):
     
     email: EmailStr
     nickname: str
-    password_hash: Optional[str] = None
+    password_hash: str| None  = None
 
 
 class UserUpdateDb(BaseModel):
     """Updatable field (all optionals)"""
     model_config = ConfigDict(extra="ignore", from_attributes=True)
-    avatar_url: Optional[str] = None
-    theme_preference: Optional[str] = None
-    bgg_username: Optional[str] = None
-    is_email_verified: Optional[bool] = None
+    avatar_url: str| None  = None
+    theme_preference: str| None  = None
+    bgg_username: str| None  = None
+    is_email_verified: bool| None  = None

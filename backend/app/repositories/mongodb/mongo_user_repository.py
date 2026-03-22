@@ -32,3 +32,8 @@ class MongoUserRepository(UserRepository):
     async def create(self, user: NewUserDb) -> None:
         raw_dto = user.model_dump(mode="json")
         await db.users.insert_one(raw_dto)
+
+    async def set_email_verified(self, user_email: str) -> None:
+        await db.users.update_one(
+            {"email": user_email}, {"$set": {"is_email_verified": True}}
+        )

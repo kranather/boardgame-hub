@@ -1,6 +1,7 @@
+import re
 import uuid
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from typing import Literal, Optional
 from app.models.notification import NotificationSettings
 
@@ -11,6 +12,15 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     nickname: str
+    
+    # @field_validator("password")
+    # @classmethod
+    # def validate_password(cls, v: str) -> str:
+    #     if len(v) < 12:
+    #         raise ValueError("Password must be at least 12 characters long")
+    #     if len(v) > 60:
+    #         raise ValueError("Password must not exceed 60 characters")
+    #     return v
 
 
 class UserUpdateRequest(BaseModel):

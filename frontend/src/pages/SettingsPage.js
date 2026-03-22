@@ -13,7 +13,7 @@ export const SettingsPage = () => {
   const { user, api, updateUser } = useAuth();
   const [saving, setSaving] = useState(false);
   
-  const [displayName, setDisplayName] = useState(user?.display_name || '');
+  // const [displayName, setDisplayName] = useState(user?.display_name || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || '');
   const [bggUsername, setBggUsername] = useState(user?.bgg_username || '');
   const [emailNotifications, setEmailNotifications] = useState(user?.notification_settings?.email_enabled || false);
@@ -23,7 +23,7 @@ export const SettingsPage = () => {
     setSaving(true);
     try {
       const response = await api().patch('/users/me', {
-        display_name: displayName,
+        // display_name: displayName,
         avatar_url: avatarUrl || null,
         bgg_username: bggUsername || null,
         notification_settings: {
@@ -84,16 +84,7 @@ export const SettingsPage = () => {
             <p className="text-xs text-muted-foreground">Nickname is permanent and cannot be changed</p>
           </div>
           
-          <div className="space-y-2">
-            <Label htmlFor="displayName">Display Name</Label>
-            <Input
-              id="displayName"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Your display name"
-              data-testid="display-name-input"
-            />
-          </div>
+         
           
           <div className="space-y-2">
             <Label htmlFor="avatarUrl">Avatar URL</Label>

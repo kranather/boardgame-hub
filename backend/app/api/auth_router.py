@@ -1,36 +1,75 @@
+from datetime import datetime, timedelta, timezone
+import secrets
 from fastapi import APIRouter, Depends, HTTPException
-from app.dependencies import get_user_libraries_repository, get_user_repository
-from app.models.auth import TokenResponse, UserLogin
+from fastapi.responses import RedirectResponse
+from app.dependencies import (
+    get_email_services,
+    get_email_verification_repository,
+    get_user_libraries_repository,
+    get_user_repository,
+)
+from app.models.auth import BaseResponse, TokenResponse, UserLogin
 from app.models.user import UserCreate, UserResponse
-from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
+from app.repositories.abstractions.user_libraries_repository import (
+    UserLibrariesRepository,
+)
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_libraries_repo import UserLibraryDb
 from app.repositories.models.user_repo import NewUserDb, NotificationSettingsSchemaDb
-from app.helpers.helper_service import create_token, generate_uuid, hash_password, now_iso, verify_password
+from app.helpers.helper_service import (
+    create_token,
+    generate_uuid,
+    hash_password,
+    now_iso,
+    verify_password,
+    is_password_pwned,
+)
 from app.helpers.helper_user_service import get_current_user
+from app.services.email_services import EmailService
+from app.repositories.models.email_verification_repo import EmailVerificationTokenDb
+from app.config import API_URL, APP_URL, TOKEN_EXPIRY_HOURS
+from app.repositories.abstractions.email_verification_repository import (
+    EmailVerificationRepository,
+)
 
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
+VERIFY_PATH = "/api/auth/verify-email"
+REDIRECT_URL = f"{APP_URL}/auth"
 
-
-@auth_router.post("/register", response_model=TokenResponse)
+@auth_router.post("/register", response_model=BaseResponse)
 async def register(
     user_data: UserCreate,
     users_repo: UserRepository = Depends(get_user_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
     ),
+    email_service: EmailService = Depends(get_email_services),
+    verification_repo: EmailVerificationRepository = Depends(
+        get_email_verification_repository
+    ),
 ):
     # Check if email already exists
     existing = await users_repo.get_by_email(user_email=user_data.email)
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
-    # todo: change error message
 
     # Check if nickname already exists
     existing_nickname = await users_repo.get_by_nickname(user_data.nickname)
     if existing_nickname:
         raise HTTPException(status_code=400, detail="Nickname already taken")
+
+    #check password validity
+    password = user_data.password
+    if len(password) < 12:
+        raise HTTPException(status_code=400, detail="Password must be at least 12 characters long")
+    if len(password) > 60:
+        raise HTTPException(status_code=400, detail="Password must not exceed 60 characters")
+    if await is_password_pwned(password):
+        raise HTTPException(
+            status_code=400,
+            detail="This password has appeared in a data breach. Please choose a different one.",
+        )
 
     # Create the new user
     user_id = generate_uuid()
@@ -38,7 +77,7 @@ async def register(
     user = NewUserDb(
         id=user_id,
         email=user_data.email,
-        password_hash=hash_password(user_data.password),
+        password_hash=hash_password(password),
         nickname=user_data.nickname,
         avatar_url=None,
         theme_preference="dark",
@@ -46,27 +85,43 @@ async def register(
         created_at=now_iso(),
         is_email_verified=False,
         notification_settings=NotificationSettingsSchemaDb(
-            email_enabled=False,
-            in_app_enabled=True
+            email_enabled=False, in_app_enabled=True
         ),
         oauth_accounts=[],
     )
-    
+
     await users_repo.create(user)
 
-    user_library = UserLibraryDb(
-        user_id=user_id,
-        games=[]
-    )
+    user_library = UserLibraryDb(user_id=user_id, games=[])
     # Create user library
     await user_libraries_repo.create(user_library)
 
-    #todo: remove token from here. User need to verify auth via email
-    #todo: send notification via mail
-    user_response = UserResponse.model_validate(user.model_dump(mode="json"))
-    token = create_token(user_response.id, user_data.email)
-    
-    return TokenResponse(access_token=token, user=user_response)
+    created_user = await users_repo.get_by_id(user_id)
+    if created_user is None:
+        raise Exception("internal error during user creation")
+
+    # 3. Generate a cryptographically secure one-time-use token
+    token = secrets.token_urlsafe(32)  # 43-char URL-safe string
+
+    # 4. Persist the token with an expiry date
+    expires_at = (
+        datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
+    ).isoformat()
+    token_record = EmailVerificationTokenDb(
+        token=token,
+        email=created_user.email,
+        expires_at=expires_at,
+    )
+    await verification_repo.save_token(token_record)
+
+    verification_url = f"{API_URL}{VERIFY_PATH}?token={token}"
+    email_service.send_welcome_email(
+        to=created_user.email,
+        nickname=created_user.nickname,
+        verification_url=verification_url,
+    )
+
+    return BaseResponse(message="User Created")
 
 
 @auth_router.post("/login", response_model=TokenResponse)
@@ -77,17 +132,64 @@ async def login(
 
     if not user_dto or not user_dto.is_email_verified:
         raise HTTPException(status_code=401, detail="User not valid")
-    
+
     if not user_dto or not verify_password(
         credentials.password, user_dto.password_hash
     ):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    token = create_token(str(user_dto.id), user_dto.email)
+    token = create_token(user_dto.id, user_dto.email)
 
-    return TokenResponse(access_token=token, user=UserResponse(**user_dto.model_dump(mode="json")))
+    return TokenResponse(
+        access_token=token, user=UserResponse(**user_dto.model_dump(mode="json"))
+    )
 
 
 @auth_router.get("/me", response_model=UserResponse)
 async def get_me(current_user: UserResponse = Depends(get_current_user)):
     return UserResponse(**current_user.model_dump())
+
+
+# ---------------------------------------------------------------------------
+# Verify email  (no authentication required)
+# ---------------------------------------------------------------------------
+
+
+@auth_router.get("/verify-email")
+async def verify_email(
+    token: str,
+    user_repo: UserRepository = Depends(get_user_repository),
+    verification_repo: EmailVerificationRepository = Depends(
+        get_email_verification_repository
+    ),
+):
+    # 1. Look up the token — reject unknown tokens immediately
+    token_record = await verification_repo.get_by_token(token)
+    if not token_record:
+        raise HTTPException(
+            status_code=404,
+            detail="Verification link is invalid or has already been used.",
+        )
+
+    # 2. Check expiry
+    expires_at = datetime.fromisoformat(token_record.expires_at)
+    if datetime.now(timezone.utc) > expires_at:
+        # Clean up the stale token before rejecting
+        await verification_repo.delete_token(token)
+        raise HTTPException(
+            status_code=410,
+            detail="Verification link has expired. Please register again or request a new link.",
+        )
+
+    # 3. Mark the user as verified
+    user = await user_repo.get_by_email(token_record.email)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    await user_repo.set_email_verified(token_record.email)
+
+    # 4. Consume the token — one-time use, delete it now
+    await verification_repo.delete_token(token)
+
+    # 5. Redirect to the login page
+    return RedirectResponse(url=REDIRECT_URL, status_code=302)
