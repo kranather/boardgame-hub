@@ -62,6 +62,8 @@ async def check_and_close_session(
     if not session or session.status != GameSessionState.VOTING:
         return
 
+#TODO: Change logic. The session could not finalize if all users have not accepted
+#TODO: insert automatic rejection when the deadline is reached
     accepted_users = [p.user_id for p in session.participants if p.status == GameSessionParticipantState.ACCEPTED]
     if not accepted_users:
         return

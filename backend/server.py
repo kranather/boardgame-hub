@@ -5,7 +5,7 @@ from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
 import xml.etree.ElementTree as ET
 
-from app.db import db
+#from app.db import db
 from app.api.auth_router import auth_router 
 from app.api.users_router import users_router
 from app.api.playgroups_router import playgroups_router
@@ -67,6 +67,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    db.client.close()
+# @app.on_event("shutdown")
+# async def shutdown_db_client():
+#     db.client.close()

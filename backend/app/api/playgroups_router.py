@@ -73,12 +73,12 @@ async def get_playgroups(
 
 @playgroups_router.get("/{group_id}", response_model=PlayGroupResponse)
 async def get_playgroup(
-    group_id: str,
+    group_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     current_user_id = current_user.id
-    group_id_uuid = uuid.UUID(group_id)
+    group_id_uuid = group_id#uuid.UUID(group_id)
 
     playgroup = await playgroups_repo.get_by_id(group_id_uuid)
     if not playgroup:
