@@ -27,7 +27,7 @@ from app.helpers.helper_service import (
 from app.helpers.helper_user_service import get_current_user
 from app.services.email_services import EmailService
 from app.repositories.models.email_verification_repo import EmailVerificationTokenDb
-from app.config import API_URL, APP_URL, TOKEN_EXPIRY_HOURS
+from app.config import API_URL, APP_URL, TOKEN_EXPIRY_HOURS,ENVIRONMENT
 from app.repositories.abstractions.email_verification_repository import (
     EmailVerificationRepository,
 )
@@ -59,21 +59,27 @@ async def register(
     if existing_nickname:
         raise HTTPException(status_code=400, detail="Nickname already taken")
 
-    #check password validity
     password = user_data.password
-    if len(password) < 12:
-        raise HTTPException(status_code=400, detail="Password must be at least 12 characters long")
-    if len(password) > 60:
-        raise HTTPException(status_code=400, detail="Password must not exceed 60 characters")
-    if await is_password_pwned(password):
-        raise HTTPException(
-            status_code=400,
-            detail="This password has appeared in a data breach. Please choose a different one.",
-        )
+    #check password validity
+    #todo: check that the password is not equal to the username
+    if (ENVIRONMENT != "development"):
+        if len(password) < 12:
+            raise HTTPException(status_code=400, detail="Password must be at least 12 characters long")
+        if len(password) > 60:
+            raise HTTPException(status_code=400, detail="Password must not exceed 60 characters")
+        if await is_password_pwned(password):
+            raise HTTPException(
+                status_code=400,
+                detail="This password has appeared in a data breach. Please choose a different one.",
+            )
 
     # Create the new user
     user_id = generate_uuid()
 
+    is_email_verified = False
+    if (ENVIRONMENT == "development"):
+        is_email_verified= True
+        
     user = NewUserDb(
         id=user_id,
         email=user_data.email,
@@ -83,7 +89,7 @@ async def register(
         theme_preference="dark",
         bgg_username=None,
         created_at=now_iso(),
-        is_email_verified=False,
+        is_email_verified=is_email_verified,
         notification_settings=NotificationSettingsSchemaDb(
             email_enabled=False, in_app_enabled=True
         ),
@@ -100,6 +106,9 @@ async def register(
     if created_user is None:
         raise Exception("internal error during user creation")
 
+    if (ENVIRONMENT == "development"):
+        return BaseResponse(message="User Created")
+    
     # 3. Generate a cryptographically secure one-time-use token
     token = secrets.token_urlsafe(32)  # 43-char URL-safe string
 
