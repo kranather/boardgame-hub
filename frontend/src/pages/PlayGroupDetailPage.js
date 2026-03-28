@@ -160,25 +160,25 @@ export const PlayGroupDetailPage = () => {
             </p>
           </div>
         </div>
-        {isAdmin && (
-          <div className="flex gap-3">
-            <Button 
-              variant="outline" 
+        <div className="flex gap-3">
+          {isAdmin && (
+            <Button
+              variant="outline"
               className="rounded-full gap-2"
               onClick={handleCreateInvite}
               data-testid="create-invite-btn"
             >
               <Link2 className="h-4 w-4" /> Invite
             </Button>
-            <Button 
-              className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
-              onClick={() => navigate(`/sessions/create?group=${groupId}`)}
-              data-testid="create-session-from-group-btn"
-            >
-              <Plus className="h-4 w-4" /> New Session
-            </Button>
-          </div>
-        )}
+          )}
+          <Button
+            className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
+            onClick={() => navigate(`/sessions/create?group=${groupId}`)}
+            data-testid="create-session-from-group-btn"
+          >
+            <Plus className="h-4 w-4" /> New Session
+          </Button>
+        </div>
       </div>
 
       {/* Invite Dialog */}
