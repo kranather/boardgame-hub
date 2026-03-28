@@ -47,7 +47,7 @@ from app.repositories.models.game_session_repo import (
     GameSessionSelectionType,
     SessionParticipantDb,
 )
-from app.repositories.models.boardgame_repo import BoardGameFilter
+from app.repositories.models.boardgame_repo import BoardGameFilter, RecommendType
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 
@@ -478,7 +478,7 @@ async def get_available_games(
                 **game.model_dump(),
                 "compatible": compatible,
                 "is_best": (
-                    player_count in (game.best_player_count or [])
+                    (game.player_count or {}).get(player_count) == RecommendType.BEST
                     if player_count
                     else False
                 ),

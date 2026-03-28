@@ -28,6 +28,7 @@ from app.repositories.models.boardgame_repo import (
     MetadataSourceDb,
     MetadataSourceType,
     NewBoardGameDb,
+    RecommendType,
 )
 from app.models.user import UserResponse
 
@@ -71,24 +72,52 @@ def _parse_search_results(root: ET.Element) -> list[BggSearchResult]:
     return results
 
 
-def _parse_best_player_counts(item: ET.Element) -> list[int]:
-    best_counts: list[int] = []
+def _parse_player_counts(item: ET.Element, max_players: int | None) -> dict[int, RecommendType] | None:
+    """Parse the suggested_numplayers poll into {player_count: RecommendType}.
+    The winning RecommendType for each count is the one with the most votes.
+    Entries like '5+' are expanded to all counts from n+1 up to max_players."""
     poll = item.find("poll[@name='suggested_numplayers']")
     if poll is None:
-        return best_counts
-    for results in poll.findall("results"):
-        numplayers = results.get("numplayers")
-        best_result = results.find("result[@value='Best']")
-        if (
-            best_result is not None
-            and numplayers
-            and int(best_result.get("numvotes", 0)) > 0
-        ):
-            try:
-                best_counts.append(int(numplayers.replace("+", "")))
-            except ValueError:
-                pass
-    return best_counts
+        return None
+
+    result: dict[int, RecommendType] = {}
+
+    for results_elem in poll.findall("results"):
+        numplayers = results_elem.get("numplayers", "")
+        is_open = numplayers.endswith("+")
+
+        try:
+            base = int(numplayers.replace("+", ""))
+        except ValueError:
+            continue
+
+        def _votes(tag: str) -> int:
+            el = results_elem.find(f"result[@value='{tag}']")
+            return int(el.get("numvotes", 0)) if el is not None else 0
+
+        best_votes    = _votes("Best")
+        rec_votes     = _votes("Recommended")
+        not_rec_votes = _votes("Not Recommended")
+
+        if best_votes == 0 and rec_votes == 0 and not_rec_votes == 0:
+            continue
+
+        if best_votes >= rec_votes and best_votes >= not_rec_votes:
+            recommend = RecommendType.BEST
+        elif rec_votes >= not_rec_votes:
+            recommend = RecommendType.RECOMMENDED
+        else:
+            recommend = RecommendType.NOT_RECOMMENDED
+
+        if is_open:
+            # Expand '5+' to all counts from base+1 up to max_players (or base+1 if unknown)
+            upper = max_players if max_players and max_players > base else base + 1
+            for n in range(base + 1, upper + 1):
+                result[n] = recommend
+        else:
+            result[base] = recommend
+
+    return result or None
 
 
 def _parse_weight(item: ET.Element) -> float | None:
@@ -139,14 +168,15 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
     if description_elem is not None and description_elem.text:
         description = description_elem.text[:500]
 
+    max_players = _get_int(max_players_elem)
     return BggGameData(
         bgg_id=bgg_id,
         canonical_name=(
             name.get("value") or "Unknown" if name is not None else "Unknown"
         ),
         min_players=_get_int(min_players_elem),
-        max_players=_get_int(max_players_elem),
-        best_player_count=_parse_best_player_counts(item),
+        max_players=max_players,
+        player_count=_parse_player_counts(item, max_players),
         genres=genres[:10],
         categories=categories[:10],
         weight=_parse_weight(item),
@@ -336,7 +366,7 @@ async def _upsert_game(
         canonical_name=game_data.canonical_name,
         min_players=game_data.min_players,
         max_players=game_data.max_players,
-        best_player_count=game_data.best_player_count,
+        player_count=game_data.player_count,
         genres=game_data.genres,
         categories=game_data.categories,
         weight=game_data.weight,

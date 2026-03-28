@@ -120,11 +120,9 @@ async def merge_game_metadata(
         if merged_categories != list(existing_categories):
             update.categories = merged_categories
 
-        # Merge best player counts
-        existing_best = set(existing_game.best_player_count or [])
-        new_best: set[int] = set(new_data.get("best_player_count", []))
-        merged_best = list(existing_best | new_best)
-        if merged_best != list(existing_best):
-            update.best_player_count  = merged_best
+        # Always take player_count from BGG as source of truth
+        new_pc = new_data.get("player_count")
+        if new_pc:
+            update.player_count = new_pc
 
     return update

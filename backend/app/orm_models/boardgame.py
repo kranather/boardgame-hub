@@ -15,7 +15,7 @@ class BoardGameTable(Base):
     canonical_name:     Mapped[str]             = mapped_column(Text, nullable=False)
     min_players:        Mapped[int | None]      = mapped_column(Integer, nullable=True)
     max_players:        Mapped[int | None]      = mapped_column(Integer, nullable=True)
-    best_player_count:  Mapped[list | None]     = mapped_column(ARRAY(Integer), nullable=True, default=list)
+    player_count:       Mapped[dict | None]      = mapped_column(JSONB, nullable=True, default=None)
     genres:             Mapped[list | None]     = mapped_column(ARRAY(Text), nullable=True, default=list)
     categories:         Mapped[list | None]     = mapped_column(ARRAY(Text), nullable=True, default=list)
     weight:             Mapped[float | None]    = mapped_column(Float, nullable=True)

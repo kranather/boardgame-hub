@@ -2,9 +2,9 @@
 from datetime import datetime
 from typing import Any, Dict, List
 import uuid
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.repositories.models.boardgame_repo import MetadataSourceType
+from app.repositories.models.boardgame_repo import MetadataSourceType, RecommendType
 
 class MetadataSource(BaseModel):
     model_config = ConfigDict(extra="ignore",from_attributes=True)
@@ -17,7 +17,7 @@ class BoardGameCreate(BaseModel):
     canonical_name: str
     min_players: int | None = None
     max_players: int | None = None
-    best_player_count: List[int] | None = None
+    player_count: Dict[int, RecommendType] | None = None
     genres: List[str]| None = []
     categories: List[str]| None = []
     weight: float| None = None
@@ -33,7 +33,7 @@ class BoardGameResponse(BaseModel):
     canonical_name: str
     min_players: int| None = None
     max_players: int| None = None
-    best_player_count: List[int]| None = []
+    player_count: Dict[int, RecommendType] | None = None
     genres: List[str] = []
     categories: List[str] = []
     weight: float| None = None
@@ -61,7 +61,7 @@ class BoardGame(BaseModel):
     canonical_name: str
     min_players: int| None = None
     max_players: int| None = None
-    best_player_count: List[int] = []
+    player_count: Dict[int, RecommendType] | None = None
     genres: List[str] = []
     categories: List[str] = []
     weight: float| None = None

@@ -76,7 +76,7 @@ async def create_boardgame(
         canonical_name=data.canonical_name,
         min_players=data.min_players,
         max_players=data.max_players,
-        best_player_count=data.best_player_count or [],
+        player_count=data.player_count,
         genres=data.genres or [],
         categories=data.categories or [],
         weight=data.weight,

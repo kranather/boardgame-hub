@@ -15,6 +15,17 @@ from app.repositories.models.boardgame_repo import (
 )
 
 
+def _serialize_player_count(player_count: dict | None) -> dict | None:
+    """Convert {int: RecommendType} to {str: str} for JSONB storage."""
+    if not player_count:
+        return None
+
+    result = {}
+    for player_n, recommend_type in player_count.items():
+        result[str(player_n)] = recommend_type.value
+    return result
+
+
 def _orm_to_pydantic(row: BoardGameTable) -> BoardGameDb:
     """Convert a SQLAlchemy ORM row to the Pydantic model used by the rest of the app."""
     return BoardGameDb.model_validate(row, from_attributes=True)
@@ -58,7 +69,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
                 canonical_name=boardgame.canonical_name,
                 min_players=boardgame.min_players,
                 max_players=boardgame.max_players,
-                best_player_count=boardgame.best_player_count or [],
+                player_count=_serialize_player_count(boardgame.player_count),
                 genres=boardgame.genres or [],
                 categories=boardgame.categories or [],
                 weight=boardgame.weight,
@@ -78,18 +89,20 @@ class PostgresBoardGameRepository(BoardgamesRepository):
             if not row:
                 return
 
-            row.min_players       = update_data.min_players
-            row.max_players       = update_data.max_players
-            row.best_player_count = update_data.best_player_count or []
-            row.genres            = update_data.genres or []
-            row.categories        = update_data.categories or []
-            row.weight            = update_data.weight
-            row.playing_time      = update_data.playing_time
-            row.year_released     = update_data.year_released
-            row.image_url         = update_data.image_url
-            row.description       = update_data.description
-            row.metadata_sources  = [s.model_dump(mode="json") for s in update_data.metadata_sources]
-            row.bgg_id            = update_data.bgg_id
+            explicitly_set = update_data.model_fields_set
+
+            if 'min_players'   in explicitly_set: row.min_players   = update_data.min_players
+            if 'max_players'   in explicitly_set: row.max_players   = update_data.max_players
+            if 'player_count'  in explicitly_set: row.player_count  = _serialize_player_count(update_data.player_count)
+            if 'genres'        in explicitly_set: row.genres        = update_data.genres or []
+            if 'categories'    in explicitly_set: row.categories    = update_data.categories or []
+            if 'weight'        in explicitly_set: row.weight        = update_data.weight
+            if 'playing_time'  in explicitly_set: row.playing_time  = update_data.playing_time
+            if 'year_released' in explicitly_set: row.year_released = update_data.year_released
+            if 'image_url'     in explicitly_set: row.image_url     = update_data.image_url
+            if 'description'   in explicitly_set: row.description   = update_data.description
+            if 'metadata_sources' in explicitly_set: row.metadata_sources = [s.model_dump(mode="json") for s in update_data.metadata_sources]
+            if 'bgg_id'           in explicitly_set: row.bgg_id           = update_data.bgg_id
 
     # ------------------------------------------------------------------
     # Filter / search

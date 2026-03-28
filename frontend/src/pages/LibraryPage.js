@@ -639,10 +639,12 @@ const weightColor = (w) => {
 const GameDetailDialog = ({ gameId, open, onClose, api }) => {
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [descExpanded, setDescExpanded] = useState(false);
 
   useEffect(() => {
     if (!gameId) return;
     setLoading(true);
+    setDescExpanded(false);
     api().get(`/boardgames/${gameId}`)
       .then((res) => setGame(res.data))
       .catch(() => setGame(null))
@@ -682,7 +684,7 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
             {/* Right: details */}
             <div className="flex-1 p-6 space-y-4">
               {/* Header: title + weight top-right */}
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-3 pr-6">
                 <div className="flex-1 space-y-1">
                   <p className="text-xl font-semibold leading-tight pr-2">
                     {game.canonical_name}
@@ -717,7 +719,17 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
 
               {/* Description */}
               {game.description && (
-                <p className="text-sm text-muted-foreground leading-relaxed">{game.description}</p>
+                <div>
+                  <p className={`text-sm text-muted-foreground leading-relaxed ${descExpanded ? '' : 'line-clamp-3'}`}>
+                    {game.description}
+                  </p>
+                  <button
+                    onClick={() => setDescExpanded(!descExpanded)}
+                    className="text-xs text-primary mt-1 hover:underline"
+                  >
+                    {descExpanded ? 'Show less' : 'Read more'}
+                  </button>
+                </div>
               )}
 
               {/* Stats: players + time */}
@@ -738,20 +750,37 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
                 )}
               </div>
 
-              {/* Best player count — large touch-friendly buttons */}
-              {game.best_player_count?.length > 0 && (
+              {/* Player count suggestion */}
+              {game.min_players && game.max_players && (
                 <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Best In:</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Player Suggestion</p>
                   <div className="flex flex-wrap gap-2">
-                    {game.best_player_count.map((n, i) => (
-                      <div
-                        key={i}
-                        className="flex flex-col items-center justify-center w-12 h-12 rounded-full bg-primary/15 border border-primary/30"
-                      >
-                        <span className="text-base font-bold text-primary leading-none">{n}</span>
-                        <span className="text-[9px] text-primary/70 leading-none mt-0.5">players</span>
-                      </div>
-                    ))}
+                    {Array.from({ length: game.max_players - game.min_players + 1 }, (_, i) => game.min_players + i).map((n) => {
+                      const rec = game.player_count?.[n];
+                      let style;
+                      if (rec === 'Best') {
+                        style = 'bg-purple-500/20 border-purple-400/50 text-purple-300';
+                      } else if (rec === 'Recommended') {
+                        style = 'bg-green-500/20 border-green-400/50 text-green-300';
+                      } else if (rec === 'Not Recommended') {
+                        style = 'bg-red-500/20 border-red-400/50 text-red-300';
+                      } else {
+                        style = 'bg-secondary/40 border-border text-muted-foreground';
+                      }
+                      return (
+                        <div
+                          key={n}
+                          className={`flex items-center justify-center w-12 h-12 rounded-full border-2 ${style}`}
+                        >
+                          <span className="text-base font-bold leading-none">{n}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap gap-3 mt-2">
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-full bg-purple-400 inline-block" />Best</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-full bg-green-400 inline-block" />Recommended</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-full bg-red-400 inline-block" />Not Recommended</span>
                   </div>
                 </div>
               )}

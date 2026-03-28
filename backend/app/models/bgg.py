@@ -1,5 +1,6 @@
-from typing import List
+from typing import Dict, List
 from pydantic import BaseModel, ConfigDict
+from app.repositories.models.boardgame_repo import RecommendType
 
 # ==================== STATUS ====================
 
@@ -32,7 +33,7 @@ class BggGameData(BaseModel):
     canonical_name: str
     min_players: int | None = None
     max_players: int | None = None
-    best_player_count: list[int] = []
+    player_count: Dict[int, RecommendType] | None = None
     genres: list[str] = []
     categories: list[str] = []
     weight: float | None = None

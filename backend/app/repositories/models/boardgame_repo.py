@@ -3,11 +3,15 @@ from typing import Any, Dict, List, Literal, Optional
 import uuid
 
 from litellm import BaseModel, Enum
-from pydantic import ConfigDict
+from pydantic import ConfigDict, field_validator
 
 from app.helpers.helper_service import now_iso
 
-
+class RecommendType(Enum):
+    BEST = "Best"
+    RECOMMENDED = "Recommended"
+    NOT_RECOMMENDED = "Not Recommended"
+    
 class MetadataSourceType(Enum):
     MANUAL = "manual"
     BOARDGAMEGEEK = "boardgamegeek"
@@ -24,7 +28,7 @@ class BoardGameDb(BaseModel):
     canonical_name: str
     min_players: Optional[int] = None
     max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = []
+    player_count: Dict[int, RecommendType] | None = None
     genres: List[str] = []
     categories: List[str] = []
     weight: Optional[float] = None
@@ -36,6 +40,14 @@ class BoardGameDb(BaseModel):
     bgg_id: Optional[str] = None
     created_at: datetime
 
+    @field_validator('player_count', mode='before')
+    @classmethod
+    def coerce_player_count(cls, v):
+        """JSONB comes back as {str: str}, convert to {int: RecommendType}."""
+        if not v:
+            return v
+        return {int(k): RecommendType(val) for k, val in v.items()}
+
 class NewBoardGameDb(BaseModel):
     """Used to persist a new boardgame in the db"""
     model_config = ConfigDict(extra="ignore")
@@ -43,10 +55,10 @@ class NewBoardGameDb(BaseModel):
     canonical_name: str
     min_players: Optional[int] = None
     max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = []
+    player_count: Dict[int, RecommendType] | None = None
     genres: List[str] = []
     categories: List[str] = []
-    weight: Optional[float] = None
+    weight: float| None = None
     playing_time: Optional[int] = None
     year_released: Optional[int] = None
     image_url: Optional[str] = None
@@ -61,7 +73,7 @@ class UpdateBoardGameDb(BaseModel):
     #canonical_name: str = None
     min_players: Optional[int] = None
     max_players: Optional[int] = None
-    best_player_count: Optional[List[int]] = []
+    player_count: Dict[int, RecommendType] | None = None
     genres: List[str] = []
     categories: List[str] = []
     weight: Optional[float] = None
