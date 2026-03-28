@@ -32,7 +32,8 @@ export const CreateSessionPage = () => {
   const [selectedGroup, setSelectedGroup] = useState(preselectedGroup || '');
   const [dateSelectionType, setDateSelectionType] = useState('fixed');
   const [fixedDate, setFixedDate] = useState(null);
-  const [dateOptions, setDateOptions] = useState([]);
+  const [selectedDates, setSelectedDates] = useState([]);
+  const [dateTimes, setDateTimes] = useState({});
   const [gameSelectionType, setGameSelectionType] = useState('fixed');
   const [fixedGameId, setFixedGameId] = useState('');
   const [selectedGameIds, setSelectedGameIds] = useState([]);
@@ -68,20 +69,6 @@ export const CreateSessionPage = () => {
     }
   };
 
-  const handleAddDateOption = () => {
-    setDateOptions([...dateOptions, { date: null, time: '' }]);
-  };
-
-  const handleRemoveDateOption = (index) => {
-    setDateOptions(dateOptions.filter((_, i) => i !== index));
-  };
-
-  const handleDateOptionChange = (index, field, value) => {
-    const updated = [...dateOptions];
-    updated[index][field] = value;
-    setDateOptions(updated);
-  };
-
   const handleGameToggle = (gameId) => {
     if (selectedGameIds.includes(gameId)) {
       setSelectedGameIds(selectedGameIds.filter(id => id !== gameId));
@@ -102,13 +89,11 @@ export const CreateSessionPage = () => {
 
       if (dateSelectionType === 'fixed' && fixedDate) {
         payload.fixed_date = fixedDate.toISOString();
-      } else if (dateSelectionType === 'poll' && dateOptions.length > 0) {
-        payload.date_options = dateOptions
-          .filter(opt => opt.date)
-          .map(opt => ({
-            date: opt.date.toISOString(),
-            time: opt.time || null,
-          }));
+      } else if (dateSelectionType === 'poll' && selectedDates.length > 0) {
+        payload.date_options = selectedDates.map(date => ({
+          date: date.toISOString(),
+          time: dateTimes[format(date, 'yyyy-MM-dd')] || null,
+        }));
       }
 
       if (gameSelectionType === 'fixed' && fixedGameId) {
@@ -132,9 +117,9 @@ export const CreateSessionPage = () => {
   };
 
   const canProceedStep1 = selectedGroup;
-  const canProceedStep2 = dateSelectionType === 'fixed' 
-    ? fixedDate 
-    : dateOptions.filter(opt => opt.date).length > 0;
+  const canProceedStep2 = dateSelectionType === 'fixed'
+    ? fixedDate
+    : selectedDates.length > 0;
   const canProceedStep3 = gameSelectionType === 'fixed' 
     ? fixedGameId 
     : selectedGameIds.length > 0;
@@ -309,67 +294,73 @@ export const CreateSessionPage = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <Label>Date Options</Label>
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={handleAddDateOption}
-                    className="rounded-full gap-1"
-                    data-testid="add-date-option-btn"
-                  >
-                    <Plus className="h-4 w-4" /> Add Option
-                  </Button>
-                </div>
-                {dateOptions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-4">
-                    Add at least one date option
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {dateOptions.map((option, index) => (
-                      <div key={index} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className={cn(
-                                "flex-1 justify-start text-left font-normal",
-                                !option.date && "text-muted-foreground"
-                              )}
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {option.date ? format(option.date, "PPP") : "Pick a date"}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                              mode="single"
-                              selected={option.date}
-                              onSelect={(date) => handleDateOptionChange(index, 'date', date)}
-                              disabled={(date) => date < new Date()}
-                              initialFocus
+                <Label>
+                  Tap the days to add them to the poll
+                  {selectedDates.length > 0 && (
+                    <span className="ml-2 text-primary font-semibold">{selectedDates.length} selected</span>
+                  )}
+                </Label>
+
+                {/* Multi-select calendar — full width, touch-friendly */}
+                <Calendar
+                  mode="multiple"
+                  selected={selectedDates}
+                  onSelect={setSelectedDates}
+                  disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
+                  className="rounded-lg border border-border w-full"
+                  classNames={{
+                    months: "w-full",
+                    month: "w-full",
+                    table: "w-full border-collapse",
+                    head_row: "flex w-full",
+                    head_cell: "text-muted-foreground flex-1 font-normal text-sm text-center",
+                    row: "flex w-full mt-1",
+                    cell: "flex-1 relative p-0 text-center focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-primary/20 [&:has([aria-selected])]:rounded-md",
+                    day: "w-full h-10 p-0 font-normal aria-selected:opacity-100 rounded-md text-base",
+                    day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+                    day_today: "bg-accent text-accent-foreground font-bold",
+                    day_disabled: "text-muted-foreground opacity-30",
+                    day_outside: "text-muted-foreground opacity-40",
+                  }}
+                  data-testid="date-poll-calendar"
+                />
+
+                {/* Selected dates list with optional time */}
+                {selectedDates.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                      Set optional times
+                    </p>
+                    {[...selectedDates]
+                      .sort((a, b) => a - b)
+                      .map((date) => {
+                        const key = format(date, 'yyyy-MM-dd');
+                        return (
+                          <div key={key} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
+                            <div className="flex-1">
+                              <p className="text-sm font-medium">{format(date, 'EEE, MMM d')}</p>
+                            </div>
+                            <Input
+                              type="time"
+                              value={dateTimes[key] || ''}
+                              onChange={(e) => setDateTimes({ ...dateTimes, [key]: e.target.value })}
+                              className="w-28 text-sm"
                             />
-                          </PopoverContent>
-                        </Popover>
-                        <Input
-                          type="time"
-                          value={option.time}
-                          onChange={(e) => handleDateOptionChange(index, 'time', e.target.value)}
-                          className="w-32"
-                          placeholder="Time"
-                        />
-                        <Button 
-                          variant="ghost" 
-                          size="icon"
-                          onClick={() => handleRemoveDateOption(index)}
-                          className="text-destructive"
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ))}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive h-8 w-8 shrink-0"
+                              onClick={() => {
+                                setSelectedDates(selectedDates.filter(d => format(d, 'yyyy-MM-dd') !== key));
+                                const { [key]: _, ...rest } = dateTimes;
+                                setDateTimes(rest);
+                              }}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        );
+                      })}
                   </div>
                 )}
               </div>
@@ -570,7 +561,7 @@ export const CreateSessionPage = () => {
                 <p className="font-medium text-foreground">
                   {dateSelectionType === 'fixed' 
                     ? (fixedDate ? format(fixedDate, "PPP") : 'Not set')
-                    : `Poll with ${dateOptions.filter(o => o.date).length} options`}
+                    : `Poll with ${selectedDates.length} options`}
                 </p>
               </div>
               
