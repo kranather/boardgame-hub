@@ -629,6 +629,13 @@ const GameCard = ({ game, index, onRemove, onSelect }) => {
   );
 };
 
+const weightColor = (w) => {
+  if (w <= 2) return { bg: 'bg-green-500/15', text: 'text-green-400', label: 'text-green-400/70' };
+  if (w <= 3) return { bg: 'bg-green-500/15', text: 'text-green-400', label: 'text-green-400/70' };
+  if (w <= 4) return { bg: 'bg-yellow-500/15', text: 'text-yellow-400', label: 'text-yellow-400/70' };
+  return { bg: 'bg-red-500/15', text: 'text-red-400', label: 'text-red-400/70' };
+};
+
 const GameDetailDialog = ({ gameId, open, onClose, api }) => {
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -645,6 +652,8 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+        {/* Always-present title for screen readers */}
+        <DialogTitle className="sr-only">{game?.canonical_name ?? 'Game details'}</DialogTitle>
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -661,7 +670,7 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
                 <img
                   src={game.image_url}
                   alt={game.canonical_name}
-                  className="w-full sm:h-full object-cover sm:rounded-l-lg max-h-56 sm:max-h-none"
+                  className="w-full sm:h-full object-contain bg-secondary/30 sm:rounded-l-lg max-h-56 sm:max-h-none"
                 />
               ) : (
                 <div className="w-full h-56 sm:h-full bg-secondary/50 flex items-center justify-center sm:rounded-l-lg">
@@ -672,55 +681,78 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
 
             {/* Right: details */}
             <div className="flex-1 p-6 space-y-4">
-              <DialogHeader>
-                <DialogTitle className="text-xl leading-tight">
-                  {game.canonical_name}
-                  {game.year_released && (
-                    <span className="ml-2 text-sm font-normal text-muted-foreground">({game.year_released})</span>
+              {/* Header: title + weight top-right */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 space-y-1">
+                  <p className="text-xl font-semibold leading-tight pr-2">
+                    {game.canonical_name}
+                    {game.year_released && (
+                      <span className="ml-2 text-sm font-normal text-muted-foreground">({game.year_released})</span>
+                    )}
+                  </p>
+                  {game.bgg_id && (
+                    <a
+                      href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline w-fit"
+                    >
+                      View on BGG <ExternalLink className="h-3 w-3" />
+                    </a>
                   )}
-                </DialogTitle>
-                {game.bgg_id && (
-                  <a
-                    href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline w-fit"
-                  >
-                    View on BGG <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </DialogHeader>
+                </div>
+                {game.weight && (() => {
+                  const wc = weightColor(game.weight);
+                  return (
+                    <div className={`shrink-0 flex flex-col items-center ${wc.bg} rounded-xl px-3 py-2`}>
+                      <div className="flex items-baseline gap-1">
+                        <span className={`text-2xl font-bold leading-none ${wc.text}`}>{game.weight.toFixed(1)}</span>
+                        <span className="text-sm text-muted-foreground">/ 5</span>
+                      </div>
+                      <p className={`text-[10px] font-semibold uppercase tracking-wide mt-1 ${wc.label}`}>Weight</p>
+                    </div>
+                  );
+                })()}
+              </div>
 
-              {/* Stats */}
-              <div className="grid grid-cols-3 gap-3">
+              {/* Description */}
+              {game.description && (
+                <p className="text-sm text-muted-foreground leading-relaxed">{game.description}</p>
+              )}
+
+              {/* Stats: players + time */}
+              <div className="flex gap-3">
                 {game.min_players && game.max_players && (
-                  <div className="bg-secondary/40 rounded-lg p-3 text-center">
+                  <div className="bg-secondary/40 rounded-lg px-4 py-3 text-center flex-1">
                     <Users className="h-4 w-4 mx-auto mb-1 text-primary" />
                     <p className="text-sm font-semibold">{game.min_players}–{game.max_players}</p>
                     <p className="text-xs text-muted-foreground">Players</p>
                   </div>
                 )}
                 {game.playing_time && (
-                  <div className="bg-secondary/40 rounded-lg p-3 text-center">
+                  <div className="bg-secondary/40 rounded-lg px-4 py-3 text-center flex-1">
                     <Clock className="h-4 w-4 mx-auto mb-1 text-primary" />
                     <p className="text-sm font-semibold">{game.playing_time} min</p>
                     <p className="text-xs text-muted-foreground">Play time</p>
                   </div>
                 )}
-                {game.weight && (
-                  <div className="bg-secondary/40 rounded-lg p-3 text-center">
-                    <Star className="h-4 w-4 mx-auto mb-1 text-primary" />
-                    <p className="text-sm font-semibold">{game.weight.toFixed(1)} / 5</p>
-                    <p className="text-xs text-muted-foreground">Complexity</p>
-                  </div>
-                )}
               </div>
 
-              {/* Description */}
-              {game.description && (
+              {/* Best player count — large touch-friendly buttons */}
+              {game.best_player_count?.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Description</p>
-                  <p className="text-sm text-foreground leading-relaxed line-clamp-6">{game.description}</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Best In:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {game.best_player_count.map((n, i) => (
+                      <div
+                        key={i}
+                        className="flex flex-col items-center justify-center w-12 h-12 rounded-full bg-primary/15 border border-primary/30"
+                      >
+                        <span className="text-base font-bold text-primary leading-none">{n}</span>
+                        <span className="text-[9px] text-primary/70 leading-none mt-0.5">players</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -743,18 +775,6 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
                   <div className="flex flex-wrap gap-1">
                     {game.genres.map((g, i) => (
                       <Badge key={i} variant="secondary" className="text-xs">{g}</Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Best player count */}
-              {game.best_player_count?.length > 0 && (
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Best with</p>
-                  <div className="flex flex-wrap gap-1">
-                    {game.best_player_count.map((n, i) => (
-                      <Badge key={i} className="text-xs bg-primary/20 text-primary border-0">{n}p</Badge>
                     ))}
                   </div>
                 </div>
