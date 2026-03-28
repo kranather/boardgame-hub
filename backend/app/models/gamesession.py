@@ -82,7 +82,7 @@ class GameSessionUpdate(BaseModel):
 
 
 class VoteRequest(BaseModel):
-    option_id: uuid.UUID
+    option_ids: List[uuid.UUID]
 
 
 class ParticipantResponse(BaseModel):

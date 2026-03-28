@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
+import { Checkbox } from '../components/ui/checkbox';
 import { Label } from '../components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
@@ -20,8 +20,8 @@ export const GameSessionDetailPage = () => {
   const [participants, setParticipants] = useState([]);
   const [games, setGames] = useState({});
   const [loading, setLoading] = useState(true);
-  const [selectedDateOption, setSelectedDateOption] = useState('');
-  const [selectedGameOption, setSelectedGameOption] = useState('');
+  const [selectedDateOptions, setSelectedDateOptions] = useState(new Set());
+  const [selectedGameOptions, setSelectedGameOptions] = useState(new Set());
   const [voting, setVoting] = useState(false);
 
   const fetchSession = async () => {
@@ -75,12 +75,12 @@ export const GameSessionDetailPage = () => {
       // Set current user's votes if any
       const currentUserId = user?.id;
       if (sessionRes.data.date_poll?.votes) {
-        const userVote = sessionRes.data.date_poll.votes.find(v => v.user_id === currentUserId);
-        if (userVote) setSelectedDateOption(userVote.option_id);
+        const userVotes = sessionRes.data.date_poll.votes.filter(v => v.user_id === currentUserId);
+        setSelectedDateOptions(new Set(userVotes.map(v => v.option_id)));
       }
       if (sessionRes.data.game_poll?.votes) {
-        const userVote = sessionRes.data.game_poll.votes.find(v => v.user_id === currentUserId);
-        if (userVote) setSelectedGameOption(userVote.option_id);
+        const userVotes = sessionRes.data.game_poll.votes.filter(v => v.user_id === currentUserId);
+        setSelectedGameOptions(new Set(userVotes.map(v => v.option_id)));
       }
     } catch (error) {
       toast.error('Failed to load session');
@@ -105,10 +105,10 @@ export const GameSessionDetailPage = () => {
   };
 
   const handleVoteDate = async () => {
-    if (!selectedDateOption) return;
+    if (selectedDateOptions.size === 0) return;
     setVoting(true);
     try {
-      await api().post(`/gamesessions/${sessionId}/vote/date`, { option_id: selectedDateOption });
+      await api().post(`/gamesessions/${sessionId}/vote/date`, { option_ids: [...selectedDateOptions] });
       toast.success('Vote recorded!');
       fetchSession();
     } catch (error) {
@@ -119,10 +119,10 @@ export const GameSessionDetailPage = () => {
   };
 
   const handleVoteGame = async () => {
-    if (!selectedGameOption) return;
+    if (selectedGameOptions.size === 0) return;
     setVoting(true);
     try {
-      await api().post(`/gamesessions/${sessionId}/vote/game`, { option_id: selectedGameOption });
+      await api().post(`/gamesessions/${sessionId}/vote/game`, { option_ids: [...selectedGameOptions] });
       toast.success('Vote recorded!');
       fetchSession();
     } catch (error) {
@@ -130,6 +130,22 @@ export const GameSessionDetailPage = () => {
     } finally {
       setVoting(false);
     }
+  };
+
+  const toggleDateOption = (id) => {
+    setSelectedDateOptions(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleGameOption = (id) => {
+    setSelectedGameOptions(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
   };
 
   const handleCancel = async () => {
@@ -300,14 +316,20 @@ export const GameSessionDetailPage = () => {
                 </div>
               ) : session.date_poll ? (
                 <div className="space-y-4">
-                  <RadioGroup value={selectedDateOption} onValueChange={setSelectedDateOption} disabled={!canVote}>
+                  <div className="space-y-2">
                     {session.date_poll.options.map((option) => {
                       const voteCount = session.date_poll.votes.filter(v => v.option_id === option.id).length;
+                      const checked = selectedDateOptions.has(option.id);
                       return (
                         <div key={option.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
                           <div className="flex items-center gap-3">
-                            <RadioGroupItem value={option.id} id={option.id} />
-                            <Label htmlFor={option.id} className="cursor-pointer">
+                            <Checkbox
+                              id={`date-${option.id}`}
+                              checked={checked}
+                              onCheckedChange={() => canVote && toggleDateOption(option.id)}
+                              disabled={!canVote}
+                            />
+                            <Label htmlFor={`date-${option.id}`} className="cursor-pointer">
                               {format(new Date(option.date), 'EEEE, MMMM d, yyyy')}
                               {option.time && ` at ${option.time}`}
                             </Label>
@@ -316,11 +338,11 @@ export const GameSessionDetailPage = () => {
                         </div>
                       );
                     })}
-                  </RadioGroup>
+                  </div>
                   {canVote && (
-                    <Button 
-                      onClick={handleVoteDate} 
-                      disabled={!selectedDateOption || voting}
+                    <Button
+                      onClick={handleVoteDate}
+                      disabled={selectedDateOptions.size === 0 || voting}
                       className="rounded-full"
                       data-testid="vote-date-btn"
                     >
@@ -355,15 +377,21 @@ export const GameSessionDetailPage = () => {
                 </div>
               ) : session.game_poll ? (
                 <div className="space-y-4">
-                  <RadioGroup value={selectedGameOption} onValueChange={setSelectedGameOption} disabled={!canVote}>
+                  <div className="space-y-2">
                     {session.game_poll.options.map((option) => {
                       const game = games[option.boardgame_id];
                       const voteCount = session.game_poll.votes.filter(v => v.option_id === option.id).length;
+                      const checked = selectedGameOptions.has(option.id);
                       return (
                         <div key={option.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
                           <div className="flex items-center gap-3">
-                            <RadioGroupItem value={option.id} id={option.id} />
-                            <Label htmlFor={option.id} className="cursor-pointer">
+                            <Checkbox
+                              id={`game-${option.id}`}
+                              checked={checked}
+                              onCheckedChange={() => canVote && toggleGameOption(option.id)}
+                              disabled={!canVote}
+                            />
+                            <Label htmlFor={`game-${option.id}`} className="cursor-pointer">
                               {game?.canonical_name || 'Unknown Game'}
                               {game?.playing_time && (
                                 <span className="text-muted-foreground ml-2">
@@ -376,11 +404,11 @@ export const GameSessionDetailPage = () => {
                         </div>
                       );
                     })}
-                  </RadioGroup>
+                  </div>
                   {canVote && (
-                    <Button 
-                      onClick={handleVoteGame} 
-                      disabled={!selectedGameOption || voting}
+                    <Button
+                      onClick={handleVoteGame}
+                      disabled={selectedGameOptions.size === 0 || voting}
                       className="rounded-full"
                       data-testid="vote-game-btn"
                     >

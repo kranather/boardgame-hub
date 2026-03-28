@@ -334,13 +334,14 @@ async def vote_date(
         raise HTTPException(status_code=400, detail="No date poll for this session")
 
     user_id_uuid = current_user.id
-    # Remove existing vote
+    # Remove existing votes
     await gamesessions_repo.remove_session_date_vote(session_id, user_id_uuid)
 
-    # Add new vote
-    await gamesessions_repo.add_session_date_vote(
-        session_id, user_id_uuid, vote.option_id
-    )
+    # Add new votes
+    for option_id in vote.option_ids:
+        await gamesessions_repo.add_session_date_vote(
+            session_id, user_id_uuid, option_id
+        )
 
     await check_and_close_session(session_id, gamesessions_repo)
     return {"message": "Vote recorded"}
@@ -362,13 +363,14 @@ async def vote_game(
         raise HTTPException(status_code=400, detail="No game poll for this session")
 
     current_user_id_uuid = current_user.id
-    # Remove existing vote
+    # Remove existing votes
     await gamesessions_repo.remove_session_game_vote(session_id, current_user_id_uuid)
 
-    # Add new vote
-    await gamesessions_repo.add_session_game_vote(
-        session_id, current_user_id_uuid, vote.option_id
-    )
+    # Add new votes
+    for option_id in vote.option_ids:
+        await gamesessions_repo.add_session_game_vote(
+            session_id, current_user_id_uuid, option_id
+        )
 
     await check_and_close_session(session_id, gamesessions_repo)
     # todo: create VoteGameResponse
