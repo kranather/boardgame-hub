@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Progress } from '../components/ui/progress';
 import { toast } from 'sonner';
-import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2 } from 'lucide-react';
+import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2, ExternalLink, ChevronRight } from 'lucide-react';
 
 export const LibraryPage = () => {
   const { user, api } = useAuth();
@@ -26,6 +26,7 @@ export const LibraryPage = () => {
     minTime: null,
     maxTime: null,
   });
+  const [selectedGameId, setSelectedGameId] = useState(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [collectionImportDialogOpen, setCollectionImportDialogOpen] = useState(false);
@@ -537,29 +538,40 @@ export const LibraryPage = () => {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {games.map((game, index) => (
-            <GameCard 
-              key={game.id} 
-              game={game} 
+            <GameCard
+              key={game.id}
+              game={game}
               index={index}
               onRemove={() => handleRemoveFromLibrary(game.id)}
+              onSelect={() => setSelectedGameId(game.id)}
             />
           ))}
         </div>
+      )}
+
+      {selectedGameId && (
+        <GameDetailDialog
+          gameId={selectedGameId}
+          open={!!selectedGameId}
+          onClose={() => setSelectedGameId(null)}
+          api={api}
+        />
       )}
     </div>
   );
 };
 
-const GameCard = ({ game, index, onRemove }) => {
+const GameCard = ({ game, index, onRemove, onSelect }) => {
   return (
-    <Card 
-      className="bg-card border-border card-hover group relative overflow-hidden"
+    <Card
+      className="bg-card border-border card-hover group relative overflow-hidden cursor-pointer"
       style={{ animationDelay: `${index * 30}ms` }}
+      onClick={onSelect}
     >
       {game.image_url ? (
         <div className="aspect-square overflow-hidden">
-          <img 
-            src={game.image_url} 
+          <img
+            src={game.image_url}
             alt={game.canonical_name}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
@@ -614,6 +626,144 @@ const GameCard = ({ game, index, onRemove }) => {
         <Trash2 className="h-4 w-4" />
       </Button>
     </Card>
+  );
+};
+
+const GameDetailDialog = ({ gameId, open, onClose, api }) => {
+  const [game, setGame] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!gameId) return;
+    setLoading(true);
+    api().get(`/boardgames/${gameId}`)
+      .then((res) => setGame(res.data))
+      .catch(() => setGame(null))
+      .finally(() => setLoading(false));
+  }, [gameId]);
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        ) : !game ? (
+          <div className="flex items-center justify-center py-20">
+            <p className="text-muted-foreground">Game not found.</p>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row">
+            {/* Left: image */}
+            <div className="sm:w-56 shrink-0">
+              {game.image_url ? (
+                <img
+                  src={game.image_url}
+                  alt={game.canonical_name}
+                  className="w-full sm:h-full object-cover sm:rounded-l-lg max-h-56 sm:max-h-none"
+                />
+              ) : (
+                <div className="w-full h-56 sm:h-full bg-secondary/50 flex items-center justify-center sm:rounded-l-lg">
+                  <Dice6 className="h-16 w-16 text-muted-foreground" />
+                </div>
+              )}
+            </div>
+
+            {/* Right: details */}
+            <div className="flex-1 p-6 space-y-4">
+              <DialogHeader>
+                <DialogTitle className="text-xl leading-tight">
+                  {game.canonical_name}
+                  {game.year_released && (
+                    <span className="ml-2 text-sm font-normal text-muted-foreground">({game.year_released})</span>
+                  )}
+                </DialogTitle>
+                {game.bgg_id && (
+                  <a
+                    href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline w-fit"
+                  >
+                    View on BGG <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </DialogHeader>
+
+              {/* Stats */}
+              <div className="grid grid-cols-3 gap-3">
+                {game.min_players && game.max_players && (
+                  <div className="bg-secondary/40 rounded-lg p-3 text-center">
+                    <Users className="h-4 w-4 mx-auto mb-1 text-primary" />
+                    <p className="text-sm font-semibold">{game.min_players}–{game.max_players}</p>
+                    <p className="text-xs text-muted-foreground">Players</p>
+                  </div>
+                )}
+                {game.playing_time && (
+                  <div className="bg-secondary/40 rounded-lg p-3 text-center">
+                    <Clock className="h-4 w-4 mx-auto mb-1 text-primary" />
+                    <p className="text-sm font-semibold">{game.playing_time} min</p>
+                    <p className="text-xs text-muted-foreground">Play time</p>
+                  </div>
+                )}
+                {game.weight && (
+                  <div className="bg-secondary/40 rounded-lg p-3 text-center">
+                    <Star className="h-4 w-4 mx-auto mb-1 text-primary" />
+                    <p className="text-sm font-semibold">{game.weight.toFixed(1)} / 5</p>
+                    <p className="text-xs text-muted-foreground">Complexity</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Description */}
+              {game.description && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Description</p>
+                  <p className="text-sm text-foreground leading-relaxed line-clamp-6">{game.description}</p>
+                </div>
+              )}
+
+              {/* Categories */}
+              {game.categories?.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Categories</p>
+                  <div className="flex flex-wrap gap-1">
+                    {game.categories.map((cat, i) => (
+                      <Badge key={i} variant="outline" className="text-xs">{cat}</Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Mechanics / Genres */}
+              {game.genres?.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Mechanics</p>
+                  <div className="flex flex-wrap gap-1">
+                    {game.genres.map((g, i) => (
+                      <Badge key={i} variant="secondary" className="text-xs">{g}</Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Best player count */}
+              {game.best_player_count?.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Best with</p>
+                  <div className="flex flex-wrap gap-1">
+                    {game.best_player_count.map((n, i) => (
+                      <Badge key={i} className="text-xs bg-primary/20 text-primary border-0">{n}p</Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 };
 
