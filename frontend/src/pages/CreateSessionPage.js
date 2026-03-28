@@ -22,7 +22,7 @@ export const CreateSessionPage = () => {
   const preselectedGroup = searchParams.get('group');
   const { api } = useAuth();
   
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(preselectedGroup ? 2 : 1);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [groups, setGroups] = useState([]);
@@ -116,6 +116,10 @@ export const CreateSessionPage = () => {
     }
   };
 
+  const progressSteps = preselectedGroup ? [2, 3, 4] : [1, 2, 3, 4];
+  const displayStep = preselectedGroup ? step - 1 : step;
+  const totalSteps = preselectedGroup ? 3 : 4;
+
   const canProceedStep1 = selectedGroup;
   const canProceedStep2 = dateSelectionType === 'fixed'
     ? fixedDate
@@ -147,15 +151,15 @@ export const CreateSessionPage = () => {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Create Game Session</h1>
           <p className="text-muted-foreground mt-1">
-            Step {step} of 4
+            Step {displayStep} of {totalSteps}
           </p>
         </div>
       </div>
 
       {/* Progress */}
       <div className="flex items-center gap-2">
-        {[1, 2, 3, 4].map((s) => (
-          <div 
+        {progressSteps.map((s) => (
+          <div
             key={s}
             className={cn(
               "flex-1 h-2 rounded-full transition-colors",
@@ -367,15 +371,15 @@ export const CreateSessionPage = () => {
             )}
 
             <div className="flex justify-between pt-4">
-              <Button 
-                variant="outline" 
-                onClick={() => setStep(1)}
+              <Button
+                variant="outline"
+                onClick={() => preselectedGroup ? navigate(`/groups/${preselectedGroup}`) : setStep(1)}
                 className="rounded-full gap-2"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
-              <Button 
-                onClick={() => setStep(3)} 
+              <Button
+                onClick={() => setStep(3)}
                 disabled={!canProceedStep2}
                 className="rounded-full gap-2"
                 data-testid="step2-next-btn"
