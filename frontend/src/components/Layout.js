@@ -54,7 +54,7 @@ export const Layout = ({ children }) => {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col">
       {/* Top Navigation */}
       <header className="sticky top-0 z-50 glass border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -210,9 +210,29 @@ export const Layout = ({ children }) => {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {children}
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-border py-4 px-4 sm:px-6 lg:px-8 pb-safe">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Dice6 className="h-5 w-5 text-primary" />
+            <span className="font-semibold text-foreground text-sm">BoardGame Hub</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <img
+              src="https://cf.geekdo-images.com/HZy35cmzmmyV9BarSuk6ug__imagepage/img/FOGhR5OgYhcg-1jdqT5i5W8Xfbg=/fit-in/900x600/filters:no_upscale():strip_icc()/pic7779581.png"
+              alt="BoardGameGeek"
+              className="h-7 w-auto"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            © 2025 BoardGame Hub. All rights reserved.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 };
