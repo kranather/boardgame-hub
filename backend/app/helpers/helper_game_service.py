@@ -93,7 +93,7 @@ async def merge_game_metadata(
         update.bgg_id = bgg_id
 
     # For fields from BGG, only update if current value is None (manual data takes priority)
-    if new_source == "boardgamegeek":
+    if new_source == MetadataSourceType.BOARDGAMEGEEK:
         for field in [
             "min_players",
             "max_players",

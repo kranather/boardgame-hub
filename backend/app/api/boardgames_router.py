@@ -165,7 +165,7 @@ async def get_boardgame_sources(
             MetadataSource.model_validate(game_metadata) for game_metadata in sources
         ],
         source_count=len(game.metadata_sources or []),
-        has_bgg=any(s.source == "boardgamegeek" for s in game.metadata_sources or []),
+        has_bgg=any(s.source == MetadataSourceType.BOARDGAMEGEEK  for s in game.metadata_sources or []),
         has_manual=any(s.source == "manual" for s in game.metadata_sources or []),
     )
     return game_response
