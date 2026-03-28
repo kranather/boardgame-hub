@@ -53,3 +53,15 @@ class CollectionImportResponse(BaseModel):
     errors: int
     games: list[str]
 
+
+class ImportJobResponse(BaseModel):
+    """Real-time status of an async collection import job."""
+    status: str = "idle"  # idle | running | done | error
+    total: int = 0
+    processed: int = 0
+    imported: int = 0
+    skipped: int = 0
+    errors: int = 0
+    games: list[str] = []
+    error_message: str | None = None
+

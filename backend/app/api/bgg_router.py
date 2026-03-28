@@ -23,7 +23,10 @@ from app.models.bgg import (
     BggSearchResult,
     BggStatusResponse,
     CollectionImportResponse,
+    ImportJobResponse,
 )
+from app.repositories.postgresqldb.postgres_boardgames_repository import PostgresBoardGameRepository
+from app.repositories.postgresqldb.postgres_user_libraries_repository import PostgresUserLibrariesRepository
 from app.repositories.models.boardgame_repo import (
     MetadataSourceDb,
     MetadataSourceType,
@@ -34,6 +37,70 @@ from app.models.user import UserResponse
 
 logger = logging.getLogger(__name__)
 bgg_router = APIRouter(prefix="/bgg", tags=["bgg"])
+
+# ==================== ASYNC IMPORT JOB STORE ====================
+# Keyed by str(user_id). Lives in-process memory — one entry per user.
+
+_import_jobs: dict[str, dict] = {}
+
+BGG_IMPORT_THROTTLE_SECONDS = 0.7  # ~1.4 requests/sec — well within BGG limits
+
+
+async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
+    job = _import_jobs[user_id_str]
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            collection_xml = await _fetch_bgg_collection(client, bgg_username)
+
+        root = ET.fromstring(collection_xml)
+        items = root.findall("item")
+        job["total"] = len(items)
+
+        if not items:
+            job["status"] = "done"
+            return
+
+        boardgames_repo = PostgresBoardGameRepository()
+        user_libraries_repo = PostgresUserLibrariesRepository()
+        user_id_uuid = uuid.UUID(user_id_str)
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            for item in items:
+                bgg_id = item.get("objectid", "")
+                if not bgg_id:
+                    job["errors"] += 1
+                    job["processed"] += 1
+                    continue
+
+                try:
+                    await asyncio.sleep(BGG_IMPORT_THROTTLE_SECONDS)
+                    thing_item = await _fetch_bgg_thing(client, bgg_id)
+                    game_data = _parse_bgg_thing(thing_item, bgg_id)
+                    game_id = await _upsert_game(game_data, boardgames_repo)
+                    added = await _add_to_library_if_missing(
+                        user_id_uuid, game_id, user_libraries_repo
+                    )
+                    if added:
+                        job["imported"] += 1
+                        if len(job["games"]) < 200:
+                            job["games"].append(game_data.canonical_name)
+                    else:
+                        job["skipped"] += 1
+                except Exception as e:
+                    logger.warning(f"BGG import: skipping bgg_id={bgg_id}: {e}")
+                    job["errors"] += 1
+                finally:
+                    job["processed"] += 1
+
+        job["status"] = "done"
+        logger.info(
+            f"BGG collection import for user {user_id_str} completed: "
+            f"{job['imported']} imported, {job['skipped']} skipped, {job['errors']} errors"
+        )
+    except Exception as e:
+        logger.error(f"BGG collection import failed for user {user_id_str}: {e}")
+        job["status"] = "error"
+        job["error_message"] = str(e)
 
 
 def _get_bgg_headers() -> dict:
@@ -452,8 +519,67 @@ async def import_from_bgg(
     return BoardGameResponse.model_validate(updated_game)
 
 
-@bgg_router.post("/import-collection", response_model=CollectionImportResponse)
+@bgg_router.post("/import-collection/start", response_model=ImportJobResponse)
+async def start_import_collection(
+    current_user: UserResponse = Depends(get_current_user),
+):
+    """Start an async BGG collection import. Returns immediately; poll /status for progress."""
+    _require_token()
 
+    if not current_user.bgg_username:
+        raise HTTPException(
+            status_code=400,
+            detail="Username BGG non impostato. Configuralo nelle impostazioni.",
+        )
+
+    user_id_str = str(current_user.id)
+    existing = _import_jobs.get(user_id_str)
+    if existing and existing["status"] == "running":
+        raise HTTPException(status_code=409, detail="Import già in corso")
+
+    _import_jobs[user_id_str] = {
+        "status": "running",
+        "total": 0,
+        "processed": 0,
+        "imported": 0,
+        "skipped": 0,
+        "errors": 0,
+        "games": [],
+        "error_message": None,
+    }
+
+    asyncio.create_task(_run_collection_import(user_id_str, current_user.bgg_username))
+    return ImportJobResponse(**_import_jobs[user_id_str])
+
+
+@bgg_router.get("/import-collection/status", response_model=ImportJobResponse)
+async def get_import_status(
+    current_user: UserResponse = Depends(get_current_user),
+):
+    """Return the current import job status for the authenticated user."""
+    job = _import_jobs.get(str(current_user.id))
+    if not job:
+        return ImportJobResponse(status="idle")
+    return ImportJobResponse(**job)
+
+
+@bgg_router.post("/import-collection/acknowledge")
+async def acknowledge_import(
+    current_user: UserResponse = Depends(get_current_user),
+):
+    """Clear a completed import job and return its final result."""
+    user_id_str = str(current_user.id)
+    job = _import_jobs.pop(user_id_str, None)
+    if not job:
+        raise HTTPException(status_code=404, detail="Nessun import da confermare")
+    if job["status"] == "running":
+        # Put it back — user shouldn't be calling this while still running
+        _import_jobs[user_id_str] = job
+        raise HTTPException(status_code=409, detail="Import ancora in corso")
+    return ImportJobResponse(**job)
+
+
+@bgg_router.post("/import-collection", response_model=CollectionImportResponse)
 async def import_bgg_collection(
     current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),

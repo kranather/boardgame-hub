@@ -10,7 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Progress } from '../components/ui/progress';
 import { toast } from 'sonner';
-import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2, ExternalLink, ChevronRight } from 'lucide-react';
+import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2, ExternalLink, ChevronRight, CheckCircle2 } from 'lucide-react';
+
+const IMPORT_POLL_INTERVAL_MS = parseInt(process.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
 
 export const LibraryPage = () => {
   const { user, api } = useAuth();
@@ -29,13 +31,12 @@ export const LibraryPage = () => {
   const [selectedGameId, setSelectedGameId] = useState(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [collectionImportDialogOpen, setCollectionImportDialogOpen] = useState(false);
+  const [importResultOpen, setImportResultOpen] = useState(false);
   const [bggSearchQuery, setBggSearchQuery] = useState('');
   const [bggResults, setBggResults] = useState([]);
   const [bggSearching, setBggSearching] = useState(false);
   const [importing, setImporting] = useState({});
-  const [importingCollection, setImportingCollection] = useState(false);
-  const [collectionImportResult, setCollectionImportResult] = useState(null);
+  const [importJob, setImportJob] = useState(null); // null | { status, total, processed, ... }
 
   // Manual add form
   const [newGame, setNewGame] = useState({
@@ -72,32 +73,55 @@ export const LibraryPage = () => {
     fetchLibrary();
   }, [api, searchQuery, filters]);
 
-  const handleImportCollection = async () => {
-    // Check if BGG username is set
+  // Check for an ongoing import when the page first loads
+  useEffect(() => {
+    fetchImportStatus();
+  }, []);
+
+  // Poll every 2 s while an import is running
+  useEffect(() => {
+    if (importJob?.status !== 'running') return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await api().get('/bgg/import-collection/status');
+        setImportJob(res.data);
+        if (res.data.status !== 'running') {
+          if (res.data.status === 'done') fetchLibrary();
+        }
+      } catch {}
+    }, IMPORT_POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [importJob?.status]);
+
+  const fetchImportStatus = async () => {
+    try {
+      const res = await api().get('/bgg/import-collection/status');
+      if (res.data.status !== 'idle') setImportJob(res.data);
+    } catch {}
+  };
+
+  const handleStartImport = async () => {
     if (!user?.bgg_username) {
       toast.error('Please set your BGG username in Settings first');
-      setCollectionImportDialogOpen(false);
       navigate('/settings');
       return;
     }
-
-    setImportingCollection(true);
-    setCollectionImportResult(null);
-    
     try {
-      const response = await api().post('/bgg/import-collection');
-      setCollectionImportResult(response.data);
-      toast.success(`Imported ${response.data.imported} games from BGG!`);
+      const res = await api().post('/bgg/import-collection/start');
+      setImportJob(res.data);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to start import');
+    }
+  };
+
+  const handleAcknowledgeImport = async () => {
+    try {
+      const res = await api().post('/bgg/import-collection/acknowledge');
+      setImportJob(res.data);   // keep data for the result dialog
+      setImportResultOpen(true);
       fetchLibrary();
     } catch (error) {
-      const detail = error.response?.data?.detail || 'Failed to import collection';
-      toast.error(detail);
-      if (detail.includes('username not set')) {
-        setCollectionImportDialogOpen(false);
-        navigate('/settings');
-      }
-    } finally {
-      setImportingCollection(false);
+      toast.error(error.response?.data?.detail || 'Failed to acknowledge import');
     }
   };
 
@@ -198,94 +222,77 @@ export const LibraryPage = () => {
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          {/* Import Collection Button */}
-          <Dialog open={collectionImportDialogOpen} onOpenChange={setCollectionImportDialogOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="rounded-full gap-2" data-testid="import-collection-btn">
-                <Download className="h-4 w-4" /> Import BGG Collection
-              </Button>
-            </DialogTrigger>
+          {/* Import Collection Button — state-driven */}
+          {importJob?.status === 'running' ? (
+            <Button variant="outline" className="rounded-full gap-2" disabled data-testid="import-collection-btn">
+              <Loader2 className="h-4 w-4 animate-spin" /> Import in progress...
+            </Button>
+          ) : importJob?.status === 'done' ? (
+            <Button
+              variant="outline"
+              className="rounded-full gap-2 border-green-500/50 text-green-400 hover:bg-green-500/10"
+              onClick={handleAcknowledgeImport}
+              data-testid="import-done-btn"
+            >
+              <CheckCircle2 className="h-4 w-4" /> Import Done!
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              className="rounded-full gap-2"
+              onClick={handleStartImport}
+              data-testid="import-collection-btn"
+            >
+              <Download className="h-4 w-4" /> Import BGG Collection
+            </Button>
+          )}
+
+          {/* Import result dialog */}
+          <Dialog open={importResultOpen} onOpenChange={setImportResultOpen}>
             <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle>Import Your BGG Collection</DialogTitle>
+                <DialogTitle>Import Complete</DialogTitle>
                 <DialogDescription>
-                  Import all games from your BoardGameGeek collection at once.
+                  Here's a summary of your BGG collection import.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-4 mt-4">
-                {!user?.bgg_username ? (
-                  <div className="text-center py-4">
-                    <p className="text-muted-foreground mb-4">
-                      You need to set your BGG username in Settings first.
-                    </p>
-                    <Button 
-                      onClick={() => { setCollectionImportDialogOpen(false); navigate('/settings'); }}
-                      className="rounded-full"
-                    >
-                      Go to Settings
-                    </Button>
+              {importJob && (
+                <div className="space-y-4 mt-4">
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 rounded-lg bg-green-500/10">
+                      <p className="text-2xl font-bold text-green-400">{importJob.imported}</p>
+                      <p className="text-xs text-muted-foreground">Imported</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-yellow-500/10">
+                      <p className="text-2xl font-bold text-yellow-400">{importJob.skipped}</p>
+                      <p className="text-xs text-muted-foreground">Already had</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-muted">
+                      <p className="text-2xl font-bold text-muted-foreground">{importJob.total}</p>
+                      <p className="text-xs text-muted-foreground">Total found</p>
+                    </div>
                   </div>
-                ) : importingCollection ? (
-                  <div className="text-center py-8">
-                    <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-                    <p className="text-foreground font-medium">Importing collection...</p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      This may take a minute for large collections
-                    </p>
-                  </div>
-                ) : collectionImportResult ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-3 gap-4 text-center">
-                      <div className="p-3 rounded-lg bg-green-500/10">
-                        <p className="text-2xl font-bold text-green-400">{collectionImportResult.imported}</p>
-                        <p className="text-xs text-muted-foreground">Imported</p>
-                      </div>
-                      <div className="p-3 rounded-lg bg-yellow-500/10">
-                        <p className="text-2xl font-bold text-yellow-400">{collectionImportResult.skipped}</p>
-                        <p className="text-xs text-muted-foreground">Already had</p>
-                      </div>
-                      <div className="p-3 rounded-lg bg-muted">
-                        <p className="text-2xl font-bold text-muted-foreground">{collectionImportResult.total_found}</p>
-                        <p className="text-xs text-muted-foreground">Total found</p>
+                  {importJob.errors > 0 && (
+                    <p className="text-sm text-destructive text-center">{importJob.errors} game(s) could not be imported</p>
+                  )}
+                  {importJob.games?.length > 0 && (
+                    <div>
+                      <p className="text-sm font-medium text-foreground mb-2">Games imported:</p>
+                      <div className="max-h-40 overflow-y-auto space-y-1 scrollbar-thin">
+                        {importJob.games.map((name, i) => (
+                          <p key={i} className="text-sm text-muted-foreground">• {name}</p>
+                        ))}
                       </div>
                     </div>
-                    {collectionImportResult.games.length > 0 && (
-                      <div>
-                        <p className="text-sm font-medium text-foreground mb-2">Games imported:</p>
-                        <div className="max-h-40 overflow-y-auto space-y-1 scrollbar-thin">
-                          {collectionImportResult.games.map((name, i) => (
-                            <p key={i} className="text-sm text-muted-foreground">• {name}</p>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    <Button 
-                      onClick={() => { setCollectionImportDialogOpen(false); setCollectionImportResult(null); }}
-                      className="w-full rounded-full"
-                    >
-                      Done
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-lg bg-secondary/50">
-                      <p className="text-sm text-foreground">
-                        <span className="font-medium">BGG Username:</span> {user.bgg_username}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        All games marked as "Owned" will be imported
-                      </p>
-                    </div>
-                    <Button 
-                      onClick={handleImportCollection}
-                      className="w-full rounded-full bg-primary hover:bg-primary/90"
-                      data-testid="start-import-collection-btn"
-                    >
-                      <Download className="h-4 w-4 mr-2" /> Start Import
-                    </Button>
-                  </div>
-                )}
-              </div>
+                  )}
+                  <Button
+                    onClick={() => { setImportResultOpen(false); setImportJob(null); }}
+                    className="w-full rounded-full"
+                  >
+                    Done
+                  </Button>
+                </div>
+              )}
             </DialogContent>
           </Dialog>
 
@@ -349,7 +356,7 @@ export const LibraryPage = () => {
 
           <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="add-game-btn">
+              <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" disabled={importJob?.status === 'running'} data-testid="add-game-btn">
                 <Plus className="h-4 w-4" /> Add Game
               </Button>
             </DialogTrigger>
@@ -485,6 +492,22 @@ export const LibraryPage = () => {
           </Dialog>
         </div>
       </div>
+
+      {/* Import Progress Bar */}
+      {importJob && (importJob.status === 'running' || importJob.status === 'done') && (
+        <div className="space-y-1.5">
+          <Progress
+            value={importJob.total > 0 ? Math.round((importJob.processed / importJob.total) * 100) : (importJob.status === 'running' ? 2 : 100)}
+            className="h-2"
+          />
+          <p className="text-xs text-muted-foreground">
+            {importJob.status === 'running'
+              ? `Processing ${importJob.processed} / ${importJob.total || '?'} games…`
+              : `Done — ${importJob.imported} new, ${importJob.skipped} already in library${importJob.errors > 0 ? `, ${importJob.errors} errors` : ''}`
+            }
+          </p>
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
