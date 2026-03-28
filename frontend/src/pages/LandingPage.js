@@ -69,17 +69,6 @@ export const LandingPage = () => {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="absolute -bottom-6 -left-6 bg-card border border-border rounded-xl p-4 shadow-lg">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
-                    <Users className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Active Groups</p>
-                    <p className="text-2xl font-bold text-primary">1,247</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
