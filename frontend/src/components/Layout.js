@@ -9,6 +9,21 @@ import { ScrollArea } from './ui/scroll-area';
 import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, X, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 
+const ENV = process.env.REACT_APP_ENV?.toLowerCase();
+const ENV_CHIP_STYLES = {
+  development: 'bg-red-500/20 border-red-400/60 text-red-300',
+  testing:     'bg-yellow-500/20 border-yellow-400/60 text-yellow-300',
+};
+const EnvChip = () => {
+  const style = ENV_CHIP_STYLES[ENV];
+  if (!style) return null;
+  return (
+    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${style}`}>
+      {ENV.charAt(0).toUpperCase() + ENV.slice(1)}
+    </span>
+  );
+};
+
 export const Layout = ({ children }) => {
   const { user, api, logout } = useAuth();
   const location = useLocation();
@@ -237,6 +252,7 @@ export const Layout = ({ children }) => {
               className="h-7 w-auto"
             />
           </div>
+          <EnvChip />
           <p className="text-xs text-muted-foreground">
             © 2025 BoardGame Hub. All rights reserved.
           </p>

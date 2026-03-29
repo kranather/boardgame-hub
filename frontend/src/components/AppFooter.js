@@ -1,0 +1,24 @@
+import { Dice6 } from 'lucide-react';
+
+export const AppFooter = ({ className = '' }) => (
+  <footer className={`border-t border-border py-6 px-4 sm:px-6 lg:px-8 ${className}`}>
+    <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="flex items-center gap-2">
+        <Dice6 className="h-5 w-5 text-primary" />
+        <span className="font-semibold text-foreground text-sm">BoardGame Hub</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <img
+          src="https://cf.geekdo-images.com/HZy35cmzmmyV9BarSuk6ug__imagepage/img/FOGhR5OgYhcg-1jdqT5i5W8Xfbg=/fit-in/900x600/filters:no_upscale():strip_icc()/pic7779581.png"
+          alt="Powered by BoardGameGeek"
+          className="h-7 w-auto"
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        © 2025 BoardGame Hub. All rights reserved.
+      </p>
+    </div>
+  </footer>
+);
+
+export default AppFooter;

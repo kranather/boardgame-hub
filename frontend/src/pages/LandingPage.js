@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Users, Calendar, Dice6, ArrowRight } from 'lucide-react';
+import { AppFooter } from '../components/AppFooter';
 
 export const LandingPage = () => {
   return (
@@ -126,25 +127,7 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="relative z-10 border-t border-border py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Dice6 className="h-6 w-6 text-primary" />
-            <span className="font-semibold text-foreground">BoardGame Hub</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <img
-              src="https://cf.geekdo-images.com/HZy35cmzmmyV9BarSuk6ug__imagepage/img/FOGhR5OgYhcg-1jdqT5i5W8Xfbg=/fit-in/900x600/filters:no_upscale():strip_icc()/pic7779581.png"
-              alt="BoardGameGeek"
-              className="h-9 w-auto"
-            />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            © 2025 BoardGame Hub. All rights reserved.
-          </p>
-        </div>
-      </footer>
+      <AppFooter className="relative z-10" />
     </div>
   );
 };

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from 'sonner';
 import { Dice6, Mail, Lock, User, AtSign, CalendarDays } from 'lucide-react';
+import { AppFooter } from '../components/AppFooter';
 
 const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
 const ENABLE_REGISTRATION = process.env.REACT_APP_ENABLE_REGISTRATION === 'true';
@@ -72,7 +73,8 @@ export const AuthPage = () => {
   const [activeTab, setActiveTab] = useState(defaultTab);
   
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden flex">
+    <div className="min-h-screen bg-background relative overflow-hidden flex flex-col">
+      <div className="flex flex-1">
       {/* Left side - Image */}
       <div className="hidden lg:flex lg:w-1/2 relative">
         <div className="absolute inset-0">
@@ -134,6 +136,8 @@ export const AuthPage = () => {
           </Card>
         </div>
       </div>
+      </div>{/* end two-column flex */}
+      <AppFooter />
     </div>
   );
 };
