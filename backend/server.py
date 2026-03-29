@@ -6,7 +6,8 @@ from starlette.middleware.cors import CORSMiddleware
 import xml.etree.ElementTree as ET
 
 #from app.db import db
-from app.api.auth_router import auth_router 
+from app.api.auth_router import auth_router
+from app.api.google_auth_router import google_auth_router
 from app.api.users_router import users_router
 from app.api.playgroups_router import playgroups_router
 from app.api.library_router import library_router
@@ -24,6 +25,7 @@ api_router = APIRouter(prefix="/api")
 
 #Auth
 api_router.include_router(auth_router)
+api_router.include_router(google_auth_router)
 #Users
 api_router.include_router(users_router)
 #Playgroups
