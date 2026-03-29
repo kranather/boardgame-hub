@@ -2,7 +2,6 @@ import hashlib
 import hmac
 import secrets
 import urllib.parse
-import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse

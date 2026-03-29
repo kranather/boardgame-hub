@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { Dice6, Mail, Lock, User, AtSign, CalendarDays } from 'lucide-react';
 
 const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
+const ENABLE_REGISTRATION = process.env.REACT_APP_ENABLE_REGISTRATION === 'true';
 
 // Google "G" logo — official brand colors
 const GoogleIcon = () => (

@@ -11,7 +11,6 @@ from app.repositories.models.boardgame_repo import (
     MetadataSourceType,
     UpdateBoardGameDb,
 )
-from app.models.boardgame import BoardGameCreate
 
 
 def normalize_game_name(name: str) -> str:
@@ -59,7 +58,6 @@ async def find_matching_game(
     return None
 
 
-# todo: investigate more on new_data and which data frontend will pass
 async def merge_game_metadata(
     existing_game: BoardGameDb,
     new_source: MetadataSourceType,

@@ -12,25 +12,6 @@ from app.repositories.abstractions.notifications_repository import (
 from app.services.email_services import EmailService
 from app.repositories.abstractions.email_verification_repository import EmailVerificationRepository
 
-#MongoDb
-# from app.repositories.mongodb.mongo_user_repository import MongoUserRepository
-# from app.repositories.mongodb.mongo_user_libraries_repository import (
-#     MongoUserLibrariesRepository,
-# )
-# from app.repositories.mongodb.mongo_boardgames_repository import (
-#     MongoBoardGameRepository,
-# )
-# from app.repositories.mongodb.mongo_gamesessions_repository import (
-#     MongoGameSessionsRepository,
-# )
-# from app.repositories.mongodb.mongo_playgroups_repository import (
-#     MongoPlaygroupRepository,
-# )
-# from app.repositories.mongodb.mongo_notifications_repository import (
-#     MongoNotificationsRepository,
-# )
-# from app.repositories.mongodb.mongo_email_verification_repository import MongoEmailVerificationRepository
-
 #postgres
 from app.repositories.postgresqldb.postgres_user_repository import PostgresUserRepository
 from app.repositories.postgresqldb.postgres_boardgames_repository import PostgresBoardGameRepository
@@ -42,36 +23,29 @@ from app.repositories.postgresqldb.postgres_user_libraries_repository import Pos
 
 
 def get_user_repository() -> UserRepository:
-    #return MongoUserRepository()
     return PostgresUserRepository()
 
 
 def get_user_libraries_repository() -> UserLibrariesRepository:
-    #return MongoUserLibrariesRepository()
     return PostgresUserLibrariesRepository()
 
 
 def get_boardgames_repository() -> BoardgamesRepository:
-    #return MongoBoardGameRepository()
     return PostgresBoardGameRepository()
 
 
 def get_gamesessions_repository() -> GameSessionsRepository:
-    #return MongoGameSessionsRepository()
     return PostgresGameSessionsRepository()
 
 
 def get_playgroups_repository() -> PlaygroupRepository:
-    #return MongoPlaygroupRepository()
     return PostgresPlaygroupRepository()
 
 
 def get_notifications_repository() -> NotificationsRepository:
-    #return MongoNotificationsRepository()
     return PostgresNotificationsRepository()
 
 def get_email_verification_repository() -> EmailVerificationRepository:
-    #return MongoEmailVerificationRepository()
     return PostgresEmailVerificationRepository()
 
 def get_email_services() -> EmailService:

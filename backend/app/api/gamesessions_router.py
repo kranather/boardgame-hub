@@ -1,5 +1,5 @@
-from datetime import date, datetime, time
-from typing import List, Literal, Optional
+from datetime import datetime, time
+from typing import List, Literal
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,7 +11,7 @@ from app.models.gamesession import (
     ParticipantResponse,
     VoteRequest,
 )
-from app.helpers.helper_service import generate_id, generate_uuid, now_iso
+from app.helpers.helper_service import generate_uuid, now_iso
 from app.dependencies import (
     get_boardgames_repository,
     get_gamesessions_repository,
@@ -42,7 +42,6 @@ from app.repositories.models.game_session_repo import (
     GameOptionDb,
     GamePollDb,
     GameSessionCreateDb,
-    GameSessionDb,
     GameSessionFilter,
     GameSessionParticipantState,
     GameSessionState,
@@ -64,9 +63,13 @@ async def check_and_close_session(
     if not session or session.status != GameSessionState.VOTING:
         return
 
-#TODO: Change logic. The session could not finalize if all users have not accepted
-#TODO: insert automatic rejection when the deadline is reached
-    accepted_users = [p.user_id for p in session.participants if p.status == GameSessionParticipantState.ACCEPTED]
+    # TODO: Change logic. The session could not finalize if all users have not accepted
+    # TODO: insert automatic rejection when the deadline is reached
+    accepted_users = [
+        p.user_id
+        for p in session.participants
+        if p.status == GameSessionParticipantState.ACCEPTED
+    ]
     if not accepted_users:
         return
 
@@ -174,9 +177,8 @@ async def create_gamesession(
             options=[
                 DateOptionDb(
                     id=generate_uuid(),
-                    # todo: check if it is correct
                     date=opt.date,
-                    time=opt.time if opt.time else None
+                    time=opt.time if opt.time else None,
                 )
                 for opt in data.date_options
             ],
@@ -189,9 +191,7 @@ async def create_gamesession(
             id=generate_uuid(),
             poll_type="boardgame",
             options=[
-                GameOptionDb(
-                    id=generate_uuid(),
-                    boardgame_id=uuid.UUID(opt))
+                GameOptionDb(id=generate_uuid(), boardgame_id=uuid.UUID(opt))
                 for opt in data.game_options
             ],
         )
@@ -229,7 +229,7 @@ async def create_gamesession(
         final_boardgame_id=final_boardgame_id if final_boardgame_id else None,
         created_at=now_iso(),
     )
-    
+
     await gamesessions_repo.create(gamesession)
 
     # Send notifications to participants
@@ -246,14 +246,14 @@ async def create_gamesession(
                 data=NotificationDataDb(group_id=play_group_id, session_id=session_id),
             )
             await notifications_repo.create_new_notification(notification)
-            
+
     return GameSessionResponse.model_validate(gamesession.model_dump())
 
 
 @gamesessions_router.get("/", response_model=List[GameSessionResponse])
 async def get_gamesessions(
-    group_id: Optional[uuid.UUID] = None,
-    status: Optional[GameSessionState] = None,
+    group_id: uuid.UUID | None = None,
+    status: GameSessionState | None = None,
     include_closed: bool = False,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
@@ -444,7 +444,9 @@ async def get_available_games(
     source: Literal["creator", "group"] = "group",
     current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
-    user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository),
+    user_libraries_repo: UserLibrariesRepository = Depends(
+        get_user_libraries_repository
+    ),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
     users_repo: UserRepository = Depends(get_user_repository),
 ):
@@ -479,7 +481,8 @@ async def get_available_games(
         user = await users_repo.get_by_id(member.user_id)
         member_color_map[member.user_id] = {
             "nickname": user.nickname if user else "?",
-            "preferred_color": member.preferred_color or (user.preferred_color if user else None),
+            "preferred_color": member.preferred_color
+            or (user.preferred_color if user else None),
         }
 
     result = []
@@ -497,14 +500,19 @@ async def get_available_games(
             for uid in owner_ids
         ]
 
-        result.append({
-            **game.model_dump(),
-            "incompatible": incompatible,
-            "is_best": (game.player_count or {}).get(group_size) == RecommendType.BEST,
-            "owners": other_owners,
-        })
+        result.append(
+            {
+                **game.model_dump(),
+                "incompatible": incompatible,
+                "is_best": (game.player_count or {}).get(group_size)
+                == RecommendType.BEST,
+                "owners": other_owners,
+            }
+        )
 
     # Sort: compatible first, then best, then alphabetically
-    result.sort(key=lambda x: (x["incompatible"], not x["is_best"], x["canonical_name"]))
+    result.sort(
+        key=lambda x: (x["incompatible"], not x["is_best"], x["canonical_name"])
+    )
 
     return {"group_size": group_size, "games": result}

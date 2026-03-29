@@ -1,8 +1,7 @@
-import re
 import uuid
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
-from typing import Literal, Optional
+from pydantic import BaseModel, ConfigDict, EmailStr
+from typing import Literal
 from app.models.notification import NotificationSettings
 from app.repositories.models.user_repo import OAuthProvider
 
@@ -22,24 +21,15 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     nickname: str
-    
-    # @field_validator("password")
-    # @classmethod
-    # def validate_password(cls, v: str) -> str:
-    #     if len(v) < 12:
-    #         raise ValueError("Password must be at least 12 characters long")
-    #     if len(v) > 60:
-    #         raise ValueError("Password must not exceed 60 characters")
-    #     return v
 
 
 class UserUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
-    avatar_url: Optional[str] = None
-    theme_preference: Optional[Literal["dark", "light"]] = None
-    notification_settings: Optional[NotificationSettings] = None
-    bgg_username: Optional[str] = None
-    preferred_color: Optional[str] = None
+    avatar_url: str| None = None
+    theme_preference: Literal["dark", "light"]| None = None
+    notification_settings: NotificationSettings| None = None
+    bgg_username: str| None = None
+    preferred_color: str| None = None
 
 
 class UserResponse(BaseModel):
@@ -47,9 +37,9 @@ class UserResponse(BaseModel):
     id: uuid.UUID
     email: str
     nickname: str
-    avatar_url: Optional[str] = None
+    avatar_url: str| None = None
     theme_preference: str = "dark"
     notification_settings: NotificationSettings
-    bgg_username: Optional[str] = None
-    preferred_color: Optional[str] = None
+    bgg_username: str| None = None
+    preferred_color: str| None = None
     oauth_accounts: list[OAuthAccountResponse] = []

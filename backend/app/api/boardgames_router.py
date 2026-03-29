@@ -1,9 +1,9 @@
-from typing import List, Optional
+from typing import List
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from app.helpers.helper_user_service import get_current_user
-from app.helpers.helper_service import generate_id, generate_uuid, now_iso
+from app.helpers.helper_service import generate_uuid, now_iso
 
 from app.models.boardgame import (
     BoardGameCreate,
@@ -105,14 +105,14 @@ async def create_boardgame(
 
 @boardgames_router.get("/", response_model=List[BoardGameResponse])
 async def get_boardgames(
-    search: Optional[str] = None,
-    min_players: Optional[int] = None,
-    max_players: Optional[int] = None,
-    min_weight: Optional[float] = None,
-    max_weight: Optional[float] = None,
-    min_time: Optional[int] = None,
-    max_time: Optional[int] = None,
-    genres: Optional[str] = None,
+    search: str| None = None,
+    min_players: int| None = None,
+    max_players: int| None = None,
+    min_weight: float| None = None,
+    max_weight: float| None = None,
+    min_time: int| None = None,
+    max_time: int| None = None,
+    genres: str| None = None,
     _: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
 ):

@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import List, Literal
+from typing import List
 import uuid
 
 from app.repositories.models.game_session_repo import GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionParticipantState, GameSessionUpdateDb

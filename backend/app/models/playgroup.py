@@ -1,6 +1,6 @@
 # PlayGroup Models
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import List
 import uuid
 from pydantic import BaseModel, ConfigDict
 
@@ -12,7 +12,7 @@ class PlayGroupMember(BaseModel):
     user_id: uuid.UUID
     role: PlayGroupMemberRole
     joined_at: datetime
-    preferred_color: Optional[str] = None
+    preferred_color: str | None = None
 
 
 class PlayGroupInvitation(BaseModel):
@@ -22,7 +22,7 @@ class PlayGroupInvitation(BaseModel):
     created_by: uuid.UUID
     created_at: datetime
     used: bool = False
-    used_by: Optional[uuid.UUID] = None
+    used_by: uuid.UUID| None = None
 
 
 class PlayGroupCreateRequest(BaseModel):

@@ -89,7 +89,6 @@ class ParticipantResponse(BaseModel):
     status: GameSessionParticipantState
 
 
-# todo: replace this model to the rest of the code instead GameSessionResponse or simple dict
 class GameSession(BaseModel):
     id: uuid.UUID
     play_group_id: uuid.UUID
@@ -106,4 +105,3 @@ class GameSession(BaseModel):
     final_date: datetime| None = None
     final_boardgame_id: uuid.UUID| None = None
     created_at: datetime
-    # todo: change date in a date format

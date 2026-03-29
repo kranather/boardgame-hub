@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict
 from pydantic import BaseModel, ConfigDict
 from app.repositories.models.boardgame_repo import RecommendType
 

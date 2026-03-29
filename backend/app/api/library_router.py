@@ -1,4 +1,3 @@
-from typing import Optional
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -21,9 +20,9 @@ library_router = APIRouter(prefix="/library", tags=["library"])
 
 @library_router.get("/", response_model=UserLibraryResponse)
 async def get_my_library(
-    search: Optional[str] = None,
-    min_players: Optional[int] = None,
-    max_players: Optional[int] = None,
+    search: str | None = None,
+    min_players: int | None = None,
+    max_players: int | None = None,
     current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
@@ -36,13 +35,11 @@ async def get_my_library(
         return UserLibraryResponse(games=[], total=0)
 
     game_ids = [g.boardgame_id for g in library.games]
-    
-    boardgame_filter = BoardGameFilter(
-        game_ids=game_ids
-    )
-    
+
+    boardgame_filter = BoardGameFilter(game_ids=game_ids)
+
     if search:
-        boardgame_filter.canonical_name = search 
+        boardgame_filter.canonical_name = search
     if min_players:
         boardgame_filter.min_players = min_players
     if max_players:
@@ -65,7 +62,7 @@ async def add_to_library(
 ):
     boardgame_id = uuid.UUID(game_id)
     current_user_id = current_user.id
-    
+
     game = await boardgames_repo.get_by_id(boardgame_id)
     if not game:
         raise HTTPException(status_code=404, detail="BoardGame not found")
@@ -89,7 +86,7 @@ async def remove_from_library(
 ):
     boardgame_id = uuid.UUID(game_id)
     current_user_id = current_user.id
-    
+
     await user_libraries_repo.remove_boardgame(current_user_id, boardgame_id)
 
     return {"message": "Game removed from library"}

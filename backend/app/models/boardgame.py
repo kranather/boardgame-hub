@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Any, Dict, List
 import uuid
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict
 
 from app.repositories.models.boardgame_repo import MetadataSourceType, RecommendType
 

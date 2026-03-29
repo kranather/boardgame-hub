@@ -8,9 +8,6 @@ import jwt
 from ..config import HAVEIBEENPWNED_URL, JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_ALGORITHM
 
 
-def generate_id() -> str:
-    return str(uuid.uuid4())
-
 def generate_uuid() -> uuid.UUID:
     return uuid.uuid4()
 
