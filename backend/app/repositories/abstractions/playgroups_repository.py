@@ -62,3 +62,9 @@ class PlaygroupRepository(ABC):
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
         pass
+
+    @abstractmethod
+    async def update_member_color(
+        self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
+    ) -> None:
+        pass

@@ -10,8 +10,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Calendar, Plus } from 'lucide-react';
+import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Calendar, Plus, Palette } from 'lucide-react';
 import { format } from 'date-fns';
+
+const PRESET_COLORS = [
+  '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
+  '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
+];
 
 export const PlayGroupDetailPage = () => {
   const { groupId } = useParams();
@@ -25,6 +30,7 @@ export const PlayGroupDetailPage = () => {
   const [newInviteCode, setNewInviteCode] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [newName, setNewName] = useState('');
+  const [colorPickerOpen, setColorPickerOpen] = useState(false);
 
   const fetchGroup = async () => {
     try {
@@ -109,6 +115,16 @@ export const PlayGroupDetailPage = () => {
       fetchGroup();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to promote member');
+    }
+  };
+
+  const handleUpdateMyColor = async (color) => {
+    try {
+      await api().patch(`/playgroups/${groupId}/members/me/color`, { preferred_color: color });
+      setColorPickerOpen(false);
+      fetchGroup();
+    } catch (error) {
+      toast.error('Failed to update color');
     }
   };
 
@@ -221,17 +237,30 @@ export const PlayGroupDetailPage = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {members.map((member) => (
-                  <div 
+                {members.map((member) => {
+                  const isMe = member.user_id === user?.id;
+                  const memberColor = member.preferred_color || 'hsl(var(--primary) / 0.2)';
+                  return (
+                  <div
                     key={member.user_id}
                     className="flex items-center justify-between p-3 rounded-lg bg-secondary/50"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
-                        <span className="text-sm font-medium text-primary">
+                      {member.avatar_url ? (
+                        <div
+                          className="h-10 w-10 rounded-full overflow-hidden"
+                          style={{ outline: `2px solid ${memberColor}`, outlineOffset: '2px' }}
+                        >
+                          <img src={member.avatar_url} alt="" className="h-full w-full object-cover" />
+                        </div>
+                      ) : (
+                        <div
+                          className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-medium text-white"
+                          style={{ backgroundColor: memberColor }}
+                        >
                           {(member.display_name || member.nickname || '?')[0].toUpperCase()}
-                        </span>
-                      </div>
+                        </div>
+                      )}
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="font-medium text-foreground">
@@ -242,52 +271,83 @@ export const PlayGroupDetailPage = () => {
                               <Shield className="h-3 w-3" /> Admin
                             </Badge>
                           )}
-                          {member.user_id === user?.id && (
+                          {isMe && (
                             <Badge variant="outline">You</Badge>
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground">@{member.nickname}</p>
                       </div>
                     </div>
-                    {isAdmin && member.user_id !== user?.id && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="rounded-full">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {member.role !== 'admin' && (
-                            <DropdownMenuItem onClick={() => handlePromoteMember(member.user_id)}>
-                              <Shield className="h-4 w-4 mr-2" /> Promote to Admin
-                            </DropdownMenuItem>
-                          )}
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive">
-                                <UserMinus className="h-4 w-4 mr-2" /> Remove Member
+                    <div className="flex items-center gap-1">
+                      {isMe && (
+                        <DropdownMenu open={colorPickerOpen} onOpenChange={setColorPickerOpen}>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="rounded-full" title="Change your group color">
+                              <Palette className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="p-3 w-auto">
+                            <p className="text-xs text-muted-foreground mb-2 font-medium">Your group color</p>
+                            <div className="flex gap-2 flex-wrap w-48">
+                              {PRESET_COLORS.map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  onClick={() => handleUpdateMyColor(c)}
+                                  className="h-7 w-7 rounded-full transition-transform hover:scale-110 focus:outline-none"
+                                  style={{
+                                    backgroundColor: c,
+                                    boxShadow: memberColor === c
+                                      ? `0 0 0 2px var(--background), 0 0 0 4px ${c}`
+                                      : 'none',
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                      {isAdmin && !isMe && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="rounded-full">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {member.role !== 'admin' && (
+                              <DropdownMenuItem onClick={() => handlePromoteMember(member.user_id)}>
+                                <Shield className="h-4 w-4 mr-2" /> Promote to Admin
                               </DropdownMenuItem>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Remove Member</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to remove {member.display_name || member.nickname} from the group?
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleRemoveMember(member.user_id)}>
-                                  Remove
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
+                            )}
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive">
+                                  <UserMinus className="h-4 w-4 mr-2" /> Remove Member
+                                </DropdownMenuItem>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Remove Member</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to remove {member.display_name || member.nickname} from the group?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleRemoveMember(member.user_id)}>
+                                    Remove
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>

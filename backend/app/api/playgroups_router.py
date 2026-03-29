@@ -7,6 +7,7 @@ from app.helpers.helper_service import generate_id, generate_uuid, now_iso
 from app.models.playgroup import (
     PlayGroupCreateRequest,
     PlayGroupInvitationResponse,
+    PlayGroupMemberColorUpdate,
     PlayGroupResponse,
     PlayGroupUpdate,
 )
@@ -40,6 +41,7 @@ async def create_playgroup(
         user_id=current_user_id,
         role=PlayGroupMemberRole.ROLE_ADMIN,
         joined_at=now_iso(),
+        preferred_color=current_user.preferred_color,
     )
 
     new_group = NewPlayGroupDb(
@@ -176,6 +178,7 @@ async def join_playgroup(
         user_id=current_user_id,
         role=PlayGroupMemberRole.ROLE_MEMBER,
         joined_at=now_iso(),
+        preferred_color=current_user.preferred_color,
     )
     await playgroups_repo.add_playgroups_member(
         playgroup.id, invite_code, new_member, current_user_id
@@ -211,6 +214,27 @@ async def remove_member(
 
     await playgroups_repo.remove_playgroups_member(playgroup_id, current_user_id)
     return {"message": "Member removed"}
+
+
+@playgroups_router.patch("/{group_id}/members/me/color", response_model=PlayGroupResponse)
+async def update_my_color(
+    group_id: uuid.UUID,
+    data: PlayGroupMemberColorUpdate,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(group_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+    if not any(m.user_id == current_user_id for m in playgroup.members):
+        raise HTTPException(status_code=403, detail="Not a member of this group")
+
+    await playgroups_repo.update_member_color(group_id, current_user_id, data.preferred_color)
+
+    updated = await playgroups_repo.get_by_id(group_id)
+    return PlayGroupResponse.model_validate(updated)
 
 
 @playgroups_router.patch("/{group_id}/members/{user_id}/promote")

@@ -216,8 +216,8 @@ export const SettingsPage = () => {
 
           <div className="space-y-3">
             <div>
-              <p className="font-medium text-foreground">Avatar Color</p>
-              <p className="text-sm text-muted-foreground">Used as your avatar border, or background when no image is set</p>
+              <p className="font-medium text-foreground">Player Color</p>
+              <p className="text-sm text-muted-foreground">It’s your favorite color! It will make you stand out in game groups!</p>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               {PRESET_COLORS.map((color) => (

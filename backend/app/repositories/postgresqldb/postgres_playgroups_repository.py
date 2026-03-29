@@ -156,3 +156,17 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
                 raise ValueError(f"User {user_id} is not a member of group {group_id}.")
 
             flag_modified(row, "members")
+
+    async def update_member_color(
+        self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
+    ) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            user_id_str = str(user_id)
+
+            for member in row.members:
+                if member["user_id"] == user_id_str:
+                    member["preferred_color"] = preferred_color
+                    break
+
+            flag_modified(row, "members")

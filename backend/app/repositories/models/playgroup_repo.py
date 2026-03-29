@@ -16,6 +16,7 @@ class PlayGroupMemberDb(BaseModel):
     user_id: uuid.UUID
     role: PlayGroupMemberRole
     joined_at: datetime
+    preferred_color: str | None = None
     
 class PlayGroupInvitationDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)

@@ -12,6 +12,7 @@ class PlayGroupMember(BaseModel):
     user_id: uuid.UUID
     role: PlayGroupMemberRole
     joined_at: datetime
+    preferred_color: Optional[str] = None
 
 
 class PlayGroupInvitation(BaseModel):
@@ -46,3 +47,7 @@ class PlayGroupInvitationResponse(BaseModel):
 
 class PlayGroupUpdate(BaseModel):
     name: str
+
+
+class PlayGroupMemberColorUpdate(BaseModel):
+    preferred_color: str
