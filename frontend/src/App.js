@@ -11,6 +11,7 @@ import { GameSessionDetailPage } from './pages/GameSessionDetailPage';
 import { CreateSessionPage } from './pages/CreateSessionPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { GoogleCallbackPage } from './pages/GoogleCallbackPage';
 import { Layout } from './components/Layout';
 import './App.css';
 
@@ -55,6 +56,8 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<PublicRoute><LandingPage /></PublicRoute>} />
       <Route path="/auth" element={<PublicRoute><AuthPage /></PublicRoute>} />
+      {/* Google OAuth callback — no auth guard, must work regardless of existing session */}
+      <Route path="/auth/google" element={<GoogleCallbackPage />} />
       <Route path="/dashboard" element={<ProtectedRoute><Layout><DashboardPage /></Layout></ProtectedRoute>} />
       <Route path="/groups" element={<ProtectedRoute><Layout><PlayGroupsPage /></Layout></ProtectedRoute>} />
       <Route path="/groups/:groupId" element={<ProtectedRoute><Layout><PlayGroupDetailPage /></Layout></ProtectedRoute>} />

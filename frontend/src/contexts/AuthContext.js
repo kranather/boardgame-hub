@@ -53,6 +53,18 @@ export const AuthProvider = ({ children }) => {
     return userData;
   };
 
+  // Used by the Google OAuth callback page: receives an external JWT,
+  // fetches the user profile, and updates auth state — all before navigating.
+  const loginWithToken = async (externalToken) => {
+    localStorage.setItem('token', externalToken);
+    setToken(externalToken);
+    const response = await axios.get(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${externalToken}` },
+    });
+    setUser(response.data);
+    return response.data;
+  };
+
   const register = async (email, password, nickname, displayName) => {
     const response = await api().post('/auth/register', {
       email,
@@ -78,7 +90,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateUser, api }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginWithToken, register, logout, updateUser, api }}>
       {children}
     </AuthContext.Provider>
   );
