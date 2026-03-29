@@ -8,7 +8,7 @@ volumes:
 
 trigger:
   branch:
-    - backend
+    - development
   event:
     - custom
   
@@ -102,7 +102,7 @@ volumes:
   
 trigger:
   branch:
-    - frontend
+    - development
   event:
     - custom
 
