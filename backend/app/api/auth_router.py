@@ -69,11 +69,12 @@ async def register(
             raise HTTPException(status_code=400, detail="Password must not exceed 60 characters")
         if (password == user_data.nickname or password == user_data.email):
             raise HTTPException(status_code=400, detail="Password must be different from other input data")
-        if await is_password_pwned(password):
-            raise HTTPException(
-                status_code=400,
-                detail="This password has appeared in a data breach. Please choose a different one.",
-            )
+        #todo: enable if check to password pwned is needed
+        # if await is_password_pwned(password):
+        #     raise HTTPException(
+        #         status_code=400,
+        #         detail="This password has appeared in a data breach. Please choose a different one.",
+        #     )
 
     # Create the new user
     user_id = generate_uuid()
