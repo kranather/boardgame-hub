@@ -43,8 +43,6 @@ steps:
     environment:
       SERVER: 192.168.1.104
       USERNAME: boardgame-coll
-      MONGO_URL: mongodb://localhost:27017
-      MONGO_DB_NAME: boardgame_hub_coll
       CORS_ORIGINS: http://192.168.1.104:3001
       DEPLOY_FOLDER: /opt/boardgame-hub-coll/backend/
       SSH_KEY: 
@@ -53,6 +51,18 @@ steps:
         from_secret: BGG_TOKEN
       JWT_SECRET:
         from_secret: JWT_SECRET
+      DB_NAME: boardgame_hub_testing
+      DB_SERVER: 192.168.1.106
+      DB_PORT: 5432
+      DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      DB_MIGRATIONS_PASSWORD:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
+      DB_APP_USER: boardgame_hub_app_testing
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
+      EMAIL_API_TOKEN:
+        from_secret: EMAIL_API_TOKEN
+      EMAIL_CONTACT_ADDRESS: noreply@mail.kranather.eu
     commands:
         - apt-get update && apt-get install -y --no-install-recommends bash openssh-client rsync
         - mkdir -p ~/.ssh
@@ -63,11 +73,19 @@ steps:
         - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
         - |
           cat <<EOF > /deploy/.env
-          MONGO_URL=$MONGO_URL
-          DB_NAME=$MONGO_DB_NAME
+          ENVIRONMENT=testing
           JWT_SECRET=$JWT_SECRET
           CORS_ORIGINS=$CORS_ORIGINS
           BGG_API_TOKEN=$BGG_TOKEN
+          DATABASE_URL_APP=postgresql+asyncpg://$DB_APP_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+          DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+          EMAIL_API_TOKEN=$EMAIL_API_TOKEN
+          APP_URL=http://192.168.1.104:3001
+          API_URL=http://192.168.1.104:8001
+          SENDER_EMAIL_FROM = "noreply@mail.kranather.eu"
+          TOKEN_EXPIRY_HOURS = 24
+          LOGIN_REDIRECT_URL = "/login"
+          HAVEIBEENPWNED_URL ="$EMAIL_CONTACT_ADDRESS"
           EOF
         - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
         - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
@@ -91,7 +109,7 @@ trigger:
 steps:
   # 1. BUILD
   - name: build-react
-    image: node:20
+    image: node:22.22
 
     volumes:
       - name: artifacts
@@ -103,6 +121,14 @@ steps:
       
     commands:
       - cd frontend
+      # .env file
+      - |
+          cat <<EOF > /.env
+          REACT_APP_BACKEND_URL=http://localhost:8000
+          REACT_APP_IMPORT_POLL_INTERVAL_MS=3000
+          REACT_APP_ENABLE_REGISTRATION=false
+          REACT_APP_ENV=testing
+          EOF
       - yarn install --frozen-lockfile
       - yarn build
 
