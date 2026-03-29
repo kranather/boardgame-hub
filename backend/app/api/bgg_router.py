@@ -226,6 +226,17 @@ def _parse_weight(item: ET.Element) -> float | None:
         return None
 
 
+def _parse_average_rating(item: ET.Element) -> float | None:
+    elem = item.find("statistics/ratings/average")
+    if elem is None:
+        return None
+    try:
+        v = float(elem.get("value", 0))
+        return round(v, 2) if v > 0 else None
+    except (ValueError, TypeError):
+        return None
+
+
 def _get_int(elem: ET.Element | None, attr: str = "value") -> int | None:
     if elem is None:
         return None
@@ -276,6 +287,7 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
         genres=genres[:10],
         categories=categories[:10],
         weight=_parse_weight(item),
+        average_rating=_parse_average_rating(item),
         playing_time=_get_int(playing_time_elem),
         year_released=_get_int(year_elem),
         image_url=image_elem.text if image_elem is not None else None,
@@ -483,6 +495,7 @@ async def _upsert_game(
         genres=game_data.genres,
         categories=game_data.categories,
         weight=game_data.weight,
+        average_rating=game_data.average_rating,
         playing_time=game_data.playing_time,
         year_released=game_data.year_released,
         image_url=game_data.image_url,

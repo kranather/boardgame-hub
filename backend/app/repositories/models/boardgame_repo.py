@@ -32,6 +32,7 @@ class BoardGameDb(BaseModel):
     genres: List[str] = []
     categories: List[str] = []
     weight: Optional[float] = None
+    average_rating: Optional[float] = None
     playing_time: Optional[int] = None
     year_released: Optional[int] = None
     image_url: Optional[str] = None
@@ -59,6 +60,7 @@ class NewBoardGameDb(BaseModel):
     genres: List[str] = []
     categories: List[str] = []
     weight: float| None = None
+    average_rating: Optional[float] = None
     playing_time: Optional[int] = None
     year_released: Optional[int] = None
     image_url: Optional[str] = None
@@ -77,6 +79,7 @@ class UpdateBoardGameDb(BaseModel):
     genres: List[str] = []
     categories: List[str] = []
     weight: Optional[float] = None
+    average_rating: Optional[float] = None
     playing_time: Optional[int] = None
     year_released: Optional[int] = None
     image_url: Optional[str] = None

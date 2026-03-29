@@ -73,6 +73,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
                 genres=boardgame.genres or [],
                 categories=boardgame.categories or [],
                 weight=boardgame.weight,
+                average_rating=boardgame.average_rating,
                 playing_time=boardgame.playing_time,
                 year_released=boardgame.year_released,
                 image_url=boardgame.image_url,
@@ -96,8 +97,9 @@ class PostgresBoardGameRepository(BoardgamesRepository):
             if 'player_count'  in explicitly_set: row.player_count  = _serialize_player_count(update_data.player_count)
             if 'genres'        in explicitly_set: row.genres        = update_data.genres or []
             if 'categories'    in explicitly_set: row.categories    = update_data.categories or []
-            if 'weight'        in explicitly_set: row.weight        = update_data.weight
-            if 'playing_time'  in explicitly_set: row.playing_time  = update_data.playing_time
+            if 'weight'          in explicitly_set: row.weight          = update_data.weight
+            if 'average_rating'  in explicitly_set: row.average_rating  = update_data.average_rating
+            if 'playing_time'    in explicitly_set: row.playing_time    = update_data.playing_time
             if 'year_released' in explicitly_set: row.year_released = update_data.year_released
             if 'image_url'     in explicitly_set: row.image_url     = update_data.image_url
             if 'description'   in explicitly_set: row.description   = update_data.description

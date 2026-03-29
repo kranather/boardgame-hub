@@ -37,6 +37,7 @@ class BoardGameResponse(BaseModel):
     genres: List[str] = []
     categories: List[str] = []
     weight: float| None = None
+    average_rating: float| None = None
     playing_time: int| None = None
     year_released: int| None = None
     image_url: str| None = None

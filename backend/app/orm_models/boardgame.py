@@ -19,6 +19,7 @@ class BoardGameTable(Base):
     genres:             Mapped[list | None]     = mapped_column(ARRAY(Text), nullable=True, default=list)
     categories:         Mapped[list | None]     = mapped_column(ARRAY(Text), nullable=True, default=list)
     weight:             Mapped[float | None]    = mapped_column(Float, nullable=True)
+    average_rating:     Mapped[float | None]    = mapped_column(Float, nullable=True)
     playing_time:       Mapped[int | None]      = mapped_column(Integer, nullable=True)
     year_released:      Mapped[int | None]      = mapped_column(Integer, nullable=True)
     image_url:          Mapped[str | None]      = mapped_column(Text, nullable=True)

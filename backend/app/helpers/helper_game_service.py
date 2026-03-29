@@ -104,7 +104,11 @@ async def merge_game_metadata(
             "year_released",
         ]:
             if getattr(existing_game,field) is None and new_data.get(field) is not None:
-                setattr(update, field, new_data.get(field)) 
+                setattr(update, field, new_data.get(field))
+
+        # average_rating: always update from BGG (it changes over time)
+        if new_data.get("average_rating") is not None:
+            update.average_rating = new_data.get("average_rating")
 
         # Merge genres (union of existing and new)
         existing_genres = set(existing_game.genres)

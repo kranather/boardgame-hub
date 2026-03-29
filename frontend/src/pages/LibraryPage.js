@@ -659,6 +659,18 @@ const weightColor = (w) => {
   return { bg: 'bg-red-500/15', text: 'text-red-400', label: 'text-red-400/70' };
 };
 
+const ratingColor = (r) => {
+  const floor = Math.min(10, Math.max(1, Math.floor(r)));
+  const map = {
+    10: '#249563', 9: '#249563',
+    8: '#2fc482', 7: '#1d8acd',
+    6: '#5369a2', 5: '#5369a2',
+    4: '#df4751', 3: '#df4751',
+    2: '#db303b', 1: '#db303b',
+  };
+  return map[floor] ?? '#5369a2';
+};
+
 const GameDetailDialog = ({ gameId, open, onClose, api }) => {
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -676,7 +688,7 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0">
+      <DialogContent className="max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto p-0">
         {/* Always-present title for screen readers */}
         <DialogTitle className="sr-only">{game?.canonical_name ?? 'Game details'}</DialogTitle>
         {loading ? (
@@ -726,18 +738,32 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
                     </a>
                   )}
                 </div>
-                {game.weight && (() => {
-                  const wc = weightColor(game.weight);
-                  return (
-                    <div className={`shrink-0 flex flex-col items-center ${wc.bg} rounded-xl px-3 py-2`}>
-                      <div className="flex items-baseline gap-1">
-                        <span className={`text-2xl font-bold leading-none ${wc.text}`}>{game.weight.toFixed(1)}</span>
-                        <span className="text-sm text-muted-foreground">/ 5</span>
+                <div className="shrink-0 flex items-start gap-2">
+                  {game.average_rating && (() => {
+                    const color = ratingColor(game.average_rating);
+                    return (
+                      <div className="flex flex-col items-center rounded-xl px-3 py-2" style={{ backgroundColor: `${color}22` }}>
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-bold leading-none" style={{ color }}>{game.average_rating.toFixed(1)}</span>
+                          <span className="text-sm text-muted-foreground">/ 10</span>
+                        </div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide mt-1" style={{ color: `${color}bb` }}>Avg.Rating</p>
                       </div>
-                      <p className={`text-[10px] font-semibold uppercase tracking-wide mt-1 ${wc.label}`}>Weight</p>
-                    </div>
-                  );
-                })()}
+                    );
+                  })()}
+                  {game.weight && (() => {
+                    const wc = weightColor(game.weight);
+                    return (
+                      <div className={`flex flex-col items-center ${wc.bg} rounded-xl px-3 py-2`}>
+                        <div className="flex items-baseline gap-1">
+                          <span className={`text-2xl font-bold leading-none ${wc.text}`}>{game.weight.toFixed(1)}</span>
+                          <span className="text-sm text-muted-foreground">/ 5</span>
+                        </div>
+                        <p className={`text-[10px] font-semibold uppercase tracking-wide mt-1 ${wc.label}`}>Weight</p>
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
 
               {/* Description */}
