@@ -43,7 +43,8 @@ bgg_router = APIRouter(prefix="/bgg", tags=["bgg"])
 
 _import_jobs: dict[str, dict] = {}
 
-BGG_IMPORT_THROTTLE_SECONDS = 0.7  # ~1.4 requests/sec — well within BGG limits
+BGG_IMPORT_THROTTLE_SECONDS = 0.7  # per batch call — well within BGG limits
+BGG_IMPORT_BATCH_SIZE = 20  # BGG Thing API supports up to 20 IDs per request
 
 
 async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
@@ -64,33 +65,61 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
         user_libraries_repo = PostgresUserLibrariesRepository()
         user_id_uuid = uuid.UUID(user_id_str)
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            for item in items:
-                bgg_id = item.get("objectid", "")
-                if not bgg_id:
-                    job["errors"] += 1
-                    job["processed"] += 1
-                    continue
+        # Separate items with a valid bgg_id from those without
+        valid_items: list[tuple[str, ET.Element]] = []
+        for item in items:
+            bgg_id = item.get("objectid", "")
+            if bgg_id:
+                valid_items.append((bgg_id, item))
+            else:
+                job["errors"] += 1
+                job["processed"] += 1
 
+        # Process in batches of BGG_IMPORT_BATCH_SIZE
+        chunks = [
+            valid_items[i : i + BGG_IMPORT_BATCH_SIZE]
+            for i in range(0, len(valid_items), BGG_IMPORT_BATCH_SIZE)
+        ]
+
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            for chunk in chunks:
+                chunk_ids = [bgg_id for bgg_id, _ in chunk]
                 try:
                     await asyncio.sleep(BGG_IMPORT_THROTTLE_SECONDS)
-                    thing_item = await _fetch_bgg_thing(client, bgg_id)
-                    game_data = _parse_bgg_thing(thing_item, bgg_id)
-                    game_id = await _upsert_game(game_data, boardgames_repo)
-                    added = await _add_to_library_if_missing(
-                        user_id_uuid, game_id, user_libraries_repo
-                    )
-                    if added:
-                        job["imported"] += 1
-                        if len(job["games"]) < 200:
-                            job["games"].append(game_data.canonical_name)
-                    else:
-                        job["skipped"] += 1
+                    thing_items = await _fetch_bgg_things_batch(client, chunk_ids)
+                    thing_by_id = {elem.get("id", ""): elem for elem in thing_items}
+
+                    for bgg_id, _ in chunk:
+                        thing_item = thing_by_id.get(bgg_id)
+                        if thing_item is None:
+                            logger.warning(f"BGG import: bgg_id={bgg_id} missing from batch response")
+                            job["errors"] += 1
+                            job["processed"] += 1
+                            continue
+                        try:
+                            game_data = _parse_bgg_thing(thing_item, bgg_id)
+                            game_id = await _upsert_game(game_data, boardgames_repo)
+                            added = await _add_to_library_if_missing(
+                                user_id_uuid, game_id, user_libraries_repo
+                            )
+                            if added:
+                                job["imported"] += 1
+                                if len(job["games"]) < 200:
+                                    job["games"].append(game_data.canonical_name)
+                            else:
+                                job["skipped"] += 1
+                        except Exception as e:
+                            logger.warning(f"BGG import: skipping bgg_id={bgg_id}: {e}")
+                            job["errors"] += 1
+                        finally:
+                            job["processed"] += 1
+
                 except Exception as e:
-                    logger.warning(f"BGG import: skipping bgg_id={bgg_id}: {e}")
-                    job["errors"] += 1
-                finally:
-                    job["processed"] += 1
+                    # Whole batch request failed — mark all items in chunk as errors
+                    logger.warning(f"BGG import batch failed for ids={chunk_ids}: {e}")
+                    for _ in chunk:
+                        job["errors"] += 1
+                        job["processed"] += 1
 
         job["status"] = "done"
         logger.info(
@@ -354,6 +383,23 @@ async def _fetch_bgg_thing(client: httpx.AsyncClient, bgg_id: str) -> ET.Element
     if item is None:
         raise HTTPException(status_code=404, detail="Gioco non trovato su BGG")
     return item
+
+
+async def _fetch_bgg_things_batch(client: httpx.AsyncClient, bgg_ids: list[str]) -> list[ET.Element]:
+    """Fetch up to 20 BGG things in a single request. Returns list of <item> elements."""
+    headers = _get_bgg_headers()
+    response = await client.get(
+        BGG_URL_THING,
+        params={"id": ",".join(bgg_ids), "stats": 1},
+        follow_redirects=True,
+        headers=headers,
+    )
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="BGG API token non valido o scaduto")
+    if response.status_code != 200:
+        raise HTTPException(status_code=502, detail="BGG API error")
+    root = ET.fromstring(response.content)
+    return root.findall("item")
 
 
 async def _fetch_bgg_collection(client: httpx.AsyncClient, username: str) -> bytes:
