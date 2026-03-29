@@ -18,6 +18,7 @@ from app.dependencies import (
     get_playgroups_repository,
     get_user_libraries_repository,
     get_notifications_repository,
+    get_user_repository,
 )
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
@@ -28,6 +29,7 @@ from app.repositories.abstractions.playgroups_repository import PlaygroupReposit
 from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
+from app.repositories.abstractions.user_repository import UserRepository
 from app.models.user import UserResponse
 from app.repositories.models.notification_repo import (
     NewNotificationDb,
@@ -439,70 +441,70 @@ async def cancel_session(
 @gamesessions_router.get("/available-games/{group_id}")
 async def get_available_games(
     group_id: uuid.UUID,
-    source: Literal["creator", "group"] = "creator",
-    player_count: Optional[int] = None,
+    source: Literal["creator", "group"] = "group",
     current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
-    user_libraries_repo: UserLibrariesRepository = Depends(
-        get_user_libraries_repository
-    ),
+    user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
-    playgroup_id_uuid = group_id
-
-
-    playgroup = await playgroups_repo.get_by_id(playgroup_id_uuid)
+    playgroup = await playgroups_repo.get_by_id(group_id)
     if not playgroup:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
+
+    group_size = len(playgroup.members)
 
     if source == "creator":
         user_ids = [current_user.id]
     else:
         user_ids = [m.user_id for m in playgroup.members]
 
-    # Get all games from relevant libraries
-    libraries = await user_libraries_repo.get_by_user_ids(user_ids, 100)
-
-    game_ids = set()
-    libraries = libraries if libraries is not None else []
+    # Build game_id -> list[user_id] ownership map
+    libraries = await user_libraries_repo.get_by_user_ids(user_ids, 100) or []
+    game_ownership: dict[uuid.UUID, list[uuid.UUID]] = {}
     for lib in libraries:
         for g in lib.games:
-            if g.is_visible == True:
-                game_ids.add(g.boardgame_id)
+            if g.is_visible:
+                game_ownership.setdefault(g.boardgame_id, []).append(lib.user_id)
 
-    if not game_ids:
+    if not game_ownership:
         return []
 
-    boardgame_filter = BoardGameFilter(game_ids=list(game_ids))
+    boardgame_filter = BoardGameFilter(game_ids=list(game_ownership.keys()))
     games = await boardgames_repo.find_all(boardgame_filter, 500)
 
-    # Categorize games by player count compatibility
+    # Build user_id -> {nickname, preferred_color} — group color, fallback to user global color
+    member_color_map: dict[uuid.UUID, dict] = {}
+    for member in playgroup.members:
+        user = await users_repo.get_by_id(member.user_id)
+        member_color_map[member.user_id] = {
+            "nickname": user.nickname if user else "?",
+            "preferred_color": member.preferred_color or (user.preferred_color if user else None),
+        }
+
     result = []
     for game in games:
-        compatible = True
-        if player_count:
-            min_p = game.min_players
-            max_p = game.max_players
-            if min_p and player_count < min_p:
-                compatible = False
-            if max_p and player_count > max_p:
-                compatible = False
+        incompatible = bool(game.min_players and game.min_players > group_size)
 
-        result.append(
+        owner_ids = game_ownership.get(game.id, [])
+        other_owners = [
             {
-                **game.model_dump(),
-                "compatible": compatible,
-                "is_best": (
-                    (game.player_count or {}).get(player_count) == RecommendType.BEST
-                    if player_count
-                    else False
-                ),
+                "user_id": str(uid),
+                "nickname": member_color_map.get(uid, {}).get("nickname", "?"),
+                "preferred_color": member_color_map.get(uid, {}).get("preferred_color"),
+                "is_me": uid == current_user.id,
             }
-        )
+            for uid in owner_ids
+        ]
+
+        result.append({
+            **game.model_dump(),
+            "incompatible": incompatible,
+            "is_best": (game.player_count or {}).get(group_size) == RecommendType.BEST,
+            "owners": other_owners,
+        })
 
     # Sort: compatible first, then best, then alphabetically
-    result.sort(
-        key=lambda x: (not x["compatible"], not x["is_best"], x["canonical_name"])
-    )
+    result.sort(key=lambda x: (x["incompatible"], not x["is_best"], x["canonical_name"]))
 
-    return result
+    return {"group_size": group_size, "games": result}
