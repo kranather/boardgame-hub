@@ -5,7 +5,7 @@ from sqlalchemy import select
 from app.db import get_db_session
 from app.orm_models.user import UserTable
 from app.repositories.abstractions.user_repository import UserRepository
-from app.repositories.models.user_repo import NewUserDb, UserDb, UserUpdateDb
+from app.repositories.models.user_repo import NewUserDb, OAuthAccountSchemaDb, UserDb, UserUpdateDb
 
 
 def _orm_to_pydantic(row: UserTable) -> UserDb:
@@ -76,6 +76,17 @@ class PostgresUserRepository(UserRepository):
 
             for field, value in data.items():
                 setattr(row, field, value)
+
+    async def upsert_oauth_account(self, user_id: uuid.UUID, account: OAuthAccountSchemaDb) -> None:
+        async with get_db_session() as session:
+            row = await session.get(UserTable, user_id)
+            if not row:
+                return
+            # Build new list: replace existing entry for same provider, or append
+            current = [a for a in (row.oauth_accounts or []) if a.get("provider") != account.provider.value]
+            current.append(account.model_dump(mode="json"))
+            # Full reassignment required so SQLAlchemy detects the JSONB mutation
+            row.oauth_accounts = current
 
     async def set_email_verified(self, user_email: str) -> None:
         async with get_db_session() as session:

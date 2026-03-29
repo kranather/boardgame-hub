@@ -21,7 +21,7 @@ class UserTable(Base):
     is_email_verified:     Mapped[bool]         = mapped_column(Boolean, nullable=False, default=False)
     created_at:            Mapped[datetime]     = mapped_column(DateTime(timezone=True), nullable=False)
 
-    # Stored as JSONB — list of {"provider": "...", "email": "..."}
+    # Stored as JSONB — list of {"provider": "google", "email": "...", "granted_scopes": [...]}
     oauth_accounts:        Mapped[list]         = mapped_column(JSONB, nullable=False, default=list)
 
     # Stored as JSONB — {"email_enabled": bool, "in_app_enabled": bool} or null

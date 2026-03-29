@@ -61,12 +61,14 @@ async def register(
 
     password = user_data.password
     #check password validity
-    #todo: check that the password is not equal to the username
+    
     if (ENVIRONMENT != "development"):
         if len(password) < 12:
             raise HTTPException(status_code=400, detail="Password must be at least 12 characters long")
         if len(password) > 60:
             raise HTTPException(status_code=400, detail="Password must not exceed 60 characters")
+        if (password == user_data.nickname or password == user_data.email):
+            raise HTTPException(status_code=400, detail="Password must be different from other input data")
         if await is_password_pwned(password):
             raise HTTPException(
                 status_code=400,
@@ -132,7 +134,7 @@ async def register(
 
     return BaseResponse(message="User Created")
 
-
+#todo: get the possibility to login both with email or nickname
 @auth_router.post("/login", response_model=TokenResponse)
 async def login(
     credentials: UserLogin, users_repo: UserRepository = Depends(get_user_repository)

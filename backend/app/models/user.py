@@ -4,6 +4,16 @@ import uuid
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from typing import Literal, Optional
 from app.models.notification import NotificationSettings
+from app.repositories.models.user_repo import OAuthProvider
+
+
+class OAuthAccountResponse(BaseModel):
+    """OAuth account info exposed to the frontend."""
+    model_config = ConfigDict(from_attributes=True)
+
+    provider: OAuthProvider
+    email: str
+    granted_scopes: list[str] = []
 
 # User Models
 
@@ -40,3 +50,4 @@ class UserResponse(BaseModel):
     theme_preference: str = "dark"
     notification_settings: NotificationSettings
     bgg_username: Optional[str] = None
+    oauth_accounts: list[OAuthAccountResponse] = []

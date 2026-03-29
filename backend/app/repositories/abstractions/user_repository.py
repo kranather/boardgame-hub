@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 import uuid
-from app.repositories.models.user_repo import NewUserDb, UserDb, UserUpdateDb
+from app.repositories.models.user_repo import NewUserDb, OAuthAccountSchemaDb, UserDb, UserUpdateDb
 
 
 class UserRepository(ABC):
@@ -27,4 +27,12 @@ class UserRepository(ABC):
 
     @abstractmethod
     async def create(self, user: NewUserDb) -> None:
+        pass
+
+    @abstractmethod
+    async def upsert_oauth_account(self, user_id: uuid.UUID, account: OAuthAccountSchemaDb) -> None:
+        """Add or replace the OAuth account entry for the given provider.
+        If an entry with account.provider already exists it is replaced
+        (so granted_scopes are always up-to-date); otherwise it is appended.
+        """
         pass

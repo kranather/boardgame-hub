@@ -1,5 +1,6 @@
 # --- User ---
 from datetime import datetime
+from enum import Enum
 import uuid
 from pydantic import BaseModel, ConfigDict, EmailStr
 
@@ -7,10 +8,26 @@ from app.helpers.helper_service import now_iso
 
 
 # --- OAuth ---
+
+class OAuthProvider(str, Enum):
+    GOOGLE = "google"
+
+
 class OAuthAccountSchemaDb(BaseModel):
-    provider: str
-    email: EmailStr
+    """OAuth account linked to a user.
+
+    Fields:
+    - provider:       which OAuth provider (e.g. google)
+    - email:          the email address returned by the provider
+    - granted_scopes: OAuth scopes the user explicitly granted at login time.
+                      Used by the app to know what it is allowed to do on
+                      the user's behalf (e.g. write to Google Calendar).
+    """
     model_config = ConfigDict(from_attributes=True)
+
+    provider: OAuthProvider
+    email: EmailStr
+    granted_scopes: list[str] = []
 
 
 # --- Notification Settings ---
