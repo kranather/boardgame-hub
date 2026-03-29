@@ -215,12 +215,12 @@ async def remove_member(
 
 @playgroups_router.patch("/{group_id}/members/{user_id}/promote")
 async def promote_member(
-    group_id: str,
-    user_id: str,
+    group_id: uuid.UUID,
+    user_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    playgroup_id = uuid.UUID(group_id)
+    playgroup_id = group_id
     current_user_id = current_user.id
 
     playgroup = await playgroups_repo.get_by_id(playgroup_id)
@@ -233,7 +233,7 @@ async def promote_member(
     if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
         raise HTTPException(status_code=403, detail="Only admins can promote members")
 
-    await playgroups_repo.promote_admin_playgroups_member(playgroup_id, current_user_id)
+    await playgroups_repo.promote_admin_playgroups_member(playgroup_id, user_id)
 
     # todo: replace with an hardly typed model
     return {"message": "Member promoted to admin"}
