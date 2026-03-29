@@ -354,7 +354,7 @@ export const LibraryPage = () => {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+          {/* <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
             <DialogTrigger asChild>
               <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" disabled={importJob?.status === 'running'} data-testid="add-game-btn">
                 <Plus className="h-4 w-4" /> Add Game
@@ -489,7 +489,7 @@ export const LibraryPage = () => {
                 </Button>
               </form>
             </DialogContent>
-          </Dialog>
+          </Dialog> */}
         </div>
       </div>
 
@@ -552,9 +552,9 @@ export const LibraryPage = () => {
               <Button variant="outline" className="rounded-full" onClick={() => setImportDialogOpen(true)}>
                 <Import className="h-4 w-4 mr-2" /> Import from BGG
               </Button>
-              <Button className="rounded-full" onClick={() => setAddDialogOpen(true)}>
+              {/* <Button className="rounded-full" onClick={() => setAddDialogOpen(true)}>
                 <Plus className="h-4 w-4 mr-2" /> Add Manually
-              </Button>
+              </Button> */}
             </div>
           </CardContent>
         </Card>
