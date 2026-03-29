@@ -255,6 +255,7 @@ async def get_gamesessions(
     include_closed: bool = False,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
 
     filters = GameSessionFilter(
@@ -265,6 +266,18 @@ async def get_gamesessions(
     )
 
     sessions = await gamesessions_repo.find_all(filters, 100)
+
+    # Keep only sessions whose group still exists AND the current user is still a member
+    user_id_uuid = uuid.UUID(str(current_user.id))
+    group_ids = {s.play_group_id for s in sessions if s.play_group_id}
+    visible_groups: set[uuid.UUID] = set()
+    for gid in group_ids:
+        group = await playgroups_repo.get_by_id(gid)
+        if group and any(m.user_id == user_id_uuid for m in group.members):
+            visible_groups.add(gid)
+
+    sessions = [s for s in sessions if s.play_group_id in visible_groups]
+
     return [GameSessionResponse.model_validate(item) for item in sessions]
 
 
