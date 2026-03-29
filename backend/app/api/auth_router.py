@@ -134,20 +134,22 @@ async def register(
 
     return BaseResponse(message="User Created")
 
-#todo: get the possibility to login both with email or nickname
 @auth_router.post("/login", response_model=TokenResponse)
 async def login(
     credentials: UserLogin, users_repo: UserRepository = Depends(get_user_repository)
 ):
-    user_dto = await users_repo.get_by_email(user_email=credentials.email)
+    identifier = credentials.identifier.strip()
+    # Determine lookup strategy: if it contains '@' treat as email, else as nickname
+    if "@" in identifier:
+        user_dto = await users_repo.get_by_email(user_email=identifier)
+    else:
+        user_dto = await users_repo.get_by_nickname(identifier)
 
     if not user_dto or not user_dto.is_email_verified:
         raise HTTPException(status_code=401, detail="User not valid")
 
-    if not user_dto or not verify_password(
-        credentials.password, user_dto.password_hash
-    ):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+    if not verify_password(credentials.password, user_dto.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
 
     token = create_token(user_dto.id, user_dto.email)
 

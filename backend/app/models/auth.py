@@ -1,9 +1,9 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from app.models.user import UserResponse
 
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    identifier: str  # email or nickname
     password: str
 
 
