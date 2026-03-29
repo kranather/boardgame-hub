@@ -124,7 +124,7 @@ steps:
       # .env file
       - |
           cat <<EOF > .env
-          REACT_APP_BACKEND_URL=http://localhost:8000
+          REACT_APP_BACKEND_URL=http://192.168.1.104:8001
           REACT_APP_IMPORT_POLL_INTERVAL_MS=3000
           REACT_APP_ENABLE_REGISTRATION=false
           REACT_APP_ENV=testing
