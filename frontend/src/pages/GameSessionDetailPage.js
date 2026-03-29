@@ -10,6 +10,23 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from 'sonner';
 import { ArrowLeft, Calendar, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X } from 'lucide-react';
 import { format } from 'date-fns';
+import { cn } from '../lib/utils';
+
+const weightColor = (w) => {
+  if (w <= 2) return '#4ade80';
+  if (w <= 3) return '#facc15';
+  return '#f87171';
+};
+
+const ratingColor = (r) => {
+  const floor = Math.min(10, Math.max(1, Math.floor(r)));
+  const map = {
+    10: '#249563', 9: '#249563', 8: '#2fc482', 7: '#1d8acd',
+    6: '#5369a2', 5: '#5369a2', 4: '#df4751', 3: '#df4751',
+    2: '#db303b', 1: '#db303b',
+  };
+  return map[floor] ?? '#5369a2';
+};
 
 export const GameSessionDetailPage = () => {
   const { sessionId } = useParams();
@@ -171,6 +188,7 @@ export const GameSessionDetailPage = () => {
   const currentParticipant = participants.find(p => p.user_id === user?.id);
   const isCreator = session.created_by === user?.id;
   const canVote = session.status === 'voting' && currentParticipant?.status === 'accepted';
+  const acceptedCount = participants.filter(p => p.status === 'accepted').length;
 
   const statusColors = {
     proposed: 'status-proposed',
@@ -368,13 +386,17 @@ export const GameSessionDetailPage = () => {
             </CardHeader>
             <CardContent>
               {session.game_selection_type === 'fixed' ? (
-                <div className="p-4 rounded-lg bg-secondary/50">
-                  <p className="font-medium text-foreground">
-                    {session.fixed_boardgame_id && games[session.fixed_boardgame_id] 
-                      ? games[session.fixed_boardgame_id].canonical_name 
-                      : 'No game selected'}
-                  </p>
-                </div>
+                session.status === 'voting' && session.fixed_boardgame_id && games[session.fixed_boardgame_id] ? (
+                  <GameRichItem game={games[session.fixed_boardgame_id]} acceptedCount={acceptedCount} />
+                ) : (
+                  <div className="p-4 rounded-lg bg-secondary/50">
+                    <p className="font-medium text-foreground">
+                      {session.fixed_boardgame_id && games[session.fixed_boardgame_id]
+                        ? games[session.fixed_boardgame_id].canonical_name
+                        : 'No game selected'}
+                    </p>
+                  </div>
+                )
               ) : session.game_poll ? (
                 <div className="space-y-4">
                   <div className="space-y-2">
@@ -382,6 +404,34 @@ export const GameSessionDetailPage = () => {
                       const game = games[option.boardgame_id];
                       const voteCount = session.game_poll.votes.filter(v => v.option_id === option.id).length;
                       const checked = selectedGameOptions.has(option.id);
+
+                      if (session.status === 'voting' && game) {
+                        return (
+                          <div
+                            key={option.id}
+                            onClick={() => canVote && toggleGameOption(option.id)}
+                            className={cn(
+                              "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                              canVote
+                                ? checked
+                                  ? "border-primary bg-primary/10 cursor-pointer"
+                                  : "border-border hover:bg-secondary/50 cursor-pointer"
+                                : "border-border cursor-default"
+                            )}
+                          >
+                            {canVote && (
+                              <Checkbox
+                                checked={checked}
+                                onCheckedChange={() => toggleGameOption(option.id)}
+                                onClick={(e) => e.stopPropagation()}
+                                className="self-center shrink-0"
+                              />
+                            )}
+                            <GameRichItem game={game} acceptedCount={acceptedCount} voteCount={voteCount} />
+                          </div>
+                        );
+                      }
+
                       return (
                         <div key={option.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
                           <div className="flex items-center gap-3">
@@ -462,6 +512,93 @@ export const GameSessionDetailPage = () => {
         </div>
       </div>
     </div>
+  );
+};
+
+const GameRichItem = ({ game, acceptedCount, voteCount }) => {
+  const pcStyle = (rec) => {
+    if (rec === 'Best') return 'bg-purple-500/20 border-purple-400/50 text-purple-300';
+    if (rec === 'Recommended') return 'bg-green-500/20 border-green-400/50 text-green-300';
+    return 'bg-red-500/20 border-red-400/50 text-red-300';
+  };
+
+  // Range: min_players..max_players (clamped to at least 1)
+  const min = game.min_players ?? 1;
+  const max = game.max_players ?? min;
+  const range = Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i);
+
+  return (
+    <>
+      {/* Thumbnail */}
+      {game.image_url ? (
+        <img src={game.image_url} alt="" className="h-12 w-12 rounded object-cover shrink-0 self-center" />
+      ) : (
+        <div className="h-12 w-12 rounded bg-secondary flex items-center justify-center shrink-0 self-center">
+          <Dice6 className="h-6 w-6 text-muted-foreground" />
+        </div>
+      )}
+
+      {/* Info */}
+      <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <p className="font-medium text-foreground text-sm leading-tight">{game.canonical_name}</p>
+          {game.playing_time && (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+              <Clock className="h-3 w-3" />{game.playing_time}min
+            </span>
+          )}
+        </div>
+        {range.length > 0 && (
+          <div className="flex flex-wrap gap-1 items-center">
+            {range.map((n) => {
+              const rec = game.player_count?.[String(n)] ?? game.player_count?.[n];
+              const isActive = n === acceptedCount;
+              return (
+                <span
+                  key={n}
+                  className={cn(
+                    "rounded-full font-semibold flex items-center justify-center border transition-all",
+                    rec ? pcStyle(rec) : "border-border text-muted-foreground",
+                    isActive
+                      ? "h-7 w-7 text-xs ring-2 ring-offset-1 ring-offset-card ring-primary"
+                      : "h-5 w-5 text-[10px]"
+                  )}
+                >
+                  {n}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Right: badges + vote count */}
+      <div className="shrink-0 flex flex-col items-end gap-1 self-center">
+        <div className="flex items-center gap-1">
+          {game.weight != null && (() => {
+            const wc = weightColor(game.weight);
+            return (
+              <div className="flex flex-col items-center rounded-lg px-2.5 py-1.5 min-w-[2.5rem]" style={{ backgroundColor: `${wc}22` }}>
+                <span className="text-base font-bold leading-none" style={{ color: wc }}>{game.weight.toFixed(1)}</span>
+                <span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${wc}99` }}>Weight</span>
+              </div>
+            );
+          })()}
+          {game.average_rating != null && (() => {
+            const rc = ratingColor(game.average_rating);
+            return (
+              <div className="flex flex-col items-center rounded-lg px-2.5 py-1.5 min-w-[2.5rem]" style={{ backgroundColor: `${rc}22` }}>
+                <span className="text-base font-bold leading-none" style={{ color: rc }}>{game.average_rating.toFixed(1)}</span>
+                <span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${rc}99` }}>Avg.Rat.</span>
+              </div>
+            );
+          })()}
+        </div>
+        {voteCount != null && (
+          <Badge variant="secondary" className="text-xs">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
+        )}
+      </div>
+    </>
   );
 };
 
