@@ -9,7 +9,6 @@ import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, X, Clock, Check, Search } from 'lucide-react';
@@ -57,6 +56,7 @@ export const CreateSessionPage = () => {
   const [gameSource, setGameSource] = useState('group');
   const [gameSearch, setGameSearch] = useState('');
   const [playerFilters, setPlayerFilters] = useState([]);
+  const [sortBy, setSortBy] = useState(null); // null | 'weight' | 'rating'
   const [deadline, setDeadline] = useState(null);
 
   useEffect(() => {
@@ -86,6 +86,7 @@ export const CreateSessionPage = () => {
       setGroupSize(response.data.group_size);
       setGameSearch('');
       setPlayerFilters([]);
+      setSortBy(null);
     } catch (error) {
       console.error('Failed to load games:', error);
     }
@@ -482,13 +483,20 @@ export const CreateSessionPage = () => {
                   Add Games to Library
                 </Button>
               </div>
-            ) : gameSelectionType === 'fixed' ? (
+            ) : (
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-4">
-                  <Label className="shrink-0">Select Game</Label>
-                  {/* Quick player-count filters: 1..groupSize */}
+                {/* ── Shared 3-column header ── */}
+                <div className="flex items-center gap-20 flex-wrap">
+                  {/* Col 1: label */}
+                  <span className="text-sm font-medium text-foreground shrink-0">
+                    {gameSelectionType === 'poll'
+                      ? `Select Games${selectedGameIds.length > 0 ? ` (${selectedGameIds.length})` : ''}`
+                      : 'Select Game'}
+                  </span>
+
+                  {/* Col 2: Best-in filters */}
                   {groupSize > 0 && (
-                    <div className="flex items-center gap-2 flex-wrap justify-end">
+                    <div className="flex items-center gap-1.5 flex-wrap flex-1">
                       <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">Best in</span>
                       {Array.from({ length: groupSize }, (_, i) => i + 1).map(n => {
                         const active = playerFilters.includes(n);
@@ -512,8 +520,38 @@ export const CreateSessionPage = () => {
                       })}
                     </div>
                   )}
+
+                  {/* Col 3: Sort toggles */}
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sort:</span>
+                    <button
+                      type="button"
+                      onClick={() => setSortBy(sortBy === 'weight' ? null : 'weight')}
+                      className={cn(
+                        "px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors",
+                        sortBy === 'weight'
+                          ? "bg-yellow-500/20 border-yellow-400/70 text-yellow-300"
+                          : "border-border text-muted-foreground hover:border-yellow-400/50 hover:text-foreground"
+                      )}
+                    >
+                      Weight
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSortBy(sortBy === 'rating' ? null : 'rating')}
+                      className={cn(
+                        "px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors",
+                        sortBy === 'rating'
+                          ? "bg-blue-500/20 border-blue-400/70 text-blue-300"
+                          : "border-border text-muted-foreground hover:border-blue-400/50 hover:text-foreground"
+                      )}
+                    >
+                      Rating
+                    </button>
+                  </div>
                 </div>
-                {/* Search */}
+
+                {/* ── Shared search ── */}
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -523,151 +561,163 @@ export const CreateSessionPage = () => {
                     className="pl-9"
                   />
                 </div>
-                {/* Game list */}
+
+                {/* ── Game list ── */}
                 <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
-                  {availableGames
-                    .filter(g => {
+                  {(() => {
+                    const pcStyle = (rec) => {
+                      if (rec === 'Best') return 'bg-purple-500/20 border-purple-400/50 text-purple-300';
+                      if (rec === 'Recommended') return 'bg-green-500/20 border-green-400/50 text-green-300';
+                      return 'bg-red-500/20 border-red-400/50 text-red-300';
+                    };
+                    const filtered = availableGames.filter(g => {
                       if (!g.canonical_name.toLowerCase().includes(gameSearch.toLowerCase())) return false;
                       if (playerFilters.length > 0) {
                         return playerFilters.some(n => g.player_count?.[n] === 'Best');
                       }
                       return true;
-                    })
-                    .map((game) => {
-                      const selected = fixedGameId === game.id;
-                      // Player count chips
+                    });
+                    const sorted = [...filtered].sort((a, b) => {
+                      if (a.incompatible !== b.incompatible) return a.incompatible ? 1 : -1;
+                      if (sortBy === 'weight') {
+                        if (a.weight == null && b.weight == null) return 0;
+                        if (a.weight == null) return 1;
+                        if (b.weight == null) return -1;
+                        return b.weight - a.weight;
+                      }
+                      if (sortBy === 'rating') {
+                        if (a.average_rating == null && b.average_rating == null) return 0;
+                        if (a.average_rating == null) return 1;
+                        if (b.average_rating == null) return -1;
+                        return b.average_rating - a.average_rating;
+                      }
+                      return a.canonical_name.localeCompare(b.canonical_name);
+                    });
+
+                    return sorted.map((game) => {
                       const pcEntries = game.player_count
                         ? Object.entries(game.player_count).sort((a, b) => Number(a[0]) - Number(b[0]))
                         : [];
-                      const pcStyle = (rec) => {
-                        if (rec === 'Best') return 'bg-purple-500/20 border-purple-400/50 text-purple-300';
-                        if (rec === 'Recommended') return 'bg-green-500/20 border-green-400/50 text-green-300';
-                        return 'bg-red-500/20 border-red-400/50 text-red-300';
-                      };
-                      return (
-                        <div
-                          key={game.id}
-                          onClick={() => !game.incompatible && setFixedGameId(game.id)}
-                          className={cn(
-                            "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
-                            game.incompatible
-                              ? "border-border opacity-40 cursor-not-allowed"
-                              : selected
-                                ? "border-primary bg-primary/10 cursor-pointer"
-                                : "border-border hover:bg-secondary/50 cursor-pointer"
-                          )}
-                          data-testid="fixed-game-select"
+                      const ownerChips = game.owners?.map(o => (
+                        <span
+                          key={o.user_id}
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: o.preferred_color ? `${o.preferred_color}33` : 'hsl(var(--secondary))',
+                            color: o.preferred_color ?? 'hsl(var(--muted-foreground))',
+                            border: `1px solid ${o.preferred_color ? `${o.preferred_color}66` : 'hsl(var(--border))'}`,
+                          }}
                         >
-                          {/* Left: weight + rating stacked */}
-                          <div className="shrink-0 flex flex-col items-center justify-center gap-1 w-12">
-                            {game.weight != null && (() => {
-                              const c = weightColor(game.weight);
-                              return (
-                                <div className="flex flex-col items-center">
-                                  <span className="text-base font-bold leading-none" style={{ color: c }}>{game.weight.toFixed(1)}</span>
-                                  <span className="text-[9px] uppercase tracking-wide" style={{ color: `${c}99` }}>W</span>
-                                </div>
-                              );
-                            })()}
-                            {game.average_rating != null && (() => {
-                              const c = ratingColor(game.average_rating);
-                              return (
-                                <div className="flex flex-col items-center">
-                                  <span className="text-base font-bold leading-none" style={{ color: c }}>{game.average_rating.toFixed(1)}</span>
-                                  <span className="text-[9px] uppercase tracking-wide" style={{ color: `${c}99` }}>BGG</span>
-                                </div>
-                              );
-                            })()}
-                          </div>
-
-                          {/* Thumbnail */}
-                          {game.image_url ? (
-                            <img src={game.image_url} alt="" className="h-14 w-14 rounded object-cover shrink-0 self-center" />
-                          ) : (
-                            <div className="h-14 w-14 rounded bg-secondary flex items-center justify-center shrink-0 self-center">
-                              <Dice6 className="h-6 w-6 text-muted-foreground" />
-                            </div>
-                          )}
-
-                          {/* Info */}
-                          <div className="flex-1 min-w-0 flex flex-col justify-between gap-1">
-                            {/* Top: name + owners + time */}
-                            <div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <p className="font-medium text-foreground text-sm leading-tight">{game.canonical_name}</p>
-                                {game.owners?.map(o => (
-                                  <span
-                                    key={o.user_id}
-                                    className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
-                                    style={{
-                                      backgroundColor: o.preferred_color ? `${o.preferred_color}33` : 'hsl(var(--secondary))',
-                                      color: o.preferred_color ?? 'hsl(var(--muted-foreground))',
-                                      border: `1px solid ${o.preferred_color ? `${o.preferred_color}66` : 'hsl(var(--border))'}`,
-                                    }}
-                                  >
-                                    {o.is_me ? 'Owned' : `@${o.nickname}`}
-                                  </span>
-                                ))}
+                          {o.is_me ? 'Owned' : `@${o.nickname}`}
+                        </span>
+                      ));
+                      const badges = (
+                        <div className="flex items-center gap-1">
+                          {game.weight != null && (() => {
+                            const wc = weightColor(game.weight);
+                            return (
+                              <div className="flex flex-col items-center rounded-lg px-2.5 py-1.5 min-w-[2.5rem]" style={{ backgroundColor: `${wc}22` }}>
+                                <span className="text-base font-bold leading-none" style={{ color: wc }}>{game.weight.toFixed(1)}</span>
+                                <span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${wc}99` }}>Weight</span>
                               </div>
-                              {game.playing_time && (
-                                <span className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                                  <Clock className="h-3 w-3" />{game.playing_time}min
-                                </span>
-                              )}
-                            </div>
-                            {/* Bottom: player count chips */}
-                            {pcEntries.length > 0 && (
-                              <div className="flex flex-wrap gap-1">
-                                {pcEntries.map(([n, rec]) => (
-                                  <span key={n} className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded border", pcStyle(rec))}>
-                                    {n}p
-                                  </span>
-                                ))}
+                            );
+                          })()}
+                          {game.average_rating != null && (() => {
+                            const rc = ratingColor(game.average_rating);
+                            return (
+                              <div className="flex flex-col items-center rounded-lg px-2.5 py-1.5 min-w-[2.5rem]" style={{ backgroundColor: `${rc}22` }}>
+                                <span className="text-base font-bold leading-none" style={{ color: rc }}>{game.average_rating.toFixed(1)}</span>
+                                <span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${rc}99` }}>Avg.Rat.</span>
                               </div>
-                            )}
-                          </div>
-                          {selected && <Check className="h-4 w-4 text-primary shrink-0 self-center" />}
+                            );
+                          })()}
                         </div>
                       );
-                    })}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <Label>Select Games for Poll ({selectedGameIds.length} selected)</Label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto scrollbar-thin">
-                  {availableGames.map((game) => (
-                    <div 
-                      key={game.id}
-                      className={cn(
-                        "flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors",
-                        selectedGameIds.includes(game.id) ? "border-primary bg-primary/10" : "border-border hover:bg-secondary/50",
-                        !game.compatible && "opacity-50"
-                      )}
-                      onClick={() => handleGameToggle(game.id)}
-                    >
-                      <Checkbox 
-                        checked={selectedGameIds.includes(game.id)}
-                        onCheckedChange={() => handleGameToggle(game.id)}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-foreground truncate">{game.canonical_name}</p>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          {game.playing_time && (
-                            <span className="flex items-center gap-1">
-                              <Clock className="h-3 w-3" /> {game.playing_time}min
-                            </span>
-                          )}
-                          {game.min_players && game.max_players && (
-                            <span>{game.min_players}-{game.max_players}p</span>
+                      const thumbnail = game.image_url ? (
+                        <img src={game.image_url} alt="" className="h-10 w-10 rounded object-cover shrink-0 self-center" />
+                      ) : (
+                        <div className="h-10 w-10 rounded bg-secondary flex items-center justify-center shrink-0 self-center">
+                          <Dice6 className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                      );
+                      const infoCol = (
+                        <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-medium text-foreground text-sm leading-tight">{game.canonical_name}</p>
+                            {game.playing_time && (
+                              <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+                                <Clock className="h-3 w-3" />{game.playing_time}min
+                              </span>
+                            )}
+                            {ownerChips}
+                          </div>
+                          {pcEntries.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {pcEntries.map(([n, rec]) => (
+                                <span key={n} className={cn("h-5 w-5 rounded-full text-[10px] font-semibold flex items-center justify-center border", pcStyle(rec))}>
+                                  {n}
+                                </span>
+                              ))}
+                            </div>
                           )}
                         </div>
-                      </div>
-                      {game.is_best && (
-                        <Badge variant="secondary" className="text-xs">Best</Badge>
-                      )}
-                    </div>
-                  ))}
+                      );
+
+                      if (gameSelectionType === 'fixed') {
+                        const selected = fixedGameId === game.id;
+                        return (
+                          <div
+                            key={game.id}
+                            onClick={() => !game.incompatible && setFixedGameId(game.id)}
+                            className={cn(
+                              "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                              game.incompatible
+                                ? "border-border opacity-40 cursor-not-allowed"
+                                : selected
+                                  ? "border-primary bg-primary/10 cursor-pointer"
+                                  : "border-border hover:bg-secondary/50 cursor-pointer"
+                            )}
+                            data-testid="fixed-game-select"
+                          >
+                            {thumbnail}
+                            {infoCol}
+                            <div className="shrink-0 flex flex-col items-end gap-1 self-center">
+                              {badges}
+                              {selected && <Check className="h-4 w-4 text-primary" />}
+                            </div>
+                          </div>
+                        );
+                      } else {
+                        const selected = selectedGameIds.includes(game.id);
+                        return (
+                          <div
+                            key={game.id}
+                            onClick={() => !game.incompatible && handleGameToggle(game.id)}
+                            className={cn(
+                              "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                              game.incompatible
+                                ? "border-border opacity-40 cursor-not-allowed"
+                                : selected
+                                  ? "border-primary bg-primary/10 cursor-pointer"
+                                  : "border-border hover:bg-secondary/50 cursor-pointer"
+                            )}
+                          >
+                            <Checkbox
+                              checked={selected}
+                              onCheckedChange={() => !game.incompatible && handleGameToggle(game.id)}
+                              onClick={(e) => e.stopPropagation()}
+                              className="self-center shrink-0"
+                            />
+                            {thumbnail}
+                            {infoCol}
+                            <div className="shrink-0 flex items-center self-center">
+                              {badges}
+                            </div>
+                          </div>
+                        );
+                      }
+                    });
+                  })()}
                 </div>
               </div>
             )}
@@ -735,30 +785,33 @@ export const CreateSessionPage = () => {
 
             {/* Optional Deadline */}
             <div className="space-y-2">
-              <Label>Response Deadline (Optional)</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !deadline && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {deadline ? format(deadline, "PPP") : "No deadline"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={deadline}
-                    onSelect={setDeadline}
-                    disabled={(date) => date < new Date()}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <Label>
+                Response Deadline (Optional)
+                {deadline && (
+                  <span className="ml-2 text-primary font-semibold">{format(deadline, 'EEE, MMM d')}</span>
+                )}
+              </Label>
+              <Calendar
+                mode="single"
+                selected={deadline}
+                onSelect={setDeadline}
+                disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                className="rounded-lg border border-border w-full"
+                classNames={{
+                  months: "w-full",
+                  month: "w-full",
+                  table: "w-full border-collapse",
+                  head_row: "flex w-full",
+                  head_cell: "text-muted-foreground flex-1 font-normal text-sm text-center",
+                  row: "flex w-full mt-1",
+                  cell: "flex-1 relative p-0 text-center focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-primary/20 [&:has([aria-selected])]:rounded-md",
+                  day: "w-full h-10 p-0 font-normal aria-selected:opacity-100 rounded-md text-base",
+                  day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+                  day_today: "bg-accent text-accent-foreground font-bold",
+                  day_disabled: "text-muted-foreground opacity-30",
+                  day_outside: "text-muted-foreground opacity-40",
+                }}
+              />
             </div>
 
             <div className="flex justify-between pt-4">
