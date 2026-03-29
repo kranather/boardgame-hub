@@ -127,7 +127,7 @@ export const AuthPage = () => {
                   <LoginForm />
                 </TabsContent>
                 <TabsContent value="register">
-                  <RegisterForm />
+                  {ENABLE_REGISTRATION ? <RegisterForm /> : <RegistrationClosed />}
                 </TabsContent>
               </Tabs>
             </CardContent>
@@ -137,6 +137,28 @@ export const AuthPage = () => {
     </div>
   );
 };
+
+const RegistrationClosed = () => (
+  <div className="text-center space-y-4 py-6">
+    <div className="flex justify-center">
+      <Dice6 className="h-12 w-12 text-primary opacity-60" />
+    </div>
+    <h3 className="text-lg font-semibold text-foreground">We're in Beta</h3>
+    <p className="text-sm text-muted-foreground leading-relaxed">
+      BoardGame Hub is currently in closed beta. Public registration is not open yet.
+    </p>
+    <p className="text-sm text-muted-foreground leading-relaxed">
+      Interested in joining? Send us an email and we'll add you to the list.
+    </p>
+    <a
+      href="mailto:kantotaster@gmail.com"
+      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 text-primary text-sm font-medium hover:bg-primary/20 transition-colors"
+    >
+      <Mail className="h-4 w-4" />
+      kantotaster@gmail.com
+    </a>
+  </div>
+);
 
 const LoginForm = () => {
   const [identifier, setIdentifier] = useState('');
