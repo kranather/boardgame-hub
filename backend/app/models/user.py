@@ -39,6 +39,7 @@ class UserUpdateRequest(BaseModel):
     theme_preference: Optional[Literal["dark", "light"]] = None
     notification_settings: Optional[NotificationSettings] = None
     bgg_username: Optional[str] = None
+    preferred_color: Optional[str] = None
 
 
 class UserResponse(BaseModel):
@@ -50,4 +51,5 @@ class UserResponse(BaseModel):
     theme_preference: str = "dark"
     notification_settings: NotificationSettings
     bgg_username: Optional[str] = None
+    preferred_color: Optional[str] = None
     oauth_accounts: list[OAuthAccountResponse] = []

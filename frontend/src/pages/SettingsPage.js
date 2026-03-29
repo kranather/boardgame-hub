@@ -9,15 +9,28 @@ import { Separator } from '../components/ui/separator';
 import { toast } from 'sonner';
 import { User, Bell, Palette, ExternalLink, Save } from 'lucide-react';
 
+const PRESET_COLORS = [
+  { value: '#8b5cf6', label: 'Purple'  },
+  { value: '#3b82f6', label: 'Blue'    },
+  { value: '#06b6d4', label: 'Cyan'    },
+  { value: '#22c55e', label: 'Green'   },
+  { value: '#f59e0b', label: 'Amber'   },
+  { value: '#f97316', label: 'Orange'  },
+  { value: '#ef4444', label: 'Red'     },
+  { value: '#ec4899', label: 'Pink'    },
+  { value: '#64748b', label: 'Slate'   },
+];
+
 export const SettingsPage = () => {
   const { user, api, updateUser } = useAuth();
   const [saving, setSaving] = useState(false);
-  
+
   // const [displayName, setDisplayName] = useState(user?.display_name || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || '');
   const [bggUsername, setBggUsername] = useState(user?.bgg_username || '');
   const [emailNotifications, setEmailNotifications] = useState(user?.notification_settings?.email_enabled || false);
   const [themePreference, setThemePreference] = useState(user?.theme_preference || 'dark');
+  const [preferredColor, setPreferredColor] = useState(user?.preferred_color || PRESET_COLORS[0].value);
 
   const handleSaveProfile = async () => {
     setSaving(true);
@@ -31,6 +44,7 @@ export const SettingsPage = () => {
           in_app_enabled: true,
         },
         theme_preference: themePreference,
+        preferred_color: preferredColor,
       });
       updateUser(response.data);
       toast.success('Settings saved!');
@@ -182,21 +196,70 @@ export const SettingsPage = () => {
             Customize how the app looks
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
               <p className="font-medium text-foreground">Dark Mode</p>
               <p className="text-sm text-muted-foreground">Use dark theme</p>
             </div>
-            <Switch 
+            <Switch
               checked={themePreference === 'dark'}
               onCheckedChange={(checked) => setThemePreference(checked ? 'dark' : 'light')}
               data-testid="theme-toggle"
             />
           </div>
-          <p className="text-xs text-muted-foreground mt-4">
+          <p className="text-xs text-muted-foreground -mt-4">
             Note: Light mode is not fully implemented yet. Dark mode is recommended.
           </p>
+
+          <Separator />
+
+          <div className="space-y-3">
+            <div>
+              <p className="font-medium text-foreground">Avatar Color</p>
+              <p className="text-sm text-muted-foreground">Used as your avatar border, or background when no image is set</p>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              {PRESET_COLORS.map((color) => (
+                <button
+                  key={color.value}
+                  type="button"
+                  title={color.label}
+                  onClick={() => setPreferredColor(color.value)}
+                  className="h-8 w-8 rounded-full transition-transform hover:scale-110 focus:outline-none"
+                  style={{
+                    backgroundColor: color.value,
+                    boxShadow: preferredColor === color.value
+                      ? `0 0 0 3px var(--background), 0 0 0 5px ${color.value}`
+                      : 'none',
+                  }}
+                />
+              ))}
+              <div
+                className="h-8 w-8 rounded-full border-2 border-dashed border-border flex items-center justify-center overflow-hidden"
+                style={{ backgroundColor: PRESET_COLORS.some(c => c.value === preferredColor) ? 'transparent' : preferredColor }}
+                title="Custom color"
+              >
+                <input
+                  type="color"
+                  value={preferredColor}
+                  onChange={(e) => setPreferredColor(e.target.value)}
+                  className="opacity-0 absolute w-8 h-8 cursor-pointer"
+                  title="Pick a custom color"
+                />
+                <Palette className="h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+              </div>
+            </div>
+            <div className="flex items-center gap-2 mt-1">
+              <div
+                className="h-9 w-9 rounded-full flex items-center justify-center text-sm font-medium text-white ring-2 ring-offset-2 ring-offset-background"
+                style={{ backgroundColor: preferredColor, ringColor: preferredColor }}
+              >
+                {(user?.nickname || '?')[0].toUpperCase()}
+              </div>
+              <span className="text-xs text-muted-foreground">Preview</span>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

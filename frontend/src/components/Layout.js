@@ -132,15 +132,24 @@ export const Layout = ({ children }) => {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="gap-2 rounded-full" data-testid="user-menu-btn">
-                    <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center">
-                      {user?.avatar_url ? (
-                        <img src={user.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />
-                      ) : (
-                        <span className="text-sm font-medium text-primary">
-                          {(user?.display_name || user?.nickname || '?')[0].toUpperCase()}
-                        </span>
-                      )}
-                    </div>
+                    {user?.avatar_url ? (
+                      <div
+                        className="h-8 w-8 rounded-full overflow-hidden"
+                        style={{
+                          outline: `2px solid ${user?.preferred_color || 'hsl(var(--primary))'}`,
+                          outlineOffset: '2px',
+                        }}
+                      >
+                        <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
+                      </div>
+                    ) : (
+                      <div
+                        className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium text-white"
+                        style={{ backgroundColor: user?.preferred_color || 'hsl(var(--primary) / 0.2)' }}
+                      >
+                        {(user?.display_name || user?.nickname || '?')[0].toUpperCase()}
+                      </div>
+                    )}
                     <span className="hidden sm:inline text-foreground">{user?.display_name || user?.nickname}</span>
                     <ChevronDown className="h-4 w-4 text-muted-foreground" />
                   </Button>
