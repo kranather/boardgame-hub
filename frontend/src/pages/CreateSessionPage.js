@@ -15,6 +15,32 @@ import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, X,
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
 
+const getRemainingCurrentWeek = () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dow = today.getDay(); // 0=Sun..6=Sat
+  const daysUntilSunday = dow === 0 ? 0 : 7 - dow;
+  return Array.from({ length: daysUntilSunday + 1 }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    return d;
+  });
+};
+
+const getNextWeek = () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dow = today.getDay();
+  const daysUntilNextMonday = dow === 0 ? 1 : 8 - dow;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() + daysUntilNextMonday);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return d;
+  });
+};
+
 const weightColor = (w) => {
   if (w <= 2) return '#4ade80'; // green-400
   if (w <= 3) return '#facc15'; // yellow-400
@@ -324,12 +350,50 @@ export const CreateSessionPage = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                <Label>
-                  Tap the days to add them to the poll
-                  {selectedDates.length > 0 && (
-                    <span className="ml-2 text-primary font-semibold">{selectedDates.length} selected</span>
-                  )}
-                </Label>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Label>
+                    Tap the days to add them to the poll
+                    {selectedDates.length > 0 && (
+                      <span className="ml-2 text-primary font-semibold">{selectedDates.length} selected</span>
+                    )}
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    {[
+                      { label: 'Current Week', getDays: getRemainingCurrentWeek },
+                      { label: 'Next Week',    getDays: getNextWeek },
+                    ].map(({ label, getDays }) => {
+                      const days = getDays();
+                      const keys = days.map(d => format(d, 'yyyy-MM-dd'));
+                      const existingKeys = selectedDates.map(d => format(d, 'yyyy-MM-dd'));
+                      const allSelected = keys.every(k => existingKeys.includes(k));
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => {
+                            if (allSelected) {
+                              setSelectedDates(selectedDates.filter(d => !keys.includes(format(d, 'yyyy-MM-dd'))));
+                            } else {
+                              const merged = [...selectedDates];
+                              days.forEach(d => {
+                                if (!existingKeys.includes(format(d, 'yyyy-MM-dd'))) merged.push(d);
+                              });
+                              setSelectedDates(merged);
+                            }
+                          }}
+                          className={cn(
+                            "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors shrink-0",
+                            allSelected
+                              ? "bg-primary/20 border-primary text-primary"
+                              : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                          )}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 {/* Multi-select calendar — full width, touch-friendly */}
                 <Calendar
