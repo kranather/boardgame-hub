@@ -61,15 +61,15 @@ export const CreateSessionPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const preselectedGroup = searchParams.get('group');
-  const { api } = useAuth();
-  
+  const { api, user } = useAuth();
+
   const [step, setStep] = useState(preselectedGroup ? 2 : 1);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [groups, setGroups] = useState([]);
   const [availableGames, setAvailableGames] = useState([]);
   const [groupSize, setGroupSize] = useState(0);
-  
+
   // Form state
   const [selectedGroup, setSelectedGroup] = useState(preselectedGroup || '');
   const [dateSelectionType, setDateSelectionType] = useState('fixed');
@@ -89,7 +89,20 @@ export const CreateSessionPage = () => {
     const fetchGroups = async () => {
       try {
         const response = await api().get('/playgroups');
-        setGroups(response.data);
+        const fetchedGroups = response.data;
+        setGroups(fetchedGroups);
+        if (!preselectedGroup) {
+          if (fetchedGroups.length === 1) {
+            setSelectedGroup(fetchedGroups[0].id);
+            setStep(2);
+          } else if (user?.preferred_group_id) {
+            const preferred = fetchedGroups.find(g => g.id === user.preferred_group_id);
+            if (preferred) {
+              setSelectedGroup(preferred.id);
+              setStep(2);
+            }
+          }
+        }
       } catch (error) {
         toast.error('Failed to load groups');
       } finally {
@@ -97,6 +110,7 @@ export const CreateSessionPage = () => {
       }
     };
     fetchGroups();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
   useEffect(() => {
@@ -166,9 +180,10 @@ export const CreateSessionPage = () => {
     }
   };
 
-  const progressSteps = preselectedGroup ? [2, 3, 4] : [1, 2, 3, 4];
-  const displayStep = preselectedGroup ? step - 1 : step;
-  const totalSteps = preselectedGroup ? 3 : 4;
+  const skipGroupStep = !!preselectedGroup || (step >= 2 && !!selectedGroup && groups.length <= 1) || (step >= 2 && !!selectedGroup && selectedGroup === user?.preferred_group_id);
+  const progressSteps = skipGroupStep ? [2, 3, 4] : [1, 2, 3, 4];
+  const displayStep = skipGroupStep ? step - 1 : step;
+  const totalSteps = skipGroupStep ? 3 : 4;
 
   const canProceedStep1 = selectedGroup;
   const canProceedStep2 = dateSelectionType === 'fixed'
@@ -464,7 +479,7 @@ export const CreateSessionPage = () => {
             <div className="flex justify-between pt-4">
               <Button
                 variant="outline"
-                onClick={() => preselectedGroup ? navigate(`/groups/${preselectedGroup}`) : setStep(1)}
+                onClick={() => skipGroupStep ? (preselectedGroup ? navigate(`/groups/${preselectedGroup}`) : navigate('/sessions/create')) : setStep(1)}
                 className="rounded-full gap-2"
               >
                 <ArrowLeft className="h-4 w-4" /> Back

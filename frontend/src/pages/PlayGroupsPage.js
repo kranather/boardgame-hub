@@ -7,10 +7,10 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { toast } from 'sonner';
-import { Users, Plus, ArrowRight, UserPlus } from 'lucide-react';
+import { Users, Plus, ArrowRight, UserPlus, Star } from 'lucide-react';
 
 export const PlayGroupsPage = () => {
-  const { api } = useAuth();
+  const { api, user, updateUser } = useAuth();
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -188,7 +188,15 @@ export const PlayGroupsPage = () => {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {groups.map((group, index) => (
-            <GroupCard key={group.id} group={group} index={index} />
+            <GroupCard key={group.id} group={group} index={index} preferredGroupId={user?.preferred_group_id} onSetPreferred={async (groupId) => {
+              const newId = user?.preferred_group_id === groupId ? null : groupId;
+              try {
+                const response = await api().patch('/users/me', { preferred_group_id: newId });
+                updateUser(response.data);
+              } catch {
+                toast.error('Failed to update preferred group');
+              }
+            }} />
           ))}
         </div>
       )}
@@ -196,12 +204,13 @@ export const PlayGroupsPage = () => {
   );
 };
 
-const GroupCard = ({ group, index }) => {
+const GroupCard = ({ group, index, preferredGroupId, onSetPreferred }) => {
   const adminCount = group.members.filter(m => m.role === 'admin').length;
-  
+  const isPreferred = preferredGroupId === group.id;
+
   return (
     <Link to={`/groups/${group.id}`}>
-      <Card 
+      <Card
         className="bg-card border-border card-hover cursor-pointer h-full"
         style={{ animationDelay: `${index * 50}ms` }}
       >
@@ -210,7 +219,16 @@ const GroupCard = ({ group, index }) => {
             <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
               <Users className="h-6 w-6 text-primary" />
             </div>
-            <ArrowRight className="h-5 w-5 text-muted-foreground" />
+            <div className="flex items-center gap-1">
+              <button
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onSetPreferred(group.id); }}
+                className="p-1 rounded-full hover:bg-muted transition-colors"
+                title={isPreferred ? 'Remove preferred group' : 'Set as preferred group'}
+              >
+                <Star className={`h-5 w-5 ${isPreferred ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`} />
+              </button>
+              <ArrowRight className="h-5 w-5 text-muted-foreground" />
+            </div>
           </div>
           <CardTitle className="text-xl mt-4">{group.name}</CardTitle>
           <CardDescription>

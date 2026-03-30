@@ -30,6 +30,7 @@ class UserUpdateRequest(BaseModel):
     notification_settings: NotificationSettings| None = None
     bgg_username: str| None = None
     preferred_color: str| None = None
+    preferred_group_id: str| None = None
 
 
 class UserResponse(BaseModel):
@@ -42,4 +43,5 @@ class UserResponse(BaseModel):
     notification_settings: NotificationSettings
     bgg_username: str| None = None
     preferred_color: str| None = None
+    preferred_group_id: str| None = None
     oauth_accounts: list[OAuthAccountResponse] = []

@@ -22,6 +22,7 @@ class UserTable(Base):
     created_at:            Mapped[datetime]     = mapped_column(DateTime(timezone=True), nullable=False)
 
     preferred_color:       Mapped[str | None]   = mapped_column(Text, nullable=True)
+    preferred_group_id:    Mapped[str | None]   = mapped_column(Text, nullable=True)
 
     # Stored as JSONB — list of {"provider": "google", "email": "...", "granted_scopes": [...]}
     oauth_accounts:        Mapped[list]         = mapped_column(JSONB, nullable=False, default=list)

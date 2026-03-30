@@ -20,7 +20,7 @@ async def update_user(
 
     current_user_id = current_user.id
 
-    user_update_db = UserUpdateDb.model_validate(update_data.model_dump())
+    user_update_db = UserUpdateDb.model_validate(update_data.model_dump(exclude_unset=True))
     if update_data:
         await users_repo.update(user_id=current_user_id, update_data=user_update_db)
 

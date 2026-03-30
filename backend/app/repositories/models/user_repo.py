@@ -47,6 +47,7 @@ class UserDb(BaseModel):
     theme_preference: str
     bgg_username: str| None
     preferred_color: str| None = None
+    preferred_group_id: str| None = None
     is_email_verified: bool
     created_at: datetime
     oauth_accounts: list[OAuthAccountSchemaDb] = []
@@ -65,8 +66,9 @@ class NewUserDb(BaseModel):
     theme_preference: str| None  = None
     bgg_username: str| None  = None
     preferred_color: str| None  = None
+    preferred_group_id: str| None  = None
     is_email_verified: bool| None  = None
-    notification_settings: NotificationSettingsSchemaDb| None 
+    notification_settings: NotificationSettingsSchemaDb| None
     oauth_accounts: list[OAuthAccountSchemaDb]
     created_at: datetime = now_iso()
 
@@ -87,4 +89,5 @@ class UserUpdateDb(BaseModel):
     theme_preference: str| None  = None
     bgg_username: str| None  = None
     preferred_color: str| None  = None
+    preferred_group_id: str| None  = None
     is_email_verified: bool| None  = None
