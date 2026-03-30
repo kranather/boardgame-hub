@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
-import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 import { ScrollArea } from './ui/scroll-area';
 import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, X, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -74,12 +74,63 @@ export const Layout = ({ children }) => {
       {/* Top Navigation */}
       <header className="sticky top-0 z-50 glass border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+          <div className="flex items-center justify-between h-20 md:h-16">
+
+            {/* Left group: Burger (mobile) + Logo */}
+            <div className="flex items-center gap-2">
+
+            {/* Burger — mobile only, TOP-LEFT */}
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="md:hidden rounded-full h-12 w-12">
+                  <Menu className="h-7 w-7" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 p-0">
+                <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
+                <div className="flex items-center gap-2 p-5 border-b border-border">
+                  <Dice6 className="h-8 w-8 text-primary" />
+                  <span className="text-xl font-bold text-foreground">BoardGame Hub</span>
+                </div>
+                <nav className="p-4 space-y-1">
+                  {navItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
+                    return (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        onClick={() => setMobileMenuOpen(false)}
+                      >
+                        <Button
+                          variant="ghost"
+                          className={cn(
+                            "w-full justify-start gap-3 h-14 text-base",
+                            isActive && "bg-primary/10 text-primary"
+                          )}
+                        >
+                          <Icon className="h-6 w-6" />
+                          {item.label}
+                        </Button>
+                      </Link>
+                    );
+                  })}
+                  <Link to="/settings" onClick={() => setMobileMenuOpen(false)}>
+                    <Button variant="ghost" className="w-full justify-start gap-3 h-14 text-base">
+                      <Settings className="h-6 w-6" /> Settings
+                    </Button>
+                  </Link>
+                </nav>
+              </SheetContent>
+            </Sheet>
+
             {/* Logo */}
             <Link to="/dashboard" className="flex items-center gap-2">
               <Dice6 className="h-8 w-8 text-primary" />
               <span className="text-xl font-bold text-foreground hidden sm:inline">BoardGame Hub</span>
             </Link>
+
+            </div>{/* end left group */}
 
             {/* Desktop Navigation */}
             <nav className="hidden md:flex items-center gap-1">
@@ -88,8 +139,8 @@ export const Layout = ({ children }) => {
                 const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
                 return (
                   <Link key={item.path} to={item.path}>
-                    <Button 
-                      variant="ghost" 
+                    <Button
+                      variant="ghost"
                       className={cn(
                         "gap-2 rounded-full",
                         isActive && "bg-primary/10 text-primary"
@@ -103,7 +154,7 @@ export const Layout = ({ children }) => {
               })}
             </nav>
 
-            {/* Right Side */}
+            {/* Right Side — Notifications + User Menu */}
             <div className="flex items-center gap-2">
               {/* Notifications */}
               <DropdownMenu>
@@ -185,51 +236,8 @@ export const Layout = ({ children }) => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-
-              {/* Mobile Menu */}
-              <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-                <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon" className="md:hidden rounded-full">
-                    <Menu className="h-5 w-5" />
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="left" className="w-64 p-0">
-                  <div className="flex items-center gap-2 p-4 border-b border-border">
-                    <Dice6 className="h-8 w-8 text-primary" />
-                    <span className="text-xl font-bold text-foreground">BoardGame Hub</span>
-                  </div>
-                  <nav className="p-4 space-y-2">
-                    {navItems.map((item) => {
-                      const Icon = item.icon;
-                      const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/');
-                      return (
-                        <Link 
-                          key={item.path} 
-                          to={item.path}
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          <Button 
-                            variant="ghost" 
-                            className={cn(
-                              "w-full justify-start gap-2",
-                              isActive && "bg-primary/10 text-primary"
-                            )}
-                          >
-                            <Icon className="h-4 w-4" />
-                            {item.label}
-                          </Button>
-                        </Link>
-                      );
-                    })}
-                    <Link to="/settings" onClick={() => setMobileMenuOpen(false)}>
-                      <Button variant="ghost" className="w-full justify-start gap-2">
-                        <Settings className="h-4 w-4" /> Settings
-                      </Button>
-                    </Link>
-                  </nav>
-                </SheetContent>
-              </Sheet>
             </div>
+
           </div>
         </div>
       </header>

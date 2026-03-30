@@ -690,9 +690,19 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId]);
 
+  // Intercept Android back gesture / browser back button to close the dialog
+  useEffect(() => {
+    if (!open) return;
+    window.history.pushState({ gameDialog: true }, '');
+    const handlePopState = () => onClose();
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto p-0">
+      <DialogContent className="!w-[calc(100%-1.5rem)] sm:!w-full max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto p-0 rounded-lg">
         {/* Always-present title for screen readers */}
         <DialogTitle className="sr-only">{game?.canonical_name ?? 'Game details'}</DialogTitle>
         {loading ? (
@@ -864,6 +874,12 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
             </div>
           </div>
         )}
+        {/* Mobile close button — large tap target, hidden on desktop */}
+        <div className="sm:hidden sticky bottom-0 p-3">
+          <Button onClick={onClose} variant="outline" className="w-full h-12 text-base rounded-full bg-card">
+            Close
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );
