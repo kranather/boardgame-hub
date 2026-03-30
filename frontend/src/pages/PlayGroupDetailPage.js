@@ -142,52 +142,35 @@ export const PlayGroupDetailPage = () => {
   return (
     <div className="space-y-8 animate-fade-in" data-testid="playgroup-detail">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="space-y-3">
         <div className="flex items-center gap-4">
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             size="icon"
             onClick={() => navigate('/groups')}
-            className="rounded-full"
+            className="rounded-full shrink-0"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div>
-            {editingName ? (
-              <div className="flex items-center gap-2">
-                <Input
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleUpdateName()}
-                  onBlur={handleUpdateName}
-                  className="text-2xl font-bold h-auto py-1"
-                  autoFocus
-                />
-              </div>
-            ) : (
-              <h1 
-                className={`text-3xl font-bold text-foreground ${isAdmin ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
-                onClick={() => isAdmin && setEditingName(true)}
-              >
-                {group.name}
-              </h1>
-            )}
-            <p className="text-muted-foreground mt-1">
-              Created {format(new Date(group.created_at), 'MMMM d, yyyy')}
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-3">
-          {isAdmin && (
-            <Button
-              variant="outline"
-              className="rounded-full gap-2"
-              onClick={handleCreateInvite}
-              data-testid="create-invite-btn"
+          {editingName ? (
+            <Input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleUpdateName()}
+              onBlur={handleUpdateName}
+              className="text-2xl font-bold h-auto py-1"
+              autoFocus
+            />
+          ) : (
+            <h1
+              className={`text-3xl font-bold text-foreground truncate ${isAdmin ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
+              onClick={() => isAdmin && setEditingName(true)}
             >
-              <Link2 className="h-4 w-4" /> Invite
-            </Button>
+              {group.name}
+            </h1>
           )}
+        </div>
+        <div className="flex items-center gap-3">
           <Button
             className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
             onClick={() => navigate(`/sessions/create?group=${groupId}`)}
@@ -406,6 +389,20 @@ export const PlayGroupDetailPage = () => {
           </Card>
         </div>
       </div>
+
+      {/* Invite button — bottom, admin only */}
+      {isAdmin && (
+        <div>
+          <Button
+            variant="outline"
+            className="rounded-full gap-2"
+            onClick={handleCreateInvite}
+            data-testid="create-invite-btn"
+          >
+            <Link2 className="h-4 w-4" /> Invite
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
