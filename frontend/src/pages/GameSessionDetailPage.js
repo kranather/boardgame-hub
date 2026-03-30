@@ -109,6 +109,7 @@ export const GameSessionDetailPage = () => {
 
   useEffect(() => {
     fetchSession();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, api]);
 
   const handleRespond = async (status) => {

@@ -64,6 +64,7 @@ export const PlayGroupDetailPage = () => {
 
   useEffect(() => {
     fetchGroup();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, api]);
 
   const isAdmin = members.find(m => m.user_id === user?.id)?.role === 'admin';

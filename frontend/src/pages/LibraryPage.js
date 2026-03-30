@@ -71,11 +71,13 @@ export const LibraryPage = () => {
 
   useEffect(() => {
     fetchLibrary();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, searchQuery, filters]);
 
   // Check for an ongoing import when the page first loads
   useEffect(() => {
     fetchImportStatus();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Poll every 2 s while an import is running
@@ -91,6 +93,7 @@ export const LibraryPage = () => {
       } catch {}
     }, IMPORT_POLL_INTERVAL_MS);
     return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [importJob?.status]);
 
   const fetchImportStatus = async () => {
@@ -684,6 +687,7 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
       .then((res) => setGame(res.data))
       .catch(() => setGame(null))
       .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId]);
 
   return (

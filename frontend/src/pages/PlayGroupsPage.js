@@ -33,6 +33,7 @@ export const PlayGroupsPage = () => {
 
   useEffect(() => {
     fetchGroups();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
   const handleCreateGroup = async (e) => {

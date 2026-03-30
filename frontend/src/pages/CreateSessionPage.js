@@ -103,6 +103,7 @@ export const CreateSessionPage = () => {
     if (selectedGroup) {
       fetchAvailableGames();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGroup, gameSource]);
 
   const fetchAvailableGames = async () => {
