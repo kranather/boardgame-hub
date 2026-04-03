@@ -292,6 +292,7 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
         year_released=_get_int(year_elem),
         image_url=image_elem.text if image_elem is not None else None,
         description=description,
+        subtype=item.get("type"),
     )
 
 
@@ -334,6 +335,7 @@ def _parse_collection_item(item: ET.Element) -> BggGameData | None:
             ),
             image_url=image_elem.text if image_elem is not None else None,
             weight=weight,
+            subtype=item.get("subtype", "boardgame"),
         )
     except Exception as e:
         logger.error(f"Error parsing collection item: {e}")

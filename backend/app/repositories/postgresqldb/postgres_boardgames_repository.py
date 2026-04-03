@@ -80,6 +80,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
                 description=boardgame.description,
                 metadata_sources=[s.model_dump(mode="json") for s in boardgame.metadata_sources],
                 bgg_id=boardgame.bgg_id,
+                subtype=boardgame.subtype,
                 created_at=boardgame.created_at,
             )
             session.add(row)
@@ -105,6 +106,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
             if 'description'   in explicitly_set: row.description   = update_data.description
             if 'metadata_sources' in explicitly_set: row.metadata_sources = [s.model_dump(mode="json") for s in update_data.metadata_sources]
             if 'bgg_id'           in explicitly_set: row.bgg_id           = update_data.bgg_id
+            if 'subtype'          in explicitly_set: row.subtype          = update_data.subtype
 
     # ------------------------------------------------------------------
     # Filter / search

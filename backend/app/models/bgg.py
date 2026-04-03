@@ -42,6 +42,7 @@ class BggGameData(BaseModel):
     year_released: int | None = None
     image_url: str | None = None
     description: str | None = None
+    subtype: str | None = None
 
 
 # ==================== COLLECTION ====================

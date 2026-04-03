@@ -43,6 +43,7 @@ class BoardGameDb(BaseModel):
     description: str | None = None
     metadata_sources: List[MetadataSourceDb] = []
     bgg_id: str | None = None
+    subtype: str | None = None
     created_at: datetime
 
     @field_validator("player_count", mode="before")
@@ -73,6 +74,7 @@ class NewBoardGameDb(BaseModel):
     description: str | None = None
     metadata_sources: List[MetadataSourceDb] = []
     bgg_id: str | None = None
+    subtype: str | None = None
     created_at: datetime = now_iso()
 
 
@@ -94,6 +96,7 @@ class UpdateBoardGameDb(BaseModel):
     description: str | None = None
     metadata_sources: List[MetadataSourceDb] = []
     bgg_id: str | None = None
+    subtype: str | None = None
 
 
 class BoardGameFilter(BaseModel):

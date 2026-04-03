@@ -26,4 +26,5 @@ class BoardGameTable(Base):
     description:        Mapped[str | None]      = mapped_column(Text, nullable=True)
     metadata_sources:   Mapped[list]            = mapped_column(JSONB, nullable=False, default=list)
     bgg_id:             Mapped[str | None]      = mapped_column(String, nullable=True)
+    subtype:            Mapped[str | None]      = mapped_column(String, nullable=True)
     created_at:         Mapped[datetime]        = mapped_column(DateTime(timezone=True), nullable=False)
