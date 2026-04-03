@@ -43,6 +43,7 @@ class BggGameData(BaseModel):
     image_url: str | None = None
     description: str | None = None
     subtype: str | None = None
+    parent_bgg_id: str | None = None
 
 
 # ==================== COLLECTION ====================

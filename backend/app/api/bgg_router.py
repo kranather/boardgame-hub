@@ -275,6 +275,13 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
     if description_elem is not None and description_elem.text:
         description = description_elem.text[:500]
 
+    # For expansions, find the parent game via inbound link
+    parent_bgg_id: str | None = None
+    for link in item.findall("link[@type='boardgameexpansion']"):
+        if link.get("inbound") == "true":
+            parent_bgg_id = link.get("id")
+            break
+
     max_players = _get_int(max_players_elem)
     return BggGameData(
         bgg_id=bgg_id,
@@ -293,6 +300,7 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
         image_url=image_elem.text if image_elem is not None else None,
         description=description,
         subtype=item.get("type"),
+        parent_bgg_id=parent_bgg_id,
     )
 
 

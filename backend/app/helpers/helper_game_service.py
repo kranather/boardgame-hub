@@ -127,9 +127,13 @@ async def merge_game_metadata(
         if new_pc:
             update.player_count = new_pc
 
-        # Always take subtype from BGG as source of truth
+        # Always take subtype and parent_bgg_id from BGG as source of truth
         new_subtype = new_data.get("subtype")
         if new_subtype:
             update.subtype = new_subtype
+
+        new_parent = new_data.get("parent_bgg_id")
+        if new_parent:
+            update.parent_bgg_id = new_parent
 
     return update
