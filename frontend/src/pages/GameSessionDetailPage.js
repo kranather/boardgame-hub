@@ -168,7 +168,18 @@ export const GameSessionDetailPage = () => {
   const toggleGameOption = (id) => {
     setSelectedGameOptions(prev => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      const wasSelected = next.has(id);
+      if (wasSelected) {
+        next.delete(id);
+        // Clear expansion votes for this option when deselecting the game
+        setSelectedExpansionVotesByOption(exPrev => {
+          const updated = { ...exPrev };
+          delete updated[id];
+          return updated;
+        });
+      } else {
+        next.add(id);
+      }
       return next;
     });
   };
