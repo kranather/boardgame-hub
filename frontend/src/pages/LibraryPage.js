@@ -795,58 +795,69 @@ const GameDetailDialog = ({ gameId, open, onClose, api }) => {
                 </div>
               )}
 
-              {/* Stats: players + time */}
-              <div className="flex gap-3">
-                {game.min_players && game.max_players && (
-                  <div className="bg-secondary/40 rounded-lg px-4 py-3 text-center flex-1">
-                    <Users className="h-4 w-4 mx-auto mb-1 text-primary" />
-                    <p className="text-sm font-semibold">{game.min_players}–{game.max_players}</p>
-                    <p className="text-xs text-muted-foreground">Players</p>
-                  </div>
-                )}
-                {game.playing_time && (
+              {/* Stats: time */}
+              {game.playing_time && (
+                <div className="flex gap-3">
                   <div className="bg-secondary/40 rounded-lg px-4 py-3 text-center flex-1">
                     <Clock className="h-4 w-4 mx-auto mb-1 text-primary" />
                     <p className="text-sm font-semibold">{game.playing_time} min</p>
                     <p className="text-xs text-muted-foreground">Play time</p>
                   </div>
-                )}
-              </div>
-
-              {/* Player count suggestion */}
-              {game.min_players && game.max_players && (
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Player Suggestion</p>
-                  <div className="flex flex-wrap gap-2">
-                    {Array.from({ length: game.max_players - game.min_players + 1 }, (_, i) => game.min_players + i).map((n) => {
-                      const rec = game.player_count?.[n];
-                      let style;
-                      if (rec === 'Best') {
-                        style = 'bg-purple-500/20 border-purple-400/50 text-purple-300';
-                      } else if (rec === 'Recommended') {
-                        style = 'bg-green-500/20 border-green-400/50 text-green-300';
-                      } else if (rec === 'Not Recommended') {
-                        style = 'bg-red-500/20 border-red-400/50 text-red-300';
-                      } else {
-                        style = 'bg-secondary/40 border-border text-muted-foreground';
-                      }
-                      return (
-                        <div
-                          key={n}
-                          className={`flex items-center justify-center w-12 h-12 rounded-full border-2 ${style}`}
-                        >
-                          <span className="text-base font-bold leading-none">{n}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="flex flex-wrap gap-3 mt-2">
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-full bg-purple-400 inline-block" />Best</span>
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-full bg-green-400 inline-block" />Recommended</span>
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-full bg-red-400 inline-block" />Not Recommended</span>
-                  </div>
                 </div>
               )}
+
+              {/* Player count — segmented bar */}
+              {game.min_players && game.max_players && (() => {
+                const players = Array.from(
+                  { length: game.max_players - game.min_players + 1 },
+                  (_, i) => game.min_players + i
+                );
+                const barColor = (rec) => {
+                  if (rec === 'Best') return 'bg-purple-500';
+                  if (rec === 'Recommended') return 'bg-green-500';
+                  if (rec === 'Not Recommended') return 'bg-red-400';
+                  return 'bg-secondary/60';
+                };
+                const labelColor = (rec) => {
+                  if (rec === 'Best') return 'text-purple-300';
+                  if (rec === 'Recommended') return 'text-green-400';
+                  if (rec === 'Not Recommended') return 'text-red-400';
+                  return 'text-muted-foreground';
+                };
+                const barHeight = (rec) => {
+                  if (rec === 'Best') return 'h-7';
+                  if (rec === 'Recommended') return 'h-5';
+                  return 'h-3';
+                };
+                return (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Players</p>
+                    {/* Bar — wrapper clips all segments to rounded corners */}
+                    <div className="flex items-end gap-px">
+                      {players.map((n) => {
+                        const rec = game.player_count?.[n];
+                        return (
+                          <div key={n} className={['flex-1 transition-all', barHeight(rec), barColor(rec)].join(' ')} />
+                        );
+                      })}
+                    </div>
+                    {/* Labels — separate row, same flex layout */}
+                    <div className="flex gap-px mt-1.5">
+                      {players.map((n) => {
+                        const rec = game.player_count?.[n];
+                        return (
+                          <span key={n} className={`flex-1 text-center text-[11px] font-bold leading-none ${labelColor(rec)}`}>{n}</span>
+                        );
+                      })}
+                    </div>
+                    <div className="flex gap-3 mt-2">
+                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-purple-500 inline-block" />Best</span>
+                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-green-500 inline-block" />Recommended</span>
+                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-red-400 inline-block" />Not recommended</span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Categories */}
               {game.categories?.length > 0 && (
