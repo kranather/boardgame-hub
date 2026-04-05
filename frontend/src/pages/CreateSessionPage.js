@@ -746,7 +746,7 @@ export const CreateSessionPage = () => {
                               data-testid="fixed-game-select"
                             >
                               {expToggleBtn}
-                              <GameRichItem game={game} isOwned={game.owners?.some(o => o.is_me)} />
+                              <GameRichItem game={game} />
                               {selected && <Check className="h-4 w-4 text-primary shrink-0 self-center" />}
                             </div>
                             {expansionRows}
@@ -774,7 +774,7 @@ export const CreateSessionPage = () => {
                                 className="self-center shrink-0"
                               />
                               {expToggleBtn}
-                              <GameRichItem game={game} isOwned={game.owners?.some(o => o.is_me)} />
+                              <GameRichItem game={game} />
                             </div>
                             {expansionRows}
                           </React.Fragment>

@@ -23,12 +23,11 @@ export const ratingColor = (r) => {
  * Renders as a React fragment — must be inside a flex parent.
  *
  * Props:
- *   game         — full game object
+ *   game          — full game object
  *   acceptedCount — optional: highlights that player count in the bar (voting view)
- *   voteCount    — optional: shows a vote count badge
- *   isOwned      — optional: shows an "Owned" chip (only for current user's games)
+ *   voteCount     — optional: shows a vote count badge
  */
-const GameRichItem = ({ game, acceptedCount, voteCount, isOwned }) => {
+const GameRichItem = ({ game, acceptedCount, voteCount }) => {
   const wc = game.weight != null ? weightColor(game.weight) : null;
   const rc = game.average_rating != null ? ratingColor(game.average_rating) : null;
 
@@ -52,17 +51,12 @@ const GameRichItem = ({ game, acceptedCount, voteCount, isOwned }) => {
               <Clock className="h-3 w-3" />{game.playing_time}min
             </span>
           )}
-          {isOwned && (
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-primary/15 text-primary border border-primary/30">
-              Owned
-            </span>
-          )}
         </div>
         <PlayerCountBar game={game} activeCount={acceptedCount} compact />
       </div>
 
-      {/* Right: badges + vote count */}
-      <div className="shrink-0 flex flex-col items-end gap-1 self-center">
+      {/* Right: weight + rating badges — hidden on mobile, visible from sm up */}
+      <div className="hidden sm:flex shrink-0 flex-col items-end gap-1 self-center">
         <div className="flex items-center gap-1">
           {wc && (
             <div className="flex flex-col items-center rounded-lg px-2.5 py-1.5 min-w-[2.5rem]" style={{ backgroundColor: `${wc}22` }}>
@@ -81,6 +75,13 @@ const GameRichItem = ({ game, acceptedCount, voteCount, isOwned }) => {
           <Badge variant="secondary" className="text-xs">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
         )}
       </div>
+
+      {/* Vote count only — always visible on mobile when present */}
+      {voteCount != null && (
+        <Badge variant="secondary" className="sm:hidden shrink-0 self-center text-xs">
+          {voteCount} vote{voteCount !== 1 ? 's' : ''}
+        </Badge>
+      )}
     </>
   );
 };
