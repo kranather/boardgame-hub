@@ -38,12 +38,14 @@ class GameOptionDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
     boardgame_id: uuid.UUID
+    expansion_ids: List[uuid.UUID] = []
 
 
 class PollVoteDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
     user_id: uuid.UUID
     option_id: uuid.UUID
+    expansion_ids: List[uuid.UUID] = []
     voted_at: datetime
 
 
@@ -83,6 +85,7 @@ class GameSessionCreateDb(BaseModel):
     date_options: List[DateOptionDb] | None = None
     game_selection_type: GameSessionSelectionType
     fixed_boardgame_id: uuid.UUID | None = None
+    fixed_expansion_ids: List[uuid.UUID] = []
     game_poll: GamePollDb | None = None
     final_date: datetime | None = None
     final_boardgame_id: uuid.UUID | None = None
@@ -121,6 +124,7 @@ class GameSessionDb(BaseModel):
     date_poll: DatePollDb | None = None
     game_selection_type: GameSessionSelectionType
     fixed_boardgame_id: uuid.UUID | None = None
+    fixed_expansion_ids: List[uuid.UUID] | None = None
     game_poll: GamePollDb | None = None
     final_date: datetime | None = None
     final_boardgame_id: uuid.UUID | None = None

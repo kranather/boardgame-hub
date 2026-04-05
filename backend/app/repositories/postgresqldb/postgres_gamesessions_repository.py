@@ -103,6 +103,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
                 game_selection_type=gamesession.game_selection_type,
                 fixed_date=gamesession.fixed_date,
                 fixed_boardgame_id=gamesession.fixed_boardgame_id,
+                fixed_expansion_ids=[str(eid) for eid in gamesession.fixed_expansion_ids],
                 final_date=gamesession.final_date,
                 final_boardgame_id=gamesession.final_boardgame_id,
                 participants=[p.model_dump(mode="json") for p in gamesession.participants],
@@ -229,6 +230,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
         gamesession_id: uuid.UUID,
         user_id: uuid.UUID,
         option_id: uuid.UUID,
+        expansion_ids: list = [],
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
@@ -241,6 +243,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
             row.game_poll["votes"].append({
                 "user_id": str(user_id),
                 "option_id": str(option_id),
+                "expansion_ids": [str(eid) for eid in expansion_ids],
                 "voted_at": now_iso_str(),
             })
 

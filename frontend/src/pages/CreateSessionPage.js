@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -11,7 +11,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, X, Clock, Check, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, Minus, X, Clock, Check, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
 
@@ -84,6 +84,8 @@ export const CreateSessionPage = () => {
   const [playerFilters, setPlayerFilters] = useState([]);
   const [sortBy, setSortBy] = useState(null); // null | 'weight' | 'rating'
   const [deadline, setDeadline] = useState(null);
+  const [openExpansions, setOpenExpansions] = useState(new Set());
+  const [selectedExpansionsByGame, setSelectedExpansionsByGame] = useState({});
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -133,12 +135,22 @@ export const CreateSessionPage = () => {
     }
   };
 
-  const handleGameToggle = (gameId) => {
+  const _getGameExpansions = (game) =>
+    availableGames.filter(g => g.subtype === 'boardgameexpansion' && g.parent_bgg_id === game.bgg_id);
+
+  const handleGameToggle = (game) => {
+    const gameId = game.id;
     if (selectedGameIds.includes(gameId)) {
       setSelectedGameIds(selectedGameIds.filter(id => id !== gameId));
+      setSelectedExpansionsByGame(prev => { const n = { ...prev }; delete n[gameId]; return n; });
     } else {
       setSelectedGameIds([...selectedGameIds, gameId]);
     }
+  };
+
+  const handleFixedGameSelect = (game) => {
+    if (game.incompatible) return;
+    setFixedGameId(game.id);
   };
 
   const handleSubmit = async () => {
@@ -162,8 +174,12 @@ export const CreateSessionPage = () => {
 
       if (gameSelectionType === 'fixed' && fixedGameId) {
         payload.fixed_boardgame_id = fixedGameId;
+        payload.fixed_expansion_ids = Array.from(selectedExpansionsByGame[fixedGameId] || []);
       } else if (gameSelectionType === 'poll' && selectedGameIds.length > 0) {
-        payload.game_options = selectedGameIds;
+        payload.game_options = selectedGameIds.map(id => ({
+          boardgame_id: id,
+          expansion_ids: Array.from(selectedExpansionsByGame[id] || []),
+        }));
       }
 
       if (deadline) {
@@ -650,7 +666,14 @@ export const CreateSessionPage = () => {
                       if (rec === 'Recommended') return 'bg-green-500/20 border-green-400/50 text-green-300';
                       return 'bg-red-500/20 border-red-400/50 text-red-300';
                     };
+                    const expansionsByBggId = {};
+                    for (const g of availableGames) {
+                      if (g.subtype === 'boardgameexpansion' && g.parent_bgg_id) {
+                        (expansionsByBggId[g.parent_bgg_id] ??= []).push(g);
+                      }
+                    }
                     const filtered = availableGames.filter(g => {
+                      if (g.subtype === 'boardgameexpansion') return false;
                       if (!g.canonical_name.toLowerCase().includes(gameSearch.toLowerCase())) return false;
                       if (playerFilters.length > 0) {
                         return playerFilters.some(n => g.player_count?.[n] === 'Best');
@@ -675,6 +698,25 @@ export const CreateSessionPage = () => {
                     });
 
                     return sorted.map((game) => {
+                      const gameExpansions = expansionsByBggId[game.bgg_id] || [];
+                      const isExpOpen = openExpansions.has(game.id);
+                      const toggleExpOpen = (e) => {
+                        e.stopPropagation();
+                        setOpenExpansions(prev => {
+                          const next = new Set(prev);
+                          if (next.has(game.id)) next.delete(game.id); else next.add(game.id);
+                          return next;
+                        });
+                      };
+                      const expToggleBtn = gameExpansions.length > 0 ? (
+                        <button
+                          onClick={toggleExpOpen}
+                          className="self-center shrink-0 h-5 w-5 rounded-full border border-border flex items-center justify-center text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+                        >
+                          {isExpOpen ? <Minus className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                        </button>
+                      ) : null;
+
                       const pcEntries = game.player_count
                         ? Object.entries(game.player_count).sort((a, b) => Number(a[0]) - Number(b[0]))
                         : [];
@@ -743,57 +785,96 @@ export const CreateSessionPage = () => {
                         </div>
                       );
 
+                      const expansionRows = isExpOpen ? gameExpansions.map(exp => {
+                        const expChecked = (selectedExpansionsByGame[game.id] || new Set()).has(exp.id);
+                        const toggleExp = () => {
+                          setSelectedExpansionsByGame(prev => {
+                            const set = new Set(prev[game.id] || []);
+                            if (set.has(exp.id)) set.delete(exp.id); else set.add(exp.id);
+                            return { ...prev, [game.id]: set };
+                          });
+                        };
+                        return (
+                          <div
+                            key={exp.id}
+                            onClick={(e) => { e.stopPropagation(); toggleExp(); }}
+                            className={cn(
+                              "ml-8 flex items-center gap-3 p-2 rounded-lg border transition-colors cursor-pointer",
+                              expChecked ? "border-primary/50 bg-primary/5" : "border-border hover:bg-secondary/50"
+                            )}
+                          >
+                            <Checkbox
+                              checked={expChecked}
+                              onCheckedChange={toggleExp}
+                              onClick={(e) => e.stopPropagation()}
+                              className="self-center shrink-0"
+                            />
+                            {exp.image_url
+                              ? <img src={exp.image_url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
+                              : <div className="h-8 w-8 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-4 w-4 text-muted-foreground" /></div>
+                            }
+                            <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{exp.canonical_name}</p>
+                          </div>
+                        );
+                      }) : null;
+
                       if (gameSelectionType === 'fixed') {
                         const selected = fixedGameId === game.id;
                         return (
-                          <div
-                            key={game.id}
-                            onClick={() => !game.incompatible && setFixedGameId(game.id)}
-                            className={cn(
-                              "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
-                              game.incompatible
-                                ? "border-border opacity-40 cursor-not-allowed"
-                                : selected
-                                  ? "border-primary bg-primary/10 cursor-pointer"
-                                  : "border-border hover:bg-secondary/50 cursor-pointer"
-                            )}
-                            data-testid="fixed-game-select"
-                          >
-                            {thumbnail}
-                            {infoCol}
-                            <div className="shrink-0 flex flex-col items-end gap-1 self-center">
-                              {badges}
-                              {selected && <Check className="h-4 w-4 text-primary" />}
+                          <React.Fragment key={game.id}>
+                            <div
+                              onClick={() => handleFixedGameSelect(game)}
+                              className={cn(
+                                "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                                game.incompatible
+                                  ? "border-border opacity-40 cursor-not-allowed"
+                                  : selected
+                                    ? "border-primary bg-primary/10 cursor-pointer"
+                                    : "border-border hover:bg-secondary/50 cursor-pointer"
+                              )}
+                              data-testid="fixed-game-select"
+                            >
+                              {expToggleBtn}
+                              {thumbnail}
+                              {infoCol}
+                              <div className="shrink-0 flex flex-col items-end gap-1 self-center">
+                                {badges}
+                                {selected && <Check className="h-4 w-4 text-primary" />}
+                              </div>
                             </div>
-                          </div>
+                            {expansionRows}
+                          </React.Fragment>
                         );
                       } else {
                         const selected = selectedGameIds.includes(game.id);
                         return (
-                          <div
-                            key={game.id}
-                            onClick={() => !game.incompatible && handleGameToggle(game.id)}
-                            className={cn(
-                              "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
-                              game.incompatible
-                                ? "border-border opacity-40 cursor-not-allowed"
-                                : selected
-                                  ? "border-primary bg-primary/10 cursor-pointer"
-                                  : "border-border hover:bg-secondary/50 cursor-pointer"
-                            )}
-                          >
-                            <Checkbox
-                              checked={selected}
-                              onCheckedChange={() => !game.incompatible && handleGameToggle(game.id)}
-                              onClick={(e) => e.stopPropagation()}
-                              className="self-center shrink-0"
-                            />
-                            {thumbnail}
-                            {infoCol}
-                            <div className="shrink-0 flex items-center self-center">
-                              {badges}
+                          <React.Fragment key={game.id}>
+                            <div
+                              onClick={() => !game.incompatible && handleGameToggle(game)}
+                              className={cn(
+                                "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                                game.incompatible
+                                  ? "border-border opacity-40 cursor-not-allowed"
+                                  : selected
+                                    ? "border-primary bg-primary/10 cursor-pointer"
+                                    : "border-border hover:bg-secondary/50 cursor-pointer"
+                              )}
+                            >
+                              <Checkbox
+                                checked={selected}
+                                onCheckedChange={() => !game.incompatible && handleGameToggle(game)}
+                                onClick={(e) => e.stopPropagation()}
+                                className="self-center shrink-0"
+                              />
+                              {expToggleBtn}
+                              {thumbnail}
+                              {infoCol}
+                              <div className="shrink-0 flex items-center self-center">
+                                {badges}
+                              </div>
                             </div>
-                          </div>
+                            {expansionRows}
+                          </React.Fragment>
                         );
                       }
                     });

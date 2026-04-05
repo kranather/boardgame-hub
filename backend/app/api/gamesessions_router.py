@@ -191,7 +191,11 @@ async def create_gamesession(
             id=generate_uuid(),
             poll_type="boardgame",
             options=[
-                GameOptionDb(id=generate_uuid(), boardgame_id=uuid.UUID(opt))
+                GameOptionDb(
+                    id=generate_uuid(),
+                    boardgame_id=uuid.UUID(opt.boardgame_id),
+                    expansion_ids=[uuid.UUID(eid) for eid in opt.expansion_ids],
+                )
                 for opt in data.game_options
             ],
         )
@@ -221,6 +225,7 @@ async def create_gamesession(
         game_poll=game_poll,
         game_selection_type=game_selection_type,
         fixed_boardgame_id=fixed_boardgame_id,
+        fixed_expansion_ids=[uuid.UUID(eid) for eid in data.fixed_expansion_ids],
         final_date=(
             data.fixed_date
             if date_selection_type == GameSessionSelectionType.FIXED and data.fixed_date
@@ -383,8 +388,9 @@ async def vote_game(
 
     # Add new votes
     for option_id in vote.option_ids:
+        expansion_ids = (vote.expansion_votes or {}).get(str(option_id), [])
         await gamesessions_repo.add_session_game_vote(
-            session_id, current_user_id_uuid, option_id
+            session_id, current_user_id_uuid, option_id, expansion_ids
         )
 
     await check_and_close_session(session_id, gamesessions_repo)

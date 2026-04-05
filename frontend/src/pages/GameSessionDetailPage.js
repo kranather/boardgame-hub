@@ -39,6 +39,7 @@ export const GameSessionDetailPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDateOptions, setSelectedDateOptions] = useState(new Set());
   const [selectedGameOptions, setSelectedGameOptions] = useState(new Set());
+  const [selectedExpansionVotesByOption, setSelectedExpansionVotesByOption] = useState({});
   const [voting, setVoting] = useState(false);
 
   const fetchSession = async () => {
@@ -63,13 +64,19 @@ export const GameSessionDetailPage = () => {
       );
       setParticipants(participantDetails);
       
-      // Fetch game details if needed
+      // Fetch game details if needed (base games + expansions)
       const gameIds = [];
       if (sessionRes.data.fixed_boardgame_id) {
         gameIds.push(sessionRes.data.fixed_boardgame_id);
       }
+      if (sessionRes.data.fixed_expansion_ids) {
+        sessionRes.data.fixed_expansion_ids.forEach(eid => gameIds.push(eid));
+      }
       if (sessionRes.data.game_poll?.options) {
-        sessionRes.data.game_poll.options.forEach(o => gameIds.push(o.boardgame_id));
+        sessionRes.data.game_poll.options.forEach(o => {
+          gameIds.push(o.boardgame_id);
+          (o.expansion_ids || []).forEach(eid => gameIds.push(eid));
+        });
       }
       if (sessionRes.data.final_boardgame_id) {
         gameIds.push(sessionRes.data.final_boardgame_id);
@@ -98,6 +105,13 @@ export const GameSessionDetailPage = () => {
       if (sessionRes.data.game_poll?.votes) {
         const userVotes = sessionRes.data.game_poll.votes.filter(v => v.user_id === currentUserId);
         setSelectedGameOptions(new Set(userVotes.map(v => v.option_id)));
+        const expansionVotesInit = {};
+        userVotes.forEach(v => {
+          if (v.expansion_ids?.length > 0) {
+            expansionVotesInit[v.option_id] = new Set(v.expansion_ids);
+          }
+        });
+        setSelectedExpansionVotesByOption(expansionVotesInit);
       }
     } catch (error) {
       toast.error('Failed to load session');
@@ -140,7 +154,15 @@ export const GameSessionDetailPage = () => {
     if (selectedGameOptions.size === 0) return;
     setVoting(true);
     try {
-      await api().post(`/gamesessions/${sessionId}/vote/game`, { option_ids: [...selectedGameOptions] });
+      const expansionVotes = {};
+      [...selectedGameOptions].forEach(optId => {
+        const exps = selectedExpansionVotesByOption[optId];
+        if (exps?.size > 0) expansionVotes[optId] = [...exps];
+      });
+      await api().post(`/gamesessions/${sessionId}/vote/game`, {
+        option_ids: [...selectedGameOptions],
+        ...(Object.keys(expansionVotes).length > 0 && { expansion_votes: expansionVotes }),
+      });
       toast.success('Vote recorded!');
       fetchSession();
     } catch (error) {
@@ -163,6 +185,21 @@ export const GameSessionDetailPage = () => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
+    });
+  };
+
+  const toggleExpansionVote = (optionId, expansionId) => {
+    // Selecting an expansion auto-selects the parent game option
+    setSelectedGameOptions(prev => {
+      if (prev.has(optionId)) return prev;
+      const next = new Set(prev);
+      next.add(optionId);
+      return next;
+    });
+    setSelectedExpansionVotesByOption(prev => {
+      const set = new Set(prev[optionId] || []);
+      if (set.has(expansionId)) set.delete(expansionId); else set.add(expansionId);
+      return { ...prev, [optionId]: set };
     });
   };
 
@@ -387,17 +424,37 @@ export const GameSessionDetailPage = () => {
             </CardHeader>
             <CardContent>
               {session.game_selection_type === 'fixed' ? (
-                session.status === 'voting' && session.fixed_boardgame_id && games[session.fixed_boardgame_id] ? (
-                  <GameRichItem game={games[session.fixed_boardgame_id]} acceptedCount={acceptedCount} />
-                ) : (
-                  <div className="p-4 rounded-lg bg-secondary/50">
-                    <p className="font-medium text-foreground">
-                      {session.fixed_boardgame_id && games[session.fixed_boardgame_id]
-                        ? games[session.fixed_boardgame_id].canonical_name
-                        : 'No game selected'}
-                    </p>
-                  </div>
-                )
+                <>
+                  {session.status === 'voting' && session.fixed_boardgame_id && games[session.fixed_boardgame_id] ? (
+                    <GameRichItem game={games[session.fixed_boardgame_id]} acceptedCount={acceptedCount} />
+                  ) : (
+                    <div className="p-4 rounded-lg bg-secondary/50">
+                      <p className="font-medium text-foreground">
+                        {session.fixed_boardgame_id && games[session.fixed_boardgame_id]
+                          ? games[session.fixed_boardgame_id].canonical_name
+                          : 'No game selected'}
+                      </p>
+                    </div>
+                  )}
+                  {session.fixed_expansion_ids?.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {session.fixed_expansion_ids.map(eid => {
+                        const exp = games[eid];
+                        if (!exp) return null;
+                        return (
+                          <div key={eid} className="ml-6 flex items-center gap-3 p-2 rounded-lg border border-primary/30 bg-primary/5">
+                            <Checkbox checked disabled className="self-center shrink-0" />
+                            {exp.image_url
+                              ? <img src={exp.image_url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
+                              : <div className="h-8 w-8 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-4 w-4 text-muted-foreground" /></div>
+                            }
+                            <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{exp.canonical_name}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
               ) : session.game_poll ? (
                 <div className="space-y-4">
                   <div className="space-y-2">
@@ -406,52 +463,91 @@ export const GameSessionDetailPage = () => {
                       const voteCount = session.game_poll.votes.filter(v => v.option_id === option.id).length;
                       const checked = selectedGameOptions.has(option.id);
 
+                      const expansionSubList = (option.expansion_ids || []).length > 0 ? (
+                        <div className="mt-1 space-y-1">
+                          {(option.expansion_ids || []).map(eid => {
+                            const exp = games[eid];
+                            if (!exp) return null;
+                            const expChecked = (selectedExpansionVotesByOption[option.id] || new Set()).has(eid);
+                            return (
+                              <div
+                                key={eid}
+                                onClick={() => canVote && toggleExpansionVote(option.id, eid)}
+                                className={cn(
+                                  "ml-6 flex items-center gap-3 p-2 rounded-lg border transition-colors",
+                                  canVote ? "cursor-pointer" : "cursor-default",
+                                  expChecked ? "border-primary/50 bg-primary/5" : "border-border hover:bg-secondary/50"
+                                )}
+                              >
+                                <Checkbox
+                                  checked={expChecked}
+                                  onCheckedChange={() => canVote && toggleExpansionVote(option.id, eid)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  disabled={!canVote}
+                                  className="self-center shrink-0"
+                                />
+                                {exp.image_url
+                                  ? <img src={exp.image_url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
+                                  : <div className="h-8 w-8 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-4 w-4 text-muted-foreground" /></div>
+                                }
+                                <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{exp.canonical_name}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : null;
+
                       if (session.status === 'voting' && game) {
                         return (
-                          <div
-                            key={option.id}
-                            onClick={() => canVote && toggleGameOption(option.id)}
-                            className={cn(
-                              "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
-                              canVote
-                                ? checked
-                                  ? "border-primary bg-primary/10 cursor-pointer"
-                                  : "border-border hover:bg-secondary/50 cursor-pointer"
-                                : "border-border cursor-default"
-                            )}
-                          >
-                            {canVote && (
-                              <Checkbox
-                                checked={checked}
-                                onCheckedChange={() => toggleGameOption(option.id)}
-                                onClick={(e) => e.stopPropagation()}
-                                className="self-center shrink-0"
-                              />
-                            )}
-                            <GameRichItem game={game} acceptedCount={acceptedCount} voteCount={voteCount} />
+                          <div key={option.id}>
+                            <div
+                              onClick={() => canVote && toggleGameOption(option.id)}
+                              className={cn(
+                                "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                                canVote
+                                  ? checked
+                                    ? "border-primary bg-primary/10 cursor-pointer"
+                                    : "border-border hover:bg-secondary/50 cursor-pointer"
+                                  : "border-border cursor-default"
+                              )}
+                            >
+                              {canVote && (
+                                <Checkbox
+                                  checked={checked}
+                                  onCheckedChange={() => toggleGameOption(option.id)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="self-center shrink-0"
+                                />
+                              )}
+                              <GameRichItem game={game} acceptedCount={acceptedCount} voteCount={voteCount} />
+                            </div>
+                            {expansionSubList}
                           </div>
                         );
                       }
 
                       return (
-                        <div key={option.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
-                          <div className="flex items-center gap-3">
-                            <Checkbox
-                              id={`game-${option.id}`}
-                              checked={checked}
-                              onCheckedChange={() => canVote && toggleGameOption(option.id)}
-                              disabled={!canVote}
-                            />
-                            <Label htmlFor={`game-${option.id}`} className="cursor-pointer">
-                              {game?.canonical_name || 'Unknown Game'}
-                              {game?.playing_time && (
-                                <span className="text-muted-foreground ml-2">
-                                  ({game.playing_time} min)
-                                </span>
-                              )}
-                            </Label>
+                        <div key={option.id}>
+                          <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
+                            <div className="flex items-center gap-3">
+                              <Checkbox
+                                id={`game-${option.id}`}
+                                checked={checked}
+                                onCheckedChange={() => canVote && toggleGameOption(option.id)}
+                                disabled={!canVote}
+                              />
+                              <Label htmlFor={`game-${option.id}`} className="cursor-pointer">
+                                {game?.canonical_name || 'Unknown Game'}
+                                {game?.playing_time && (
+                                  <span className="text-muted-foreground ml-2">
+                                    ({game.playing_time} min)
+                                  </span>
+                                )}
+                              </Label>
+                            </div>
+                            <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
                           </div>
-                          <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
+                          {expansionSubList}
                         </div>
                       );
                     })}

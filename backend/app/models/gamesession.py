@@ -1,6 +1,6 @@
 # GameSession Models
 from datetime import datetime, time as Time
-from typing import List, Literal
+from typing import Dict, List, Literal
 import uuid
 from pydantic import BaseModel, ConfigDict
 
@@ -11,13 +11,20 @@ class PollVote(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
     user_id: uuid.UUID
     option_id: uuid.UUID
+    expansion_ids: List[uuid.UUID] = []
     voted_at: datetime
+
+
+class GameOptionRequest(BaseModel):
+    boardgame_id: str
+    expansion_ids: List[str] = []
 
 
 class GameOption(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID | None = None
     boardgame_id: uuid.UUID
+    expansion_ids: List[uuid.UUID] = []
     
 class DateOption(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
@@ -53,7 +60,8 @@ class GameSessionCreateRequest(BaseModel):
     date_options: List[DateOption]| None = None
     game_selection_type: Literal["fixed", "poll"]
     fixed_boardgame_id: uuid.UUID| None = None
-    game_options: List[str]| None = None  # List of board game IDs
+    fixed_expansion_ids: List[str] = []
+    game_options: List[GameOptionRequest]| None = None
     deadline: datetime| None = None
     game_source: Literal["creator", "group"] = "creator"
 
@@ -71,6 +79,7 @@ class GameSessionResponse(BaseModel):
     date_poll: DatePoll| None = None
     game_selection_type: str
     fixed_boardgame_id: uuid.UUID| None = None
+    fixed_expansion_ids: List[uuid.UUID] | None = None
     game_poll: GamePoll| None = None
     final_date: datetime| None = None
     final_boardgame_id: uuid.UUID| None = None
@@ -83,6 +92,7 @@ class GameSessionUpdate(BaseModel):
 
 class VoteRequest(BaseModel):
     option_ids: List[uuid.UUID]
+    expansion_votes: Dict[str, List[uuid.UUID]] | None = None
 
 
 class ParticipantResponse(BaseModel):
