@@ -11,7 +11,8 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, Minus, X, Clock, Check, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, Minus, X, Check, Search } from 'lucide-react';
+import GameRichItem from '../components/GameRichItem';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
 
@@ -41,21 +42,6 @@ const getNextWeek = () => {
   });
 };
 
-const weightColor = (w) => {
-  if (w <= 2) return '#4ade80'; // green-400
-  if (w <= 3) return '#facc15'; // yellow-400
-  return '#f87171';             // red-400
-};
-
-const ratingColor = (r) => {
-  const floor = Math.min(10, Math.max(1, Math.floor(r)));
-  const map = {
-    10: '#249563', 9: '#249563', 8: '#2fc482', 7: '#1d8acd',
-    6: '#5369a2', 5: '#5369a2', 4: '#df4751', 3: '#df4751',
-    2: '#db303b', 1: '#db303b',
-  };
-  return map[floor] ?? '#5369a2';
-};
 
 export const CreateSessionPage = () => {
   const navigate = useNavigate();
@@ -661,11 +647,6 @@ export const CreateSessionPage = () => {
                 {/* ── Game list ── */}
                 <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
                   {(() => {
-                    const pcStyle = (rec) => {
-                      if (rec === 'Best') return 'bg-purple-500/20 border-purple-400/50 text-purple-300';
-                      if (rec === 'Recommended') return 'bg-green-500/20 border-green-400/50 text-green-300';
-                      return 'bg-red-500/20 border-red-400/50 text-red-300';
-                    };
                     const expansionsByBggId = {};
                     for (const g of availableGames) {
                       if (g.subtype === 'boardgameexpansion' && g.parent_bgg_id) {
@@ -717,73 +698,6 @@ export const CreateSessionPage = () => {
                         </button>
                       ) : null;
 
-                      const pcEntries = game.player_count
-                        ? Object.entries(game.player_count).sort((a, b) => Number(a[0]) - Number(b[0]))
-                        : [];
-                      const ownerChips = game.owners?.map(o => (
-                        <span
-                          key={o.user_id}
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
-                          style={{
-                            backgroundColor: o.preferred_color ? `${o.preferred_color}33` : 'hsl(var(--secondary))',
-                            color: o.preferred_color ?? 'hsl(var(--muted-foreground))',
-                            border: `1px solid ${o.preferred_color ? `${o.preferred_color}66` : 'hsl(var(--border))'}`,
-                          }}
-                        >
-                          {o.is_me ? 'Owned' : `@${o.nickname}`}
-                        </span>
-                      ));
-                      const badges = (
-                        <div className="flex items-center gap-1">
-                          {game.weight != null && (() => {
-                            const wc = weightColor(game.weight);
-                            return (
-                              <div className="flex flex-col items-center rounded-lg px-2.5 py-1.5 min-w-[2.5rem]" style={{ backgroundColor: `${wc}22` }}>
-                                <span className="text-base font-bold leading-none" style={{ color: wc }}>{game.weight.toFixed(1)}</span>
-                                <span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${wc}99` }}>Weight</span>
-                              </div>
-                            );
-                          })()}
-                          {game.average_rating != null && (() => {
-                            const rc = ratingColor(game.average_rating);
-                            return (
-                              <div className="flex flex-col items-center rounded-lg px-2.5 py-1.5 min-w-[2.5rem]" style={{ backgroundColor: `${rc}22` }}>
-                                <span className="text-base font-bold leading-none" style={{ color: rc }}>{game.average_rating.toFixed(1)}</span>
-                                <span className="text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${rc}99` }}>Avg.Rat.</span>
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      );
-                      const thumbnail = game.image_url ? (
-                        <img src={game.image_url} alt="" className="h-10 w-10 rounded object-cover shrink-0 self-center" />
-                      ) : (
-                        <div className="h-10 w-10 rounded bg-secondary flex items-center justify-center shrink-0 self-center">
-                          <Dice6 className="h-5 w-5 text-muted-foreground" />
-                        </div>
-                      );
-                      const infoCol = (
-                        <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-medium text-foreground text-sm leading-tight">{game.canonical_name}</p>
-                            {game.playing_time && (
-                              <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-                                <Clock className="h-3 w-3" />{game.playing_time}min
-                              </span>
-                            )}
-                            {ownerChips}
-                          </div>
-                          {pcEntries.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {pcEntries.map(([n, rec]) => (
-                                <span key={n} className={cn("h-5 w-5 rounded-full text-[10px] font-semibold flex items-center justify-center border", pcStyle(rec))}>
-                                  {n}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
 
                       const expansionRows = isExpOpen ? gameExpansions.map(exp => {
                         const expChecked = (selectedExpansionsByGame[game.id] || new Set()).has(exp.id);
@@ -835,12 +749,8 @@ export const CreateSessionPage = () => {
                               data-testid="fixed-game-select"
                             >
                               {expToggleBtn}
-                              {thumbnail}
-                              {infoCol}
-                              <div className="shrink-0 flex flex-col items-end gap-1 self-center">
-                                {badges}
-                                {selected && <Check className="h-4 w-4 text-primary" />}
-                              </div>
+                              <GameRichItem game={game} isOwned={game.owners?.some(o => o.is_me)} />
+                              {selected && <Check className="h-4 w-4 text-primary shrink-0 self-center" />}
                             </div>
                             {expansionRows}
                           </React.Fragment>
@@ -867,11 +777,7 @@ export const CreateSessionPage = () => {
                                 className="self-center shrink-0"
                               />
                               {expToggleBtn}
-                              {thumbnail}
-                              {infoCol}
-                              <div className="shrink-0 flex items-center self-center">
-                                {badges}
-                              </div>
+                              <GameRichItem game={game} isOwned={game.owners?.some(o => o.is_me)} />
                             </div>
                             {expansionRows}
                           </React.Fragment>
