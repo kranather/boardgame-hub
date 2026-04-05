@@ -43,6 +43,16 @@ const getNextWeek = () => {
 };
 
 
+const getWeekStartsOn = () => {
+  try {
+    const firstDay = new Intl.Locale(navigator.language).weekInfo?.firstDay ?? 1;
+    return firstDay === 7 ? 0 : firstDay;
+  } catch {
+    return 1;
+  }
+};
+const WEEK_STARTS_ON = getWeekStartsOn();
+
 export const CreateSessionPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -347,6 +357,7 @@ export const CreateSessionPage = () => {
                   mode="single"
                   selected={fixedDate}
                   onSelect={setFixedDate}
+                  weekStartsOn={WEEK_STARTS_ON}
                   disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
                   className="rounded-lg border border-border w-full"
                   classNames={{
@@ -418,6 +429,7 @@ export const CreateSessionPage = () => {
                   mode="multiple"
                   selected={selectedDates}
                   onSelect={setSelectedDates}
+                  weekStartsOn={WEEK_STARTS_ON}
                   disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
                   className="rounded-lg border border-border w-full"
                   classNames={{
@@ -859,6 +871,7 @@ export const CreateSessionPage = () => {
                 mode="single"
                 selected={deadline}
                 onSelect={setDeadline}
+                weekStartsOn={WEEK_STARTS_ON}
                 disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
                 className="rounded-lg border border-border w-full"
                 classNames={{
