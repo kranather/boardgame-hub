@@ -567,18 +567,10 @@ export const CreateSessionPage = () => {
               </div>
             ) : (
               <div className="space-y-3">
-                {/* ── Shared 3-column header ── */}
-                <div className="flex items-center gap-20 flex-wrap">
-                  {/* Col 1: label */}
-                  <span className="text-sm font-medium text-foreground shrink-0">
-                    {gameSelectionType === 'poll'
-                      ? `Select Games${selectedGameIds.length > 0 ? ` (${selectedGameIds.length})` : ''}`
-                      : 'Select Game'}
-                  </span>
-
-                  {/* Col 2: Best-in filters */}
+                {/* ── Filters row: Best-in + Sort ── */}
+                <div className="flex items-center gap-2">
                   {groupSize > 0 && (
-                    <div className="flex items-center gap-1.5 flex-wrap flex-1">
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
                       <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">Best in</span>
                       {Array.from({ length: groupSize }, (_, i) => i + 1).map(n => {
                         const active = playerFilters.includes(n);
@@ -590,7 +582,7 @@ export const CreateSessionPage = () => {
                               active ? playerFilters.filter(x => x !== n) : [...playerFilters, n]
                             )}
                             className={cn(
-                              "h-10 w-10 rounded-full text-sm font-semibold border transition-colors shrink-0",
+                              "h-7 w-7 rounded-full text-xs font-semibold border transition-colors shrink-0",
                               active
                                 ? "bg-purple-500/30 border-purple-400 text-purple-300"
                                 : "border-border text-muted-foreground hover:border-purple-400/50 hover:text-foreground"
@@ -602,8 +594,6 @@ export const CreateSessionPage = () => {
                       })}
                     </div>
                   )}
-
-                  {/* Col 3: Sort toggles */}
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                     <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sort:</span>
                     <button
@@ -633,15 +623,22 @@ export const CreateSessionPage = () => {
                   </div>
                 </div>
 
-                {/* ── Shared search ── */}
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search games..."
-                    value={gameSearch}
-                    onChange={(e) => setGameSearch(e.target.value)}
-                    className="pl-9"
-                  />
+                {/* ── Label + Search ── */}
+                <div className="space-y-1.5">
+                  <span className="text-sm font-medium text-foreground">
+                    {gameSelectionType === 'poll'
+                      ? `Select Games${selectedGameIds.length > 0 ? ` (${selectedGameIds.length})` : ''}`
+                      : 'Select Game'}
+                  </span>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search games..."
+                      value={gameSearch}
+                      onChange={(e) => setGameSearch(e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
                 </div>
 
                 {/* ── Game list ── */}
