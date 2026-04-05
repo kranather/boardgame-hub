@@ -221,7 +221,7 @@ export const LibraryPage = () => {
         <div>
           <h1 className="text-3xl font-bold text-foreground">My Library</h1>
           <p className="text-muted-foreground mt-1">
-            {games.length} game{games.length !== 1 ? 's' : ''} in your collection
+            {games.filter(g => !g.subtype || g.subtype === 'boardgame').length} game{games.filter(g => !g.subtype || g.subtype === 'boardgame').length !== 1 ? 's' : ''} in your collection
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -543,37 +543,74 @@ export const LibraryPage = () => {
       </div>
 
       {/* Games Grid */}
-      {games.length === 0 ? (
-        <Card className="bg-card border-border">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Dice6 className="h-16 w-16 text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold text-foreground mb-2">No Games Yet</h3>
-            <p className="text-muted-foreground text-center max-w-md mb-6">
-              Add games to your library manually or import from BoardGameGeek.
-            </p>
-            <div className="flex gap-3">
-              <Button variant="outline" className="rounded-full" onClick={() => setImportDialogOpen(true)}>
-                <Import className="h-4 w-4 mr-2" /> Import from BGG
-              </Button>
-              {/* <Button className="rounded-full" onClick={() => setAddDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Add Manually
-              </Button> */}
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {games.map((game, index) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              index={index}
-              onRemove={() => handleRemoveFromLibrary(game.id)}
-              onSelect={() => setSelectedGameId(game.id)}
-            />
-          ))}
-        </div>
-      )}
+      {(() => {
+        const baseGames = games.filter(g => !g.subtype || g.subtype === 'boardgame');
+        const expansions = games.filter(g => g.subtype === 'boardgameexpansion');
+
+        if (games.length === 0) {
+          return (
+            <Card className="bg-card border-border">
+              <CardContent className="flex flex-col items-center justify-center py-16">
+                <Dice6 className="h-16 w-16 text-muted-foreground mb-4" />
+                <h3 className="text-xl font-semibold text-foreground mb-2">No Games Yet</h3>
+                <p className="text-muted-foreground text-center max-w-md mb-6">
+                  Add games to your library manually or import from BoardGameGeek.
+                </p>
+                <div className="flex gap-3">
+                  <Button variant="outline" className="rounded-full" onClick={() => setImportDialogOpen(true)}>
+                    <Import className="h-4 w-4 mr-2" /> Import from BGG
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        }
+
+        return (
+          <div className="space-y-8">
+            {/* Boardgames section */}
+            {baseGames.length > 0 && (
+              <div>
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {baseGames.map((game, index) => (
+                    <GameCard
+                      key={game.id}
+                      game={game}
+                      index={index}
+                      onRemove={() => handleRemoveFromLibrary(game.id)}
+                      onSelect={() => setSelectedGameId(game.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Expansions section */}
+            {expansions.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                    Expansions
+                  </h2>
+                  <span className="text-xs text-muted-foreground/60">({expansions.length})</span>
+                </div>
+                <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-3">
+                  {expansions.map((game, index) => (
+                    <GameCard
+                      key={game.id}
+                      game={game}
+                      index={index}
+                      small
+                      onRemove={() => handleRemoveFromLibrary(game.id)}
+                      onSelect={() => setSelectedGameId(game.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {selectedGameId && (
         <GameDetailDialog
@@ -587,7 +624,7 @@ export const LibraryPage = () => {
   );
 };
 
-const GameCard = ({ game, index, onRemove, onSelect }) => {
+const GameCard = ({ game, index, onRemove, onSelect, small = false }) => {
   return (
     <Card
       className="bg-card border-border card-hover group relative overflow-hidden cursor-pointer"
@@ -604,44 +641,48 @@ const GameCard = ({ game, index, onRemove, onSelect }) => {
         </div>
       ) : (
         <div className="aspect-square bg-secondary/50 flex items-center justify-center">
-          <Dice6 className="h-12 w-12 text-muted-foreground" />
+          <Dice6 className={small ? "h-8 w-8 text-muted-foreground" : "h-12 w-12 text-muted-foreground"} />
         </div>
       )}
-      <CardContent className="p-3">
-        <p className="font-medium text-foreground text-sm truncate" title={game.canonical_name}>
+      <CardContent className={small ? "p-2" : "p-3"}>
+        <p className={`font-medium text-foreground truncate ${small ? 'text-xs' : 'text-sm'}`} title={game.canonical_name}>
           {game.canonical_name}
         </p>
-        {game.year_released && (
+        {!small && game.year_released && (
           <p className="text-xs text-muted-foreground">({game.year_released})</p>
         )}
-        <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
-          {game.min_players && game.max_players && (
-            <span className="flex items-center gap-1">
-              <Users className="h-3 w-3" />
-              {game.min_players}-{game.max_players}
-            </span>
-          )}
-          {game.playing_time && (
-            <span className="flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              {game.playing_time}m
-            </span>
-          )}
-          {game.weight && (
-            <span className="flex items-center gap-1">
-              <Star className="h-3 w-3" />
-              {game.weight.toFixed(1)}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-1 mt-2">
-          {game.categories?.slice(0, 2).map((cat, i) => (
-            <Badge key={i} variant="outline" className="text-xs py-0">{cat}</Badge>
-          ))}
-          {game.bgg_id && (
-            <Badge variant="secondary" className="text-xs py-0">BGG</Badge>
-          )}
-        </div>
+        {!small && (
+          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
+            {game.min_players && game.max_players && (
+              <span className="flex items-center gap-1">
+                <Users className="h-3 w-3" />
+                {game.min_players}-{game.max_players}
+              </span>
+            )}
+            {game.playing_time && (
+              <span className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {game.playing_time}m
+              </span>
+            )}
+            {game.weight && (
+              <span className="flex items-center gap-1">
+                <Star className="h-3 w-3" />
+                {game.weight.toFixed(1)}
+              </span>
+            )}
+          </div>
+        )}
+        {!small && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {game.categories?.slice(0, 2).map((cat, i) => (
+              <Badge key={i} variant="outline" className="text-xs py-0">{cat}</Badge>
+            ))}
+            {game.bgg_id && (
+              <Badge variant="secondary" className="text-xs py-0">BGG</Badge>
+            )}
+          </div>
+        )}
       </CardContent>
       <Button
         variant="ghost"

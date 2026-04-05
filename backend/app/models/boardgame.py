@@ -44,6 +44,8 @@ class BoardGameResponse(BaseModel):
     description: str| None = None
     metadata_sources: List[MetadataSource] = []
     bgg_id: str| None = None
+    subtype: str| None = None
+    parent_bgg_id: str| None = None
 
 
 class UserBoardGameEntry(BaseModel):
