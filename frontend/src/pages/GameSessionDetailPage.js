@@ -298,7 +298,7 @@ export const GameSessionDetailPage = () => {
 
       <div className="grid lg:grid-cols-3 gap-6">
         {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-6 min-w-0">
           {/* Final Details (if closed) */}
           {session.status === 'closed' && (
             <Card className="bg-card border-border border-green-500/30">
@@ -363,7 +363,7 @@ export const GameSessionDetailPage = () => {
                       const checked = selectedDateOptions.has(option.id);
                       return (
                         <div key={option.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 min-w-0 overflow-hidden">
                             <Checkbox
                               id={`date-${option.id}`}
                               checked={checked}
@@ -514,7 +514,7 @@ export const GameSessionDetailPage = () => {
                       return (
                         <div key={option.id}>
                           <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-3 min-w-0 overflow-hidden">
                               <Checkbox
                                 id={`game-${option.id}`}
                                 checked={checked}
@@ -556,7 +556,7 @@ export const GameSessionDetailPage = () => {
         </div>
 
         {/* Sidebar - Participants */}
-        <div>
+        <div className="min-w-0">
           <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
@@ -566,18 +566,18 @@ export const GameSessionDetailPage = () => {
             <CardContent>
               <div className="space-y-2">
                 {participants.map((participant) => (
-                  <div 
+                  <div
                     key={participant.user_id}
                     className="flex items-center justify-between p-3 rounded-lg bg-secondary/50"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0 overflow-hidden">
                       <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center">
                         <span className="text-xs font-medium text-primary">
                           {(participant.display_name || participant.nickname || '?')[0].toUpperCase()}
                         </span>
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-foreground">
+                        <p className="text-sm font-medium text-foreground truncate">
                           {participant.display_name || participant.nickname}
                         </p>
                         {participant.user_id === session.created_by && (
