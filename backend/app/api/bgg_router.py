@@ -511,6 +511,8 @@ async def _upsert_game(
         image_url=game_data.image_url,
         description=game_data.description,
         bgg_id=game_data.bgg_id,
+        subtype=game_data.subtype,
+        parent_bgg_id=game_data.parent_bgg_id,
         metadata_sources=[
             MetadataSourceDb(
                 source=MetadataSourceType.BOARDGAMEGEEK,
