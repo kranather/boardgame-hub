@@ -814,7 +814,19 @@ export const CreateSessionPage = () => {
                         const toggleExp = () => {
                           setSelectedExpansionsByGame(prev => {
                             const set = new Set(prev[game.id] || []);
-                            if (set.has(exp.id)) set.delete(exp.id); else set.add(exp.id);
+                            const adding = !set.has(exp.id);
+                            if (adding) {
+                              set.add(exp.id);
+                              // Auto-select parent game
+                              if (gameSelectionType === 'poll') {
+                                if (!selectedGameIds.includes(game.id))
+                                  setSelectedGameIds(ids => [...ids, game.id]);
+                              } else {
+                                setFixedGameId(game.id);
+                              }
+                            } else {
+                              set.delete(exp.id);
+                            }
                             return { ...prev, [game.id]: set };
                           });
                         };
@@ -880,12 +892,6 @@ export const CreateSessionPage = () => {
                                     : "border-border hover:bg-secondary/50 cursor-pointer"
                               )}
                             >
-                              <Checkbox
-                                checked={selected}
-                                onCheckedChange={() => !game.incompatible && handleGameToggle(game)}
-                                onClick={(e) => e.stopPropagation()}
-                                className="self-center shrink-0"
-                              />
                               {expToggleBtn}
                               <GameRichItem game={game} />
                             </div>
