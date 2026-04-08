@@ -127,6 +127,7 @@ export const CreateSessionPage = () => {
   const [deadline, setDeadline] = useState(null);
   const [openExpansions, setOpenExpansions] = useState(new Set());
   const [selectedExpansionsByGame, setSelectedExpansionsByGame] = useState({});
+  const [showGameSourcePicker, setShowGameSourcePicker] = useState(false);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -638,21 +639,6 @@ export const CreateSessionPage = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="flex gap-4">
-              <div className="flex-1">
-                <Label className="mb-2 block">Game Source</Label>
-                <Select value={gameSource} onValueChange={setGameSource}>
-                  <SelectTrigger data-testid="game-source-select">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="creator">My Library Only</SelectItem>
-                    <SelectItem value="group">All Group Members</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
             <RadioGroup value={gameSelectionType} onValueChange={setGameSelectionType}>
               <div className="grid grid-cols-2 gap-4">
                 <div 
@@ -769,7 +755,7 @@ export const CreateSessionPage = () => {
                 </div>
 
                 {/* ── Game list ── */}
-                <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
+                <div className="space-y-1 max-h-[60vh] overflow-y-auto overscroll-contain pr-1">
                   {(() => {
                     const expansionsByBggId = {};
                     for (const g of availableGames) {
@@ -913,16 +899,54 @@ export const CreateSessionPage = () => {
               </div>
             )}
 
-            <div className="flex justify-between pt-4">
-              <Button 
-                variant="outline" 
+            {/* ── Game Source toggle ── */}
+            <div>
+              {showGameSourcePicker ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground flex-1">Game source</span>
+                  <Select
+                    value={gameSource}
+                    onValueChange={(v) => { setGameSource(v); setShowGameSourcePicker(false); }}
+                    data-testid="game-source-select"
+                  >
+                    <SelectTrigger className="w-48">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="creator">My Library Only</SelectItem>
+                      <SelectItem value="group">All Group Members</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <button
+                    type="button"
+                    onClick={() => setShowGameSourcePicker(false)}
+                    className="text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowGameSourcePicker(true)}
+                  className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <Users className="h-4 w-4" />
+                  {gameSource === 'group' ? 'All Group Members' : 'My Library Only'} · change
+                </button>
+              )}
+            </div>
+
+            <div className="flex justify-between pt-2">
+              <Button
+                variant="outline"
                 onClick={() => setStep(2)}
                 className="rounded-full gap-2"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
-              <Button 
-                onClick={() => setStep(4)} 
+              <Button
+                onClick={() => setStep(4)}
                 disabled={!canProceedStep3}
                 className="rounded-full gap-2"
                 data-testid="step3-next-btn"
