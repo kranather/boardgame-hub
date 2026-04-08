@@ -11,7 +11,7 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Dice6, Users, Plus, Minus, X, Check, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Clock, Dice6, Users, Plus, Minus, X, Check, Search } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
@@ -53,6 +53,46 @@ const getWeekStartsOn = () => {
 };
 const WEEK_STARTS_ON = getWeekStartsOn();
 
+const formatTime = (timeStr) => {
+  if (!timeStr) return '';
+  try {
+    const [h, m] = timeStr.split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return new Intl.DateTimeFormat(navigator.language, { hour: 'numeric', minute: '2-digit' }).format(d);
+  } catch {
+    return timeStr;
+  }
+};
+
+const TIME_HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const TIME_MINUTES = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
+
+const TimeInput = ({ value, onChange }) => {
+  const [h = '', m = ''] = value ? value.split(':') : [];
+  return (
+    <div className="flex items-center gap-1">
+      <Select value={h} onValueChange={(val) => onChange(`${val}:${m || '00'}`)}>
+        <SelectTrigger className="w-[4.5rem] h-8 text-sm px-2">
+          <SelectValue placeholder="HH" />
+        </SelectTrigger>
+        <SelectContent>
+          {TIME_HOURS.map(hh => <SelectItem key={hh} value={hh}>{hh}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <span className="text-muted-foreground font-bold text-sm">:</span>
+      <Select value={m} onValueChange={(val) => onChange(`${h || '12'}:${val}`)}>
+        <SelectTrigger className="w-[4.5rem] h-8 text-sm px-2">
+          <SelectValue placeholder="MM" />
+        </SelectTrigger>
+        <SelectContent>
+          {TIME_MINUTES.map(mm => <SelectItem key={mm} value={mm}>{mm}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+};
+
 export const CreateSessionPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -70,8 +110,13 @@ export const CreateSessionPage = () => {
   const [selectedGroup, setSelectedGroup] = useState(preselectedGroup || '');
   const [dateSelectionType, setDateSelectionType] = useState('fixed');
   const [fixedDate, setFixedDate] = useState(null);
+  const [showFixedTime, setShowFixedTime] = useState(false);
+  const [fixedTime, setFixedTime] = useState('');
   const [selectedDates, setSelectedDates] = useState([]);
   const [dateTimes, setDateTimes] = useState({});
+  const [globalPollTime, setGlobalPollTime] = useState('');
+  const [showGlobalPollTime, setShowGlobalPollTime] = useState(false);
+  const [showPerDayTimes, setShowPerDayTimes] = useState(false);
   const [gameSelectionType, setGameSelectionType] = useState('fixed');
   const [fixedGameId, setFixedGameId] = useState('');
   const [selectedGameIds, setSelectedGameIds] = useState([]);
@@ -160,11 +205,16 @@ export const CreateSessionPage = () => {
       };
 
       if (dateSelectionType === 'fixed' && fixedDate) {
-        payload.fixed_date = fixedDate.toISOString();
+        const dt = new Date(fixedDate);
+        if (fixedTime) {
+          const [h, m] = fixedTime.split(':').map(Number);
+          dt.setHours(h, m, 0, 0);
+        }
+        payload.fixed_date = dt.toISOString();
       } else if (dateSelectionType === 'poll' && selectedDates.length > 0) {
         payload.date_options = selectedDates.map(date => ({
           date: date.toISOString(),
-          time: dateTimes[format(date, 'yyyy-MM-dd')] || null,
+          time: dateTimes[format(date, 'yyyy-MM-dd')] || globalPollTime || null,
         }));
       }
 
@@ -346,11 +396,14 @@ export const CreateSessionPage = () => {
             </RadioGroup>
 
             {dateSelectionType === 'fixed' ? (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <Label>
                   Select Date
                   {fixedDate && (
-                    <span className="ml-2 text-primary font-semibold">{format(fixedDate, 'EEE, MMM d')}</span>
+                    <span className="ml-2 text-primary font-semibold">
+                      {format(fixedDate, 'EEE, MMM d')}
+                      {fixedTime && <span className="ml-1">• {formatTime(fixedTime)}</span>}
+                    </span>
                   )}
                 </Label>
                 <Calendar
@@ -376,6 +429,30 @@ export const CreateSessionPage = () => {
                   }}
                   data-testid="fixed-date-picker"
                 />
+                {fixedDate && (
+                  showFixedTime ? (
+                    <div className="flex items-center gap-2 p-3 rounded-lg bg-secondary/50">
+                      <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <span className="text-sm flex-1">Game time</span>
+                      <TimeInput value={fixedTime} onChange={setFixedTime} />
+                      <button
+                        type="button"
+                        onClick={() => { setShowFixedTime(false); setFixedTime(''); }}
+                        className="text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowFixedTime(true)}
+                      className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <Clock className="h-4 w-4" /> Add time (optional)
+                    </button>
+                  )
+                )}
               </div>
             ) : (
               <div className="space-y-4">
@@ -449,42 +526,80 @@ export const CreateSessionPage = () => {
                   data-testid="date-poll-calendar"
                 />
 
-                {/* Selected dates list with optional time */}
+                {/* Time controls (shown only when dates are selected) */}
                 {selectedDates.length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                      Set optional times
-                    </p>
-                    {[...selectedDates]
-                      .sort((a, b) => a - b)
-                      .map((date) => {
-                        const key = format(date, 'yyyy-MM-dd');
-                        return (
-                          <div key={key} className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
-                            <div className="flex-1">
-                              <p className="text-sm font-medium">{format(date, 'EEE, MMM d')}</p>
-                            </div>
-                            <Input
-                              type="time"
-                              value={dateTimes[key] || ''}
-                              onChange={(e) => setDateTimes({ ...dateTimes, [key]: e.target.value })}
-                              className="w-28 text-sm"
-                            />
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-destructive h-8 w-8 shrink-0"
-                              onClick={() => {
-                                setSelectedDates(selectedDates.filter(d => format(d, 'yyyy-MM-dd') !== key));
-                                const { [key]: _, ...rest } = dateTimes;
-                                setDateTimes(rest);
-                              }}
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        );
-                      })}
+                  <div className="space-y-3 pt-1">
+                    {showGlobalPollTime ? (
+                      <>
+                        {/* Global time input */}
+                        <div className="flex items-center gap-2 p-3 rounded-lg bg-secondary/50">
+                          <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <span className="text-sm flex-1">Time for all days</span>
+                          <TimeInput value={globalPollTime} onChange={setGlobalPollTime} />
+                          <button
+                            type="button"
+                            onClick={() => { setShowGlobalPollTime(false); setGlobalPollTime(''); setShowPerDayTimes(false); }}
+                            className="text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        {/* Compact date list (visible only when time section is open) */}
+                        <div className="space-y-1">
+                          {[...selectedDates].sort((a, b) => a - b).map((date) => {
+                            const key = format(date, 'yyyy-MM-dd');
+                            const perDayTime = dateTimes[key];
+                            const displayTime = perDayTime || globalPollTime;
+                            return (
+                              <div key={key} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary/30">
+                                <span className="text-sm flex-1">{format(date, 'EEE, MMM d')}</span>
+                                {displayTime && (
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                    {formatTime(displayTime)}
+                                    {perDayTime && <span className="text-primary">•</span>}
+                                  </span>
+                                )}
+                                {showPerDayTimes && (
+                                  <TimeInput
+                                    value={perDayTime || ''}
+                                    onChange={(val) => setDateTimes({ ...dateTimes, [key]: val || undefined })}
+                                  />
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDates(selectedDates.filter(d => format(d, 'yyyy-MM-dd') !== key));
+                                    const { [key]: _, ...rest } = dateTimes;
+                                    setDateTimes(rest);
+                                  }}
+                                  className="text-destructive hover:text-destructive/80 transition-colors shrink-0"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Per-day override toggle */}
+                        <button
+                          type="button"
+                          onClick={() => setShowPerDayTimes(!showPerDayTimes)}
+                          className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+                        >
+                          {showPerDayTimes ? 'Hide per-day times' : 'Set different times per day'}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowGlobalPollTime(true)}
+                        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        <Clock className="h-4 w-4" /> Set a time for all days (optional)
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
