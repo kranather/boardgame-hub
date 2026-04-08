@@ -475,13 +475,6 @@ export const GameSessionDetailPage = () => {
                                   expChecked ? "border-primary/50 bg-primary/5" : "border-border hover:bg-secondary/50"
                                 )}
                               >
-                                <Checkbox
-                                  checked={expChecked}
-                                  onCheckedChange={() => canVote && toggleExpansionVote(option.id, eid)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  disabled={!canVote}
-                                  className="self-center shrink-0"
-                                />
                                 {exp.image_url
                                   ? <img src={exp.image_url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
                                   : <div className="h-8 w-8 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-4 w-4 text-muted-foreground" /></div>
@@ -507,14 +500,6 @@ export const GameSessionDetailPage = () => {
                                   : "border-border cursor-default"
                               )}
                             >
-                              {canVote && (
-                                <Checkbox
-                                  checked={checked}
-                                  onCheckedChange={() => toggleGameOption(option.id)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="self-center shrink-0"
-                                />
-                              )}
                               <GameRichItem game={game} acceptedCount={acceptedCount} voteCount={voteCount} />
                             </div>
                             {expansionSubList}
