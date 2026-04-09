@@ -140,10 +140,10 @@ export const PlayGroupDetailPage = () => {
   if (!group) return null;
 
   return (
-    <div className="space-y-8 animate-fade-in" data-testid="playgroup-detail">
+    <div className="space-y-8 animate-fade-in overflow-x-hidden" data-testid="playgroup-detail">
       {/* Header */}
       <div className="space-y-3">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 min-w-0">
           <Button
             variant="ghost"
             size="icon"
@@ -152,23 +152,25 @@ export const PlayGroupDetailPage = () => {
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          {editingName ? (
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleUpdateName()}
-              onBlur={handleUpdateName}
-              className="text-2xl font-bold h-auto py-1"
-              autoFocus
-            />
-          ) : (
-            <h1
-              className={`text-3xl font-bold text-foreground truncate ${isAdmin ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
-              onClick={() => isAdmin && setEditingName(true)}
-            >
-              {group.name}
-            </h1>
-          )}
+          <div className="min-w-0 flex-1">
+            {editingName ? (
+              <Input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleUpdateName()}
+                onBlur={handleUpdateName}
+                className="text-2xl font-bold h-auto py-1"
+                autoFocus
+              />
+            ) : (
+              <h1
+                className={`text-3xl font-bold text-foreground truncate ${isAdmin ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
+                onClick={() => isAdmin && setEditingName(true)}
+              >
+                {group.name}
+              </h1>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <Button
@@ -227,39 +229,39 @@ export const PlayGroupDetailPage = () => {
                   return (
                   <div
                     key={member.user_id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-secondary/50"
+                    className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 min-w-0"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       {member.avatar_url ? (
                         <div
-                          className="h-10 w-10 rounded-full overflow-hidden"
+                          className="h-10 w-10 rounded-full overflow-hidden shrink-0"
                           style={{ outline: `2px solid ${memberColor}`, outlineOffset: '2px' }}
                         >
                           <img src={member.avatar_url} alt="" className="h-full w-full object-cover" />
                         </div>
                       ) : (
                         <div
-                          className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-medium text-white"
+                          className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-medium text-white shrink-0"
                           style={{ backgroundColor: memberColor }}
                         >
                           {(member.display_name || member.nickname || '?')[0].toUpperCase()}
                         </div>
                       )}
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium text-foreground">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-medium text-foreground truncate">
                             {member.display_name || member.nickname}
                           </p>
                           {member.role === 'admin' && (
-                            <Badge variant="secondary" className="gap-1">
+                            <Badge variant="secondary" className="gap-1 shrink-0">
                               <Shield className="h-3 w-3" /> Admin
                             </Badge>
                           )}
                           {isMe && (
-                            <Badge variant="outline">You</Badge>
+                            <Badge variant="outline" className="shrink-0">You</Badge>
                           )}
                         </div>
-                        <p className="text-sm text-muted-foreground">@{member.nickname}</p>
+                        <p className="text-sm text-muted-foreground truncate">@{member.nickname}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
@@ -365,19 +367,24 @@ export const PlayGroupDetailPage = () => {
                   {sessions.slice(0, 10).map((session) => (
                     <div
                       key={session.id}
-                      className="p-3 rounded-lg bg-secondary/50 hover:bg-secondary cursor-pointer transition-colors"
+                      className="p-3 rounded-lg bg-secondary/50 hover:bg-secondary cursor-pointer transition-colors w-full min-w-0"
                       onClick={() => navigate(`/sessions/${session.id}`)}
                     >
-                      <div className="flex items-center justify-between">
-                        <Badge variant="outline" className={`status-${session.status} border`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge variant="outline" className={`status-${session.status} border shrink-0`}>
                           {session.status}
                         </Badge>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground shrink-0">
                           {format(new Date(session.created_at), 'MMM d')}
                         </span>
                       </div>
+                      {session.summary && (
+                        <p className="text-sm font-medium text-foreground mt-1 break-words">
+                          {session.summary}
+                        </p>
+                      )}
                       {session.final_date && (
-                        <p className="text-sm text-muted-foreground mt-1">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {format(new Date(session.final_date), 'MMMM d, yyyy')}
                         </p>
                       )}
