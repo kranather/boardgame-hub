@@ -89,6 +89,7 @@ class GameSessionCreateDb(BaseModel):
     game_poll: GamePollDb | None = None
     final_date: datetime | None = None
     final_boardgame_id: uuid.UUID | None = None
+    summary: str | None = None
     created_by: uuid.UUID
     created_at: datetime = now_iso()
 
@@ -128,6 +129,7 @@ class GameSessionDb(BaseModel):
     game_poll: GamePollDb | None = None
     final_date: datetime | None = None
     final_boardgame_id: uuid.UUID | None = None
+    summary: str | None = None
     created_at: datetime
 
 

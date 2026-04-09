@@ -83,6 +83,7 @@ class GameSessionResponse(BaseModel):
     game_poll: GamePoll| None = None
     final_date: datetime| None = None
     final_boardgame_id: uuid.UUID| None = None
+    summary: str | None = None
     created_at: datetime
 
 

@@ -119,6 +119,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
                     gamesession.game_poll.model_dump(mode="json")
                     if gamesession.game_poll else None
                 ),
+                summary=gamesession.summary,
             )
             session.add(row)
 
@@ -139,12 +140,15 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
         gamesession_id: uuid.UUID,
         final_date: datetime,
         final_boardgame_id: uuid.UUID,
+        summary: str | None = None,
     ) -> None:
         async with get_db_session() as session:
             row = await _get_or_404(session, gamesession_id)
             row.status = GameSessionState.CLOSED
             row.final_date = final_date
             row.final_boardgame_id = final_boardgame_id
+            if summary is not None:
+                row.summary = summary
 
     # ------------------------------------------------------------------
     # Nested JSONB mutations

@@ -168,7 +168,7 @@ const SessionCard = ({ session, groups, index }) => {
               {format(new Date(session.created_at), 'MMM d, yyyy')}
             </span>
           </div>
-          <CardTitle className="text-xl mt-3">{group?.name || 'Unknown Group'}</CardTitle>
+          <CardTitle className="text-xl mt-3">{session.summary || group?.name || 'Game Session'}</CardTitle>
           <CardDescription>
             {session.final_date ? (
               <span className="flex items-center gap-1">

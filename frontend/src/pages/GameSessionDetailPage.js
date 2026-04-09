@@ -234,51 +234,51 @@ export const GameSessionDetailPage = () => {
   return (
     <div className="space-y-8 animate-fade-in" data-testid="gamesession-detail">
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-4">
-          <Button 
-            variant="ghost" 
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-4 min-w-0">
+          <Button
+            variant="ghost"
             size="icon"
             onClick={() => navigate('/sessions')}
-            className="rounded-full"
+            className="rounded-full shrink-0"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl font-bold text-foreground">{group?.name}</h1>
-              <Badge variant="outline" className={`${statusColors[session.status]} border`}>
-                {session.status}
-              </Badge>
-            </div>
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold text-foreground truncate">{group?.name}</h1>
             <p className="text-muted-foreground mt-1">
               Created {format(new Date(session.created_at), 'MMMM d, yyyy')}
             </p>
           </div>
         </div>
-        {isCreator && session.status !== 'closed' && session.status !== 'cancelled' && (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button variant="outline" className="rounded-full gap-2 text-destructive border-destructive hover:bg-destructive/10">
-                <Ban className="h-4 w-4" /> Cancel Session
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Cancel Session</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Are you sure you want to cancel this session? All participants will be notified.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep Session</AlertDialogCancel>
-                <AlertDialogAction onClick={handleCancel} className="bg-destructive hover:bg-destructive/90">
-                  Cancel Session
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          <Badge variant="outline" className={`${statusColors[session.status]} border`}>
+            {session.status}
+          </Badge>
+          {isCreator && session.status !== 'closed' && session.status !== 'cancelled' && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="rounded-full gap-2 text-destructive border-destructive hover:bg-destructive/10">
+                  <Ban className="h-4 w-4" /> Cancel Session
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Cancel Session</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to cancel this session? All participants will be notified.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep Session</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleCancel} className="bg-destructive hover:bg-destructive/90">
+                    Cancel Session
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
       </div>
 
       {/* Response Banner */}

@@ -55,8 +55,22 @@ gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
 # Helper
 
 
+def _truncate_group_name(name: str) -> str:
+    return name[:12] + "..." if len(name) > 15 else name
+
+
+def _build_summary(group_name: str, status: GameSessionState, game_name: str | None = None) -> str:
+    short = _truncate_group_name(group_name)
+    if game_name:
+        return f"{short} - {_truncate_group_name(game_name)}"
+    return f"{short} - Game Session - {status.value.capitalize()}"
+
+
 async def check_and_close_session(
-    session_id: uuid.UUID, gamesessions_repo: GameSessionsRepository
+    session_id: uuid.UUID,
+    gamesessions_repo: GameSessionsRepository,
+    boardgames_repo: BoardgamesRepository,
+    group_name: str,
 ):
     """Check if session should be closed and finalize if so."""
     session = await gamesessions_repo.get_by_id(session_id)
@@ -128,7 +142,12 @@ async def check_and_close_session(
             raise Exception("There is not a defined final date")
         if final_game == None:
             raise Exception("There is not a defined final game")
-        await gamesessions_repo.close_session(session_id, final_date, final_game)
+        game_name: str | None = None
+        game_obj = await boardgames_repo.get_by_id(final_game)
+        if game_obj:
+            game_name = game_obj.canonical_name
+        closed_summary = _build_summary(group_name, GameSessionState.CLOSED, game_name)
+        await gamesessions_repo.close_session(session_id, final_date, final_game, summary=closed_summary)
 
 
 # ==================== GAMESESSION ENDPOINTS ====================
@@ -140,6 +159,7 @@ async def create_gamesession(
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
     # Verify play group exists and user is member
@@ -208,6 +228,11 @@ async def create_gamesession(
         if game_selection_type == GameSessionSelectionType.FIXED
         else None
     )
+    _fixed_game_name: str | None = None
+    if fixed_boardgame_id:
+        _fixed_game_obj = await boardgames_repo.get_by_id(fixed_boardgame_id)
+        if _fixed_game_obj:
+            _fixed_game_name = _fixed_game_obj.canonical_name
     gamesession = GameSessionCreateDb(
         id=session_id,
         play_group_id=play_group_id,
@@ -232,6 +257,11 @@ async def create_gamesession(
             else None
         ),
         final_boardgame_id=final_boardgame_id if final_boardgame_id else None,
+        summary=_build_summary(
+            playgroup.name,
+            GameSessionState.VOTING if (date_poll or game_poll) else GameSessionState.PROPOSED,
+            game_name=_fixed_game_name,
+        ),
         created_at=now_iso(),
     )
 
@@ -308,6 +338,8 @@ async def respond_to_session(
     response: ParticipantResponse,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     session_id_uuid = uuid.UUID(session_id)
     session = await gamesessions_repo.get_by_id(session_id_uuid)
@@ -332,8 +364,9 @@ async def respond_to_session(
     all_responded = all(p.status != "pending" for p in updated.participants)
 
     if all_responded and updated.status == GameSessionState.VOTING:
-        # Auto-close if no polls or all votes in
-        await check_and_close_session(session_id_uuid, gamesessions_repo)
+        group = await playgroups_repo.get_by_id(session.play_group_id)
+        group_name = group.name if group else ""
+        await check_and_close_session(session_id_uuid, gamesessions_repo, boardgames_repo, group_name)
 
     return {"message": "Response recorded"}
 
@@ -344,6 +377,8 @@ async def vote_date(
     vote: VoteRequest,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     session = await gamesessions_repo.get_by_id(session_id)
     if not session:
@@ -363,7 +398,9 @@ async def vote_date(
             session_id, user_id_uuid, option_id
         )
 
-    await check_and_close_session(session_id, gamesessions_repo)
+    group = await playgroups_repo.get_by_id(session.play_group_id)
+    group_name = group.name if group else ""
+    await check_and_close_session(session_id, gamesessions_repo, boardgames_repo, group_name)
     return {"message": "Vote recorded"}
 
 
@@ -373,6 +410,8 @@ async def vote_game(
     vote: VoteRequest,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     session = await gamesessions_repo.get_by_id(session_id)
     if not session:
@@ -393,7 +432,9 @@ async def vote_game(
             session_id, current_user_id_uuid, option_id, expansion_ids
         )
 
-    await check_and_close_session(session_id, gamesessions_repo)
+    group = await playgroups_repo.get_by_id(session.play_group_id)
+    group_name = group.name if group else ""
+    await check_and_close_session(session_id, gamesessions_repo, boardgames_repo, group_name)
     # todo: create VoteGameResponse
     return {"message": "Vote recorded"}
 
