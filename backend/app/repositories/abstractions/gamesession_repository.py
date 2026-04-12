@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List
 import uuid
 
-from app.repositories.models.game_session_repo import GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionParticipantState, GameSessionUpdateDb
+from app.repositories.models.game_session_repo import DateOptionDb, GameOptionDb, GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionParticipantState, GameSessionUpdateDb
 
 
 class GameSessionsRepository(ABC):
@@ -74,5 +74,29 @@ class GameSessionsRepository(ABC):
     @abstractmethod
     async def add_session_game_vote(
         self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID, expansion_ids: list = []
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def add_date_poll_option(
+        self, session_id: uuid.UUID, option: DateOptionDb
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def remove_date_poll_option(
+        self, session_id: uuid.UUID, option_id: uuid.UUID
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def add_game_poll_option(
+        self, session_id: uuid.UUID, option: GameOptionDb
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def remove_game_poll_option(
+        self, session_id: uuid.UUID, option_id: uuid.UUID
     ) -> None:
         pass

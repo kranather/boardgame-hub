@@ -6,9 +6,12 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Checkbox } from '../components/ui/checkbox';
 import { Label } from '../components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
+import { Calendar } from '../components/ui/calendar';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { ArrowLeft, Calendar, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X, Trash2, Plus, LogOut } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
@@ -27,15 +30,24 @@ export const GameSessionDetailPage = () => {
   const [selectedExpansionVotesByOption, setSelectedExpansionVotesByOption] = useState({});
   const [voting, setVoting] = useState(false);
 
+  // Admin: add date option
+  const [addingDate, setAddingDate] = useState(false);
+  const [newDateValue, setNewDateValue] = useState(null);
+
+  // Admin: add game option
+  const [addingGame, setAddingGame] = useState(false);
+  const [availableGames, setAvailableGames] = useState([]);
+  const [loadingGames, setLoadingGames] = useState(false);
+
   const fetchSession = async () => {
     try {
       const sessionRes = await api().get(`/gamesessions/${sessionId}`);
       setSession(sessionRes.data);
-      
+
       // Fetch group
       const groupRes = await api().get(`/playgroups/${sessionRes.data.play_group_id}`);
       setGroup(groupRes.data);
-      
+
       // Fetch participant details
       const participantDetails = await Promise.all(
         sessionRes.data.participants.map(async (p) => {
@@ -48,25 +60,19 @@ export const GameSessionDetailPage = () => {
         })
       );
       setParticipants(participantDetails);
-      
-      // Fetch game details if needed (base games + expansions)
+
+      // Fetch game details if needed
       const gameIds = [];
-      if (sessionRes.data.fixed_boardgame_id) {
-        gameIds.push(sessionRes.data.fixed_boardgame_id);
-      }
-      if (sessionRes.data.fixed_expansion_ids) {
-        sessionRes.data.fixed_expansion_ids.forEach(eid => gameIds.push(eid));
-      }
+      if (sessionRes.data.fixed_boardgame_id) gameIds.push(sessionRes.data.fixed_boardgame_id);
+      if (sessionRes.data.fixed_expansion_ids) sessionRes.data.fixed_expansion_ids.forEach(eid => gameIds.push(eid));
       if (sessionRes.data.game_poll?.options) {
         sessionRes.data.game_poll.options.forEach(o => {
           gameIds.push(o.boardgame_id);
           (o.expansion_ids || []).forEach(eid => gameIds.push(eid));
         });
       }
-      if (sessionRes.data.final_boardgame_id) {
-        gameIds.push(sessionRes.data.final_boardgame_id);
-      }
-      
+      if (sessionRes.data.final_boardgame_id) gameIds.push(sessionRes.data.final_boardgame_id);
+
       const uniqueGameIds = [...new Set(gameIds)];
       const gamesMap = {};
       await Promise.all(
@@ -80,8 +86,8 @@ export const GameSessionDetailPage = () => {
         })
       );
       setGames(gamesMap);
-      
-      // Set current user's votes if any
+
+      // Pre-fill current user's existing votes
       const currentUserId = user?.id;
       if (sessionRes.data.date_poll?.votes) {
         const userVotes = sessionRes.data.date_poll.votes.filter(v => v.user_id === currentUserId);
@@ -92,9 +98,7 @@ export const GameSessionDetailPage = () => {
         setSelectedGameOptions(new Set(userVotes.map(v => v.option_id)));
         const expansionVotesInit = {};
         userVotes.forEach(v => {
-          if (v.expansion_ids?.length > 0) {
-            expansionVotesInit[v.option_id] = new Set(v.expansion_ids);
-          }
+          if (v.expansion_ids?.length > 0) expansionVotesInit[v.option_id] = new Set(v.expansion_ids);
         });
         setSelectedExpansionVotesByOption(expansionVotesInit);
       }
@@ -114,44 +118,34 @@ export const GameSessionDetailPage = () => {
   const handleRespond = async (status) => {
     try {
       await api().post(`/gamesessions/${sessionId}/respond`, { status });
-      toast.success(status === 'accepted' ? 'You\'re in!' : 'Response recorded');
+      toast.success(status === 'accepted' ? "You're in!" : 'Response recorded');
       fetchSession();
     } catch (error) {
       toast.error('Failed to respond');
     }
   };
 
-  const handleVoteDate = async () => {
-    if (selectedDateOptions.size === 0) return;
+  const handleSubmitVotes = async () => {
     setVoting(true);
     try {
-      await api().post(`/gamesessions/${sessionId}/vote/date`, { option_ids: [...selectedDateOptions] });
-      toast.success('Vote recorded!');
+      if (session.date_poll && selectedDateOptions.size > 0) {
+        await api().post(`/gamesessions/${sessionId}/vote/date`, { option_ids: [...selectedDateOptions] });
+      }
+      if (session.game_poll && selectedGameOptions.size > 0) {
+        const expansionVotes = {};
+        [...selectedGameOptions].forEach(optId => {
+          const exps = selectedExpansionVotesByOption[optId];
+          if (exps?.size > 0) expansionVotes[optId] = [...exps];
+        });
+        await api().post(`/gamesessions/${sessionId}/vote/game`, {
+          option_ids: [...selectedGameOptions],
+          ...(Object.keys(expansionVotes).length > 0 && { expansion_votes: expansionVotes }),
+        });
+      }
+      toast.success('Votes recorded!');
       fetchSession();
     } catch (error) {
-      toast.error('Failed to vote');
-    } finally {
-      setVoting(false);
-    }
-  };
-
-  const handleVoteGame = async () => {
-    if (selectedGameOptions.size === 0) return;
-    setVoting(true);
-    try {
-      const expansionVotes = {};
-      [...selectedGameOptions].forEach(optId => {
-        const exps = selectedExpansionVotesByOption[optId];
-        if (exps?.size > 0) expansionVotes[optId] = [...exps];
-      });
-      await api().post(`/gamesessions/${sessionId}/vote/game`, {
-        option_ids: [...selectedGameOptions],
-        ...(Object.keys(expansionVotes).length > 0 && { expansion_votes: expansionVotes }),
-      });
-      toast.success('Vote recorded!');
-      fetchSession();
-    } catch (error) {
-      toast.error('Failed to vote');
+      toast.error('Failed to submit votes');
     } finally {
       setVoting(false);
     }
@@ -168,15 +162,9 @@ export const GameSessionDetailPage = () => {
   const toggleGameOption = (id) => {
     setSelectedGameOptions(prev => {
       const next = new Set(prev);
-      const wasSelected = next.has(id);
-      if (wasSelected) {
+      if (next.has(id)) {
         next.delete(id);
-        // Clear expansion votes for this option when deselecting the game
-        setSelectedExpansionVotesByOption(exPrev => {
-          const updated = { ...exPrev };
-          delete updated[id];
-          return updated;
-        });
+        setSelectedExpansionVotesByOption(ex => { const u = { ...ex }; delete u[id]; return u; });
       } else {
         next.add(id);
       }
@@ -185,12 +173,9 @@ export const GameSessionDetailPage = () => {
   };
 
   const toggleExpansionVote = (optionId, expansionId) => {
-    // Selecting an expansion auto-selects the parent game option
     setSelectedGameOptions(prev => {
       if (prev.has(optionId)) return prev;
-      const next = new Set(prev);
-      next.add(optionId);
-      return next;
+      return new Set([...prev, optionId]);
     });
     setSelectedExpansionVotesByOption(prev => {
       const set = new Set(prev[optionId] || []);
@@ -209,6 +194,85 @@ export const GameSessionDetailPage = () => {
     }
   };
 
+  const handleWithdraw = async () => {
+    try {
+      await api().post(`/gamesessions/${sessionId}/respond`, { status: 'declined' });
+      toast.success('You have withdrawn from the session');
+      fetchSession();
+    } catch (error) {
+      toast.error('Failed to withdraw');
+    }
+  };
+
+  // Admin: add date option
+  const handleAddDateOption = async () => {
+    if (!newDateValue) return;
+    try {
+      await api().post(`/gamesessions/${sessionId}/poll/date/options`, {
+        date: newDateValue.toISOString(),
+      });
+      toast.success('Date option added');
+      setAddingDate(false);
+      setNewDateValue(null);
+      fetchSession();
+    } catch (error) {
+      toast.error('Failed to add date option');
+    }
+  };
+
+  // Admin: remove date option
+  const handleRemoveDateOption = async (optionId) => {
+    try {
+      await api().delete(`/gamesessions/${sessionId}/poll/date/options/${optionId}`);
+      toast.success('Date option removed');
+      fetchSession();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Failed to remove option');
+    }
+  };
+
+  // Admin: open game picker
+  const handleOpenGamePicker = async () => {
+    setAddingGame(true);
+    if (availableGames.length === 0) {
+      setLoadingGames(true);
+      try {
+        const res = await api().get(`/gamesessions/available-games/${session.play_group_id}`);
+        setAvailableGames(res.data.games || []);
+      } catch {
+        toast.error('Failed to load games');
+      } finally {
+        setLoadingGames(false);
+      }
+    }
+  };
+
+  // Admin: add game option
+  const handleAddGameOption = async (game) => {
+    try {
+      await api().post(`/gamesessions/${sessionId}/poll/game/options`, {
+        boardgame_id: game.id,
+        expansion_ids: [],
+      });
+      toast.success('Game option added');
+      setAddingGame(false);
+      fetchSession();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Failed to add game option');
+    }
+  };
+
+  // Admin: remove game option
+  const handleRemoveGameOption = async (optionId) => {
+    try {
+      await api().delete(`/gamesessions/${sessionId}/poll/game/options/${optionId}`);
+      toast.success('Game option removed');
+      fetchSession();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Failed to remove option');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -221,8 +285,15 @@ export const GameSessionDetailPage = () => {
 
   const currentParticipant = participants.find(p => p.user_id === user?.id);
   const isCreator = session.created_by === user?.id;
+  const isAdmin = group?.members?.find(m => m.user_id === user?.id)?.role === 'admin';
   const canVote = session.status === 'voting' && currentParticipant?.status === 'accepted';
+  const canWithdraw = !isCreator && currentParticipant?.status === 'accepted' && session.status !== 'closed' && session.status !== 'cancelled';
   const acceptedCount = participants.filter(p => p.status === 'accepted').length;
+
+  const canSubmit = canVote && (
+    (!session.date_poll || selectedDateOptions.size > 0) &&
+    (!session.game_poll || selectedGameOptions.size > 0)
+  );
 
   const statusColors = {
     proposed: 'status-proposed',
@@ -281,22 +352,22 @@ export const GameSessionDetailPage = () => {
         </div>
       </div>
 
-      {/* Response Banner */}
+      {/* Response Banner (pending invite) */}
       {currentParticipant?.status === 'pending' && session.status !== 'cancelled' && (
         <Card className="bg-primary/10 border-primary/30">
           <CardContent className="flex flex-col sm:flex-row items-center justify-between py-4 gap-4">
             <p className="text-foreground font-medium">You've been invited to this session!</p>
             <div className="flex gap-3">
-              <Button 
-                variant="outline" 
-                className="rounded-full gap-2" 
+              <Button
+                variant="outline"
+                className="rounded-full gap-2"
                 onClick={() => handleRespond('declined')}
                 data-testid="decline-btn"
               >
                 <X className="h-4 w-4" /> Decline
               </Button>
-              <Button 
-                className="rounded-full bg-primary hover:bg-primary/90 gap-2" 
+              <Button
+                className="rounded-full bg-primary hover:bg-primary/90 gap-2"
                 onClick={() => handleRespond('accepted')}
                 data-testid="accept-btn"
               >
@@ -322,7 +393,7 @@ export const GameSessionDetailPage = () => {
                 {session.final_date && (
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <Calendar className="h-5 w-5 text-primary" />
+                      <CalendarIcon className="h-5 w-5 text-primary" />
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Date</p>
@@ -349,11 +420,11 @@ export const GameSessionDetailPage = () => {
             </Card>
           )}
 
-          {/* Date Selection */}
+          {/* Date Section */}
           <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-xl flex items-center gap-2">
-                <Calendar className="h-5 w-5" /> Date
+                <CalendarIcon className="h-5 w-5" /> Date
               </CardTitle>
               <CardDescription>
                 {session.date_selection_type === 'fixed' ? 'Fixed date' : 'Vote for your preferred date'}
@@ -386,20 +457,73 @@ export const GameSessionDetailPage = () => {
                               {option.time && ` at ${option.time}`}
                             </Label>
                           </div>
-                          <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
+                            {isAdmin && session.status === 'voting' && voteCount === 0 && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                                onClick={() => handleRemoveDateOption(option.id)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
                   </div>
-                  {canVote && (
-                    <Button
-                      onClick={handleVoteDate}
-                      disabled={selectedDateOptions.size === 0 || voting}
-                      className="rounded-full"
-                      data-testid="vote-date-btn"
-                    >
-                      {voting ? 'Voting...' : 'Submit Vote'}
-                    </Button>
+
+                  {/* Admin: add date option */}
+                  {isAdmin && session.status === 'voting' && (
+                    <div className="space-y-2">
+                      {addingDate ? (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant="outline" className="rounded-full gap-2">
+                                <CalendarIcon className="h-4 w-4" />
+                                {newDateValue ? format(newDateValue, 'MMM d, yyyy') : 'Pick a date'}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar
+                                mode="single"
+                                selected={newDateValue}
+                                onSelect={setNewDateValue}
+                                initialFocus
+                              />
+                            </PopoverContent>
+                          </Popover>
+                          <Button
+                            size="sm"
+                            className="rounded-full"
+                            disabled={!newDateValue}
+                            onClick={handleAddDateOption}
+                          >
+                            Add
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="rounded-full"
+                            onClick={() => { setAddingDate(false); setNewDateValue(null); }}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="rounded-full gap-2"
+                          onClick={() => setAddingDate(true)}
+                        >
+                          <Plus className="h-3.5 w-3.5" /> Add Date
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </div>
               ) : (
@@ -408,7 +532,7 @@ export const GameSessionDetailPage = () => {
             </CardContent>
           </Card>
 
-          {/* Game Selection */}
+          {/* Game Section */}
           <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-xl flex items-center gap-2">
@@ -486,6 +610,17 @@ export const GameSessionDetailPage = () => {
                         </div>
                       ) : null;
 
+                      const removeBtn = isAdmin && session.status === 'voting' && voteCount === 0 && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:bg-destructive/10 shrink-0"
+                          onClick={(e) => { e.stopPropagation(); handleRemoveGameOption(option.id); }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      );
+
                       if (session.status === 'voting' && game) {
                         return (
                           <div key={option.id}>
@@ -501,6 +636,7 @@ export const GameSessionDetailPage = () => {
                               )}
                             >
                               <GameRichItem game={game} acceptedCount={acceptedCount} voteCount={voteCount} />
+                              {removeBtn}
                             </div>
                             {expansionSubList}
                           </div>
@@ -520,27 +656,30 @@ export const GameSessionDetailPage = () => {
                               <Label htmlFor={`game-${option.id}`} className="cursor-pointer">
                                 {game?.canonical_name || 'Unknown Game'}
                                 {game?.playing_time && (
-                                  <span className="text-muted-foreground ml-2">
-                                    ({game.playing_time} min)
-                                  </span>
+                                  <span className="text-muted-foreground ml-2">({game.playing_time} min)</span>
                                 )}
                               </Label>
                             </div>
-                            <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
+                              {removeBtn}
+                            </div>
                           </div>
                           {expansionSubList}
                         </div>
                       );
                     })}
                   </div>
-                  {canVote && (
+
+                  {/* Admin: add game option */}
+                  {isAdmin && session.status === 'voting' && (
                     <Button
-                      onClick={handleVoteGame}
-                      disabled={selectedGameOptions.size === 0 || voting}
-                      className="rounded-full"
-                      data-testid="vote-game-btn"
+                      variant="outline"
+                      size="sm"
+                      className="rounded-full gap-2"
+                      onClick={handleOpenGamePicker}
                     >
-                      {voting ? 'Voting...' : 'Submit Vote'}
+                      <Plus className="h-3.5 w-3.5" /> Add Game
                     </Button>
                   )}
                 </div>
@@ -589,6 +728,82 @@ export const GameSessionDetailPage = () => {
           </Card>
         </div>
       </div>
+
+      {/* Bottom action bar */}
+      {(canVote || canWithdraw) && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-border">
+          {canWithdraw && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="rounded-full gap-2 text-destructive border-destructive hover:bg-destructive/10">
+                  <LogOut className="h-4 w-4" /> Withdraw
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Withdraw from Session</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to withdraw? Your votes will no longer count.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Stay</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleWithdraw} className="bg-destructive hover:bg-destructive/90">
+                    Withdraw
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+          {canVote && (
+            <Button
+              onClick={handleSubmitVotes}
+              disabled={!canSubmit || voting}
+              className="rounded-full px-8 sm:ml-auto"
+              data-testid="submit-votes-btn"
+            >
+              {voting ? 'Submitting...' : 'Submit Votes'}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Admin: game picker sheet */}
+      <Sheet open={addingGame} onOpenChange={setAddingGame}>
+        <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>Add Game to Poll</SheetTitle>
+          </SheetHeader>
+          <div className="mt-4 space-y-2">
+            {loadingGames ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent" />
+              </div>
+            ) : availableGames.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No games available.</p>
+            ) : (
+              availableGames.map(game => (
+                <div
+                  key={game.id}
+                  onClick={() => handleAddGameOption(game)}
+                  className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-secondary/50 cursor-pointer transition-colors"
+                >
+                  {game.image_url
+                    ? <img src={game.image_url} alt="" className="h-10 w-10 rounded object-cover shrink-0" />
+                    : <div className="h-10 w-10 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-5 w-5 text-muted-foreground" /></div>
+                  }
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground truncate">{game.canonical_name}</p>
+                    {game.playing_time && (
+                      <p className="text-xs text-muted-foreground">{game.playing_time} min</p>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 };

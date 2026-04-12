@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.helpers.helper_user_service import get_current_user
 
 from app.models.gamesession import (
+    AddDateOptionRequest,
+    AddGameOptionRequest,
     GameSessionCreateRequest,
     GameSessionResponse,
     ParticipantResponse,
@@ -48,6 +50,7 @@ from app.repositories.models.game_session_repo import (
     GameSessionSelectionType,
     SessionParticipantDb,
 )
+from app.repositories.models.playgroup_repo import PlayGroupMemberRole
 from app.repositories.models.boardgame_repo import BoardGameFilter, RecommendType
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
@@ -489,6 +492,94 @@ async def cancel_session(
 
     # todo: create VoteGameResponse
     return {"message": "Session cancelled"}
+
+
+# ==================== POLL OPTION MANAGEMENT (admin only) ====================
+
+
+async def _require_group_admin(
+    session_id_uuid: uuid.UUID,
+    current_user_id: uuid.UUID,
+    gamesessions_repo: GameSessionsRepository,
+    playgroups_repo: PlaygroupRepository,
+):
+    """Shared guard: session must exist, be in voting state, and user must be group admin."""
+    session = await gamesessions_repo.get_by_id(session_id_uuid)
+    if not session:
+        raise HTTPException(status_code=404, detail="GameSession not found")
+    if session.status != GameSessionState.VOTING:
+        raise HTTPException(status_code=400, detail="Session is not in voting status")
+    group = await playgroups_repo.get_by_id(session.play_group_id)
+    if not group:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+    member = next((m for m in group.members if m.user_id == current_user_id), None)
+    if not member or member.role != PlayGroupMemberRole.ROLE_ADMIN:
+        raise HTTPException(status_code=403, detail="Only group admins can manage poll options")
+    return session
+
+
+@gamesessions_router.post("/{session_id}/poll/date/options", response_model=GameSessionResponse)
+async def add_date_poll_option(
+    session_id: uuid.UUID,
+    body: AddDateOptionRequest,
+    current_user: UserResponse = Depends(get_current_user),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    await _require_group_admin(session_id, current_user.id, gamesessions_repo, playgroups_repo)
+    new_option = DateOptionDb(id=generate_uuid(), date=body.date, time=body.time)
+    await gamesessions_repo.add_date_poll_option(session_id, new_option)
+    updated = await gamesessions_repo.get_by_id(session_id)
+    return GameSessionResponse.model_validate(updated)
+
+
+@gamesessions_router.delete("/{session_id}/poll/date/options/{option_id}", response_model=GameSessionResponse)
+async def remove_date_poll_option(
+    session_id: uuid.UUID,
+    option_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    await _require_group_admin(session_id, current_user.id, gamesessions_repo, playgroups_repo)
+    try:
+        await gamesessions_repo.remove_date_poll_option(session_id, option_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    updated = await gamesessions_repo.get_by_id(session_id)
+    return GameSessionResponse.model_validate(updated)
+
+
+@gamesessions_router.post("/{session_id}/poll/game/options", response_model=GameSessionResponse)
+async def add_game_poll_option(
+    session_id: uuid.UUID,
+    body: AddGameOptionRequest,
+    current_user: UserResponse = Depends(get_current_user),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    await _require_group_admin(session_id, current_user.id, gamesessions_repo, playgroups_repo)
+    new_option = GameOptionDb(id=generate_uuid(), boardgame_id=body.boardgame_id, expansion_ids=body.expansion_ids)
+    await gamesessions_repo.add_game_poll_option(session_id, new_option)
+    updated = await gamesessions_repo.get_by_id(session_id)
+    return GameSessionResponse.model_validate(updated)
+
+
+@gamesessions_router.delete("/{session_id}/poll/game/options/{option_id}", response_model=GameSessionResponse)
+async def remove_game_poll_option(
+    session_id: uuid.UUID,
+    option_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    await _require_group_admin(session_id, current_user.id, gamesessions_repo, playgroups_repo)
+    try:
+        await gamesessions_repo.remove_game_poll_option(session_id, option_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    updated = await gamesessions_repo.get_by_id(session_id)
+    return GameSessionResponse.model_validate(updated)
 
 
 # ==================== AVAILABLE GAMES FOR SESSION ====================

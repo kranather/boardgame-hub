@@ -9,6 +9,8 @@ from app.helpers.helper_service import now_iso_str
 from app.orm_models.game_session import GameSessionTable
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.repositories.models.game_session_repo import (
+    DateOptionDb,
+    GameOptionDb,
     GameSessionCreateDb,
     GameSessionDb,
     GameSessionFilter,
@@ -272,4 +274,64 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
                 if v["user_id"] != user_id_str
             ]
 
+            flag_modified(row, "game_poll")
+
+    async def add_date_poll_option(
+        self, session_id: uuid.UUID, option: DateOptionDb
+    ) -> None:
+        from sqlalchemy.orm.attributes import flag_modified
+
+        async with get_db_session() as session:
+            row = await _get_or_404(session, session_id)
+            if not row.date_poll:
+                raise ValueError(f"GameSession {session_id} has no date poll.")
+            row.date_poll["options"].append(option.model_dump(mode="json"))
+            flag_modified(row, "date_poll")
+
+    async def remove_date_poll_option(
+        self, session_id: uuid.UUID, option_id: uuid.UUID
+    ) -> None:
+        from sqlalchemy.orm.attributes import flag_modified
+
+        async with get_db_session() as session:
+            row = await _get_or_404(session, session_id)
+            if not row.date_poll:
+                raise ValueError(f"GameSession {session_id} has no date poll.")
+            option_id_str = str(option_id)
+            votes_for_option = [v for v in row.date_poll["votes"] if v["option_id"] == option_id_str]
+            if votes_for_option:
+                raise ValueError("Cannot remove an option that already has votes.")
+            row.date_poll["options"] = [
+                o for o in row.date_poll["options"] if o["id"] != option_id_str
+            ]
+            flag_modified(row, "date_poll")
+
+    async def add_game_poll_option(
+        self, session_id: uuid.UUID, option: GameOptionDb
+    ) -> None:
+        from sqlalchemy.orm.attributes import flag_modified
+
+        async with get_db_session() as session:
+            row = await _get_or_404(session, session_id)
+            if not row.game_poll:
+                raise ValueError(f"GameSession {session_id} has no game poll.")
+            row.game_poll["options"].append(option.model_dump(mode="json"))
+            flag_modified(row, "game_poll")
+
+    async def remove_game_poll_option(
+        self, session_id: uuid.UUID, option_id: uuid.UUID
+    ) -> None:
+        from sqlalchemy.orm.attributes import flag_modified
+
+        async with get_db_session() as session:
+            row = await _get_or_404(session, session_id)
+            if not row.game_poll:
+                raise ValueError(f"GameSession {session_id} has no game poll.")
+            option_id_str = str(option_id)
+            votes_for_option = [v for v in row.game_poll["votes"] if v["option_id"] == option_id_str]
+            if votes_for_option:
+                raise ValueError("Cannot remove an option that already has votes.")
+            row.game_poll["options"] = [
+                o for o in row.game_poll["options"] if o["id"] != option_id_str
+            ]
             flag_modified(row, "game_poll")

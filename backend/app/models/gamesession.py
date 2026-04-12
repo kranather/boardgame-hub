@@ -101,6 +101,16 @@ class ParticipantResponse(BaseModel):
     status: GameSessionParticipantState
 
 
+class AddDateOptionRequest(BaseModel):
+    date: datetime
+    time: Time | None = None
+
+
+class AddGameOptionRequest(BaseModel):
+    boardgame_id: uuid.UUID
+    expansion_ids: List[uuid.UUID] = []
+
+
 class GameSession(BaseModel):
     id: uuid.UUID
     play_group_id: uuid.UUID
