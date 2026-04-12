@@ -6,14 +6,13 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Checkbox } from '../components/ui/checkbox';
 import { Label } from '../components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { Calendar } from '../components/ui/calendar';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X, Trash2, Plus, LogOut } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X, Trash2, Plus, LogOut, ChevronDown, Pencil } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
-import { format } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 import { cn } from '../lib/utils';
 
 export const GameSessionDetailPage = () => {
@@ -30,9 +29,11 @@ export const GameSessionDetailPage = () => {
   const [selectedExpansionVotesByOption, setSelectedExpansionVotesByOption] = useState({});
   const [voting, setVoting] = useState(false);
 
-  // Admin: add date option
-  const [addingDate, setAddingDate] = useState(false);
-  const [newDateValue, setNewDateValue] = useState(null);
+  // Date poll admin edit mode
+  const [dateEditMode, setDateEditMode] = useState(false);
+  const [pendingAddDates, setPendingAddDates] = useState([]);
+  const [pendingRemoveDateIds, setPendingRemoveDateIds] = useState(new Set());
+  const [showDateList, setShowDateList] = useState(false);
 
   // Admin: add game option
   const [addingGame, setAddingGame] = useState(false);
@@ -44,11 +45,9 @@ export const GameSessionDetailPage = () => {
       const sessionRes = await api().get(`/gamesessions/${sessionId}`);
       setSession(sessionRes.data);
 
-      // Fetch group
       const groupRes = await api().get(`/playgroups/${sessionRes.data.play_group_id}`);
       setGroup(groupRes.data);
 
-      // Fetch participant details
       const participantDetails = await Promise.all(
         sessionRes.data.participants.map(async (p) => {
           try {
@@ -61,7 +60,6 @@ export const GameSessionDetailPage = () => {
       );
       setParticipants(participantDetails);
 
-      // Fetch game details if needed
       const gameIds = [];
       if (sessionRes.data.fixed_boardgame_id) gameIds.push(sessionRes.data.fixed_boardgame_id);
       if (sessionRes.data.fixed_expansion_ids) sessionRes.data.fixed_expansion_ids.forEach(eid => gameIds.push(eid));
@@ -87,7 +85,6 @@ export const GameSessionDetailPage = () => {
       );
       setGames(gamesMap);
 
-      // Pre-fill current user's existing votes
       const currentUserId = user?.id;
       if (sessionRes.data.date_poll?.votes) {
         const userVotes = sessionRes.data.date_poll.votes.filter(v => v.user_id === currentUserId);
@@ -204,34 +201,61 @@ export const GameSessionDetailPage = () => {
     }
   };
 
-  // Admin: add date option
-  const handleAddDateOption = async () => {
-    if (!newDateValue) return;
+  // ---- Date poll admin edit mode ----
+
+  const cancelDateEdit = () => {
+    setDateEditMode(false);
+    setPendingAddDates([]);
+    setPendingRemoveDateIds(new Set());
+  };
+
+  const handleSaveDateChanges = async () => {
+    const hasPending = pendingAddDates.length > 0 || pendingRemoveDateIds.size > 0;
+    if (!hasPending) { cancelDateEdit(); return; }
     try {
-      await api().post(`/gamesessions/${sessionId}/poll/date/options`, {
-        date: newDateValue.toISOString(),
-      });
-      toast.success('Date option added');
-      setAddingDate(false);
-      setNewDateValue(null);
+      await Promise.all([
+        ...pendingAddDates.map(date =>
+          api().post(`/gamesessions/${sessionId}/poll/date/options`, { date: date.toISOString() })
+        ),
+        ...[...pendingRemoveDateIds].map(id =>
+          api().delete(`/gamesessions/${sessionId}/poll/date/options/${id}`)
+        ),
+      ]);
+      toast.success('Date poll updated');
+      cancelDateEdit();
       fetchSession();
     } catch (error) {
-      toast.error('Failed to add date option');
+      toast.error('Failed to update date poll');
     }
   };
 
-  // Admin: remove date option
-  const handleRemoveDateOption = async (optionId) => {
-    try {
-      await api().delete(`/gamesessions/${sessionId}/poll/date/options/${optionId}`);
-      toast.success('Date option removed');
-      fetchSession();
-    } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Failed to remove option');
+  const handleCalendarDayClick = (day, modifiers) => {
+    if (modifiers.disabled) return;
+
+    if (dateEditMode && isAdmin) {
+      const option = session.date_poll?.options.find(o => isSameDay(new Date(o.date), day));
+      if (option) {
+        // Toggle removal of existing poll date (only 0-vote dates reach here — voted ones are disabled)
+        setPendingRemoveDateIds(prev => {
+          const next = new Set(prev);
+          if (next.has(option.id)) next.delete(option.id); else next.add(option.id);
+          return next;
+        });
+      } else {
+        // Toggle pending addition of a new date
+        const alreadyPending = pendingAddDates.some(d => isSameDay(d, day));
+        setPendingAddDates(prev =>
+          alreadyPending ? prev.filter(d => !isSameDay(d, day)) : [...prev, day]
+        );
+      }
+      return;
     }
+
+    // Normal vote mode
+    const option = session.date_poll?.options.find(o => isSameDay(new Date(o.date), day));
+    if (option && canVote) toggleDateOption(option.id);
   };
 
-  // Admin: open game picker
   const handleOpenGamePicker = async () => {
     setAddingGame(true);
     if (availableGames.length === 0) {
@@ -247,7 +271,6 @@ export const GameSessionDetailPage = () => {
     }
   };
 
-  // Admin: add game option
   const handleAddGameOption = async (game) => {
     try {
       await api().post(`/gamesessions/${sessionId}/poll/game/options`, {
@@ -262,7 +285,6 @@ export const GameSessionDetailPage = () => {
     }
   };
 
-  // Admin: remove game option
   const handleRemoveGameOption = async (optionId) => {
     try {
       await api().delete(`/gamesessions/${sessionId}/poll/game/options/${optionId}`);
@@ -301,6 +323,65 @@ export const GameSessionDetailPage = () => {
     closed: 'status-closed',
     cancelled: 'status-cancelled',
   };
+
+  // ---- Date poll calendar helpers ----
+  const pollOptions = session.date_poll?.options ?? [];
+  const pollDates = pollOptions.map(o => new Date(o.date));
+  const votedDates = pollOptions.filter(o => selectedDateOptions.has(o.id)).map(o => new Date(o.date));
+
+  const calendarDefaultMonth = pollDates.length > 0
+    ? pollDates.reduce((min, d) => d < min ? d : min, pollDates[0])
+    : undefined;
+
+  // Voted poll dates that are also pending removal
+  const pendingRemoveDates = pollOptions
+    .filter(o => pendingRemoveDateIds.has(o.id))
+    .map(o => new Date(o.date));
+
+  // Build calendar modifiers based on mode
+  const calendarModifiers = dateEditMode ? {
+    // Existing poll dates not queued for removal
+    pollKeep: pollDates.filter(d => !pendingRemoveDates.some(r => isSameDay(r, d))),
+    // Existing poll dates queued for removal
+    pollRemove: pendingRemoveDates,
+    // New dates pending addition
+    pendingAdd: pendingAddDates,
+  } : {
+    // Poll dates user has NOT voted for yet
+    pollUnvoted: pollDates.filter(d => !votedDates.some(v => isSameDay(v, d))),
+    // Poll dates user HAS voted for
+    pollVoted: votedDates,
+  };
+
+  const calendarModifierClassNames = dateEditMode ? {
+    pollKeep: cn(
+      'rounded-md ring-2 ring-inset ring-primary/60 font-bold text-primary',
+      'cursor-pointer hover:ring-primary hover:bg-primary/10'
+    ),
+    pollRemove: 'rounded-md !bg-destructive/20 !text-destructive ring-2 ring-inset ring-destructive/50 font-bold line-through cursor-pointer',
+    pendingAdd: 'rounded-md !bg-emerald-500/20 !text-emerald-500 ring-2 ring-inset ring-emerald-500/60 font-bold cursor-pointer',
+  } : {
+    pollUnvoted: cn(
+      'rounded-md ring-2 ring-inset ring-primary/60 font-bold text-primary',
+      canVote && 'cursor-pointer hover:ring-primary hover:bg-primary/10'
+    ),
+    pollVoted: 'rounded-md !bg-primary !text-primary-foreground font-bold cursor-pointer hover:!bg-primary/90',
+  };
+
+  const calendarDisabled = (date) => {
+    if (dateEditMode && isAdmin) {
+      // In edit mode: disable poll dates that already have votes (can't remove them)
+      const option = pollOptions.find(o => isSameDay(new Date(o.date), date));
+      if (option) {
+        const voteCount = (session.date_poll?.votes ?? []).filter(v => v.option_id === option.id).length;
+        return voteCount > 0;
+      }
+      return false; // all other dates are clickable to add
+    }
+    return !pollDates.some(pd => isSameDay(pd, date));
+  };
+
+  const pendingChangeCount = pendingAddDates.length + pendingRemoveDateIds.size;
 
   return (
     <div className="space-y-8 animate-fade-in" data-testid="gamesession-detail">
@@ -423,12 +504,49 @@ export const GameSessionDetailPage = () => {
           {/* Date Section */}
           <Card className="bg-card border-border">
             <CardHeader>
-              <CardTitle className="text-xl flex items-center gap-2">
-                <CalendarIcon className="h-5 w-5" /> Date
-              </CardTitle>
-              <CardDescription>
-                {session.date_selection_type === 'fixed' ? 'Fixed date' : 'Vote for your preferred date'}
-              </CardDescription>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    <CalendarIcon className="h-5 w-5" /> Date
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    {session.date_selection_type === 'fixed'
+                      ? 'Fixed date'
+                      : dateEditMode
+                        ? 'Tap a date to add it · tap a highlighted date to remove it'
+                        : 'Tap a highlighted date to vote'}
+                  </CardDescription>
+                </div>
+                {/* Admin: edit / save controls */}
+                {isAdmin && session.status === 'voting' && session.date_selection_type !== 'fixed' && (
+                  <div className="shrink-0">
+                    {!dateEditMode ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="rounded-full gap-1.5"
+                        onClick={() => setDateEditMode(true)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </Button>
+                    ) : (
+                      <div className="flex gap-2">
+                        <Button variant="ghost" size="sm" className="rounded-full" onClick={cancelDateEdit}>
+                          Cancel
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="rounded-full"
+                          disabled={pendingChangeCount === 0}
+                          onClick={handleSaveDateChanges}
+                        >
+                          Save{pendingChangeCount > 0 ? ` (${pendingChangeCount})` : ''}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               {session.date_selection_type === 'fixed' ? (
@@ -438,93 +556,108 @@ export const GameSessionDetailPage = () => {
                   </p>
                 </div>
               ) : session.date_poll ? (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    {session.date_poll.options.map((option) => {
-                      const voteCount = session.date_poll.votes.filter(v => v.option_id === option.id).length;
-                      const checked = selectedDateOptions.has(option.id);
-                      return (
-                        <div key={option.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
-                          <div className="flex items-center gap-3 min-w-0 overflow-hidden">
-                            <Checkbox
-                              id={`date-${option.id}`}
-                              checked={checked}
-                              onCheckedChange={() => canVote && toggleDateOption(option.id)}
-                              disabled={!canVote}
-                            />
-                            <Label htmlFor={`date-${option.id}`} className="cursor-pointer">
-                              {format(new Date(option.date), 'EEEE, MMMM d, yyyy')}
-                              {option.time && ` at ${option.time}`}
-                            </Label>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
-                            {isAdmin && session.status === 'voting' && voteCount === 0 && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                                onClick={() => handleRemoveDateOption(option.id)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="space-y-3">
+                  {/* Full-width inline calendar */}
+                  <Calendar
+                    defaultMonth={calendarDefaultMonth}
+                    modifiers={calendarModifiers}
+                    modifiersClassNames={calendarModifierClassNames}
+                    disabled={calendarDisabled}
+                    onDayClick={handleCalendarDayClick}
+                    classNames={{
+                      months: "flex flex-col w-full",
+                      month: "w-full space-y-3",
+                      caption: "flex justify-center pt-1 relative items-center",
+                      caption_label: "text-sm font-medium",
+                      table: "w-full border-collapse",
+                      head_row: "flex w-full",
+                      head_cell: "flex-1 text-muted-foreground font-normal text-[0.8rem] text-center rounded-md",
+                      row: "flex w-full mt-1",
+                      cell: "flex-1 relative p-0 text-center text-sm focus-within:relative focus-within:z-20",
+                      day: "w-full h-9 p-0 font-normal rounded-md transition-colors hover:bg-accent hover:text-accent-foreground aria-selected:opacity-100 focus-visible:outline-none",
+                      day_today: "bg-accent text-accent-foreground",
+                      day_disabled: "text-muted-foreground opacity-30 cursor-not-allowed hover:bg-transparent hover:text-muted-foreground",
+                      day_outside: "text-muted-foreground opacity-40",
+                    }}
+                  />
 
-                  {/* Admin: add date option */}
-                  {isAdmin && session.status === 'voting' && (
-                    <div className="space-y-2">
-                      {addingDate ? (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <Button variant="outline" className="rounded-full gap-2">
-                                <CalendarIcon className="h-4 w-4" />
-                                {newDateValue ? format(newDateValue, 'MMM d, yyyy') : 'Pick a date'}
-                              </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                              <Calendar
-                                mode="single"
-                                selected={newDateValue}
-                                onSelect={setNewDateValue}
-                                initialFocus
-                              />
-                            </PopoverContent>
-                          </Popover>
-                          <Button
-                            size="sm"
-                            className="rounded-full"
-                            disabled={!newDateValue}
-                            onClick={handleAddDateOption}
-                          >
-                            Add
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="rounded-full"
-                            onClick={() => { setAddingDate(false); setNewDateValue(null); }}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="rounded-full gap-2"
-                          onClick={() => setAddingDate(true)}
-                        >
-                          <Plus className="h-3.5 w-3.5" /> Add Date
-                        </Button>
-                      )}
+                  {/* Edit mode legend */}
+                  {dateEditMode && (
+                    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground px-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block h-3 w-3 rounded-sm ring-2 ring-inset ring-primary/60" />
+                        in poll
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block h-3 w-3 rounded-sm bg-emerald-500/20 ring-2 ring-inset ring-emerald-500/60" />
+                        will be added
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="inline-block h-3 w-3 rounded-sm bg-destructive/20 ring-2 ring-inset ring-destructive/50" />
+                        will be removed
+                      </span>
                     </div>
                   )}
+
+                  {/* Collapsible date list */}
+                  <div>
+                    <button
+                      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors py-1"
+                      onClick={() => setShowDateList(prev => !prev)}
+                    >
+                      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showDateList && "rotate-180")} />
+                      {showDateList
+                        ? 'Hide dates'
+                        : `${pollOptions.length} date option${pollOptions.length !== 1 ? 's' : ''} · tap to see votes`}
+                    </button>
+                    {showDateList && (
+                      <div className="space-y-1 mt-1">
+                        {pollOptions
+                          .slice()
+                          .sort((a, b) => new Date(a.date) - new Date(b.date))
+                          .map(option => {
+                            const voteCount = (session.date_poll.votes ?? []).filter(v => v.option_id === option.id).length;
+                            const isSelected = selectedDateOptions.has(option.id);
+                            const isPendingRemove = pendingRemoveDateIds.has(option.id);
+                            return (
+                              <div
+                                key={option.id}
+                                className={cn(
+                                  'flex items-center justify-between px-3 py-1.5 rounded-lg text-sm transition-colors',
+                                  isPendingRemove
+                                    ? 'bg-destructive/10 border border-destructive/20 text-destructive line-through'
+                                    : isSelected
+                                      ? 'bg-primary/10 border border-primary/30 text-primary'
+                                      : 'bg-secondary/50 text-foreground'
+                                )}
+                              >
+                                <span className="font-medium">
+                                  {format(new Date(option.date), 'EEE, MMM d')}
+                                  {option.time && (
+                                    <span className="ml-1 text-muted-foreground font-normal">· {option.time}</span>
+                                  )}
+                                </span>
+                                <span className={cn(
+                                  'text-xs',
+                                  isPendingRemove ? 'text-destructive' : isSelected ? 'text-primary' : 'text-muted-foreground'
+                                )}>
+                                  {voteCount} vote{voteCount !== 1 ? 's' : ''}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        {pendingAddDates.map((date, i) => (
+                          <div
+                            key={`pending-${i}`}
+                            className="flex items-center justify-between px-3 py-1.5 rounded-lg text-sm bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                          >
+                            <span className="font-medium">{format(date, 'EEE, MMM d')} <span className="font-normal text-xs">(pending)</span></span>
+                            <span className="text-xs">new</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <p className="text-muted-foreground">No date poll configured</p>
@@ -671,7 +804,6 @@ export const GameSessionDetailPage = () => {
                     })}
                   </div>
 
-                  {/* Admin: add game option */}
                   {isAdmin && session.status === 'voting' && (
                     <Button
                       variant="outline"
