@@ -97,3 +97,18 @@ class PostgresUserRepository(UserRepository):
             if not row:
                 raise ValueError(f"No user found with email: {user_email}")
             row.is_email_verified = True
+
+    async def get_by_calendar_token(self, token: str) -> UserDb | None:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(UserTable).where(UserTable.calendar_token == token)
+            )
+            row = result.scalar_one_or_none()
+        return _orm_to_pydantic(row) if row else None
+
+    async def set_calendar_token(self, user_id: uuid.UUID, token: str) -> None:
+        async with get_db_session() as session:
+            row = await session.get(UserTable, user_id)
+            if not row:
+                raise ValueError(f"User {user_id} not found")
+            row.calendar_token = token

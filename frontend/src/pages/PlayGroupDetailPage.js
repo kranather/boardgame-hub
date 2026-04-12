@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Calendar, Plus, Palette, UserPlus } from 'lucide-react';
+import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Calendar, Plus, Palette, UserPlus, CalendarDays } from 'lucide-react';
 import { format } from 'date-fns';
 
 const PRESET_COLORS = [
@@ -33,6 +33,7 @@ export const PlayGroupDetailPage = () => {
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const [directInviteIdentifier, setDirectInviteIdentifier] = useState('');
   const [directInviteSending, setDirectInviteSending] = useState(false);
+  const [calendarToken, setCalendarToken] = useState(user?.calendar_token || null);
 
   const fetchGroup = async () => {
     try {
@@ -137,6 +138,44 @@ export const PlayGroupDetailPage = () => {
     }
   };
 
+  const getCalendarFeedUrl = (token) => {
+    const base = process.env.REACT_APP_BACKEND_URL || '';
+    return `${base}/api/calendars/${groupId}/feed.ics?token=${token}`;
+  };
+
+  const handleSubscribeCalendar = async () => {
+    let token = calendarToken;
+    if (!token) {
+      try {
+        const res = await api().post('/users/me/calendar-token');
+        token = res.data.calendar_token;
+        setCalendarToken(token);
+      } catch {
+        toast.error('Failed to generate calendar token');
+        return;
+      }
+    }
+    const feedUrl = getCalendarFeedUrl(token);
+    // webcal:// triggers calendar app subscription on desktop/mobile
+    window.open(feedUrl.replace(/^https?/, 'webcal'), '_blank');
+  };
+
+  const handleCopyCalendarLink = async () => {
+    let token = calendarToken;
+    if (!token) {
+      try {
+        const res = await api().post('/users/me/calendar-token');
+        token = res.data.calendar_token;
+        setCalendarToken(token);
+      } catch {
+        toast.error('Failed to generate calendar token');
+        return;
+      }
+    }
+    await navigator.clipboard.writeText(getCalendarFeedUrl(token));
+    toast.success('Calendar link copied! Paste it in Google Calendar → "Other calendars > From URL"');
+  };
+
   const handleUpdateMyColor = async (color) => {
     try {
       await api().patch(`/playgroups/${groupId}/members/me/color`, { preferred_color: color });
@@ -190,7 +229,7 @@ export const PlayGroupDetailPage = () => {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
             className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
             onClick={() => navigate(`/sessions/create?group=${groupId}`)}
@@ -198,6 +237,26 @@ export const PlayGroupDetailPage = () => {
           >
             <Plus className="h-4 w-4" /> New Session
           </Button>
+          <div className="flex items-center rounded-full border border-border overflow-hidden">
+            <Button
+              variant="ghost"
+              className="rounded-none border-r border-border gap-2 px-3 hover:bg-accent"
+              onClick={handleSubscribeCalendar}
+              title="Open in your calendar app"
+            >
+              <CalendarDays className="h-4 w-4 shrink-0" />
+              <span>Calendar</span>
+            </Button>
+            <Button
+              variant="ghost"
+              className="rounded-none gap-2 px-3 hover:bg-accent"
+              onClick={handleCopyCalendarLink}
+              title="Copy calendar URL for Google Calendar / Outlook"
+            >
+              <Copy className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Copy link</span>
+            </Button>
+          </div>
         </div>
       </div>
 

@@ -29,3 +29,6 @@ class UserTable(Base):
 
     # Stored as JSONB — {"email_enabled": bool, "in_app_enabled": bool} or null
     notification_settings: Mapped[dict | None]  = mapped_column(JSONB, nullable=True)
+
+    # Stable token used by calendar clients (no session cookie support)
+    calendar_token:        Mapped[str | None]   = mapped_column(Text, nullable=True, unique=True)

@@ -1,3 +1,4 @@
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -29,6 +30,20 @@ async def update_user(
         raise HTTPException(404, "User not found")
 
     return UserResponse.model_validate(updated_user.model_dump())
+
+
+@users_router.post("/me/calendar-token", response_model=UserResponse)
+async def generate_calendar_token(
+    current_user: UserResponse = Depends(get_current_user),
+    users_repo: UserRepository = Depends(get_user_repository),
+):
+    """Generate (or regenerate) a stable calendar token for the current user."""
+    token = secrets.token_urlsafe(32)
+    await users_repo.set_calendar_token(current_user.id, token)
+    updated = await users_repo.get_by_id(current_user.id)
+    if not updated:
+        raise HTTPException(404, "User not found")
+    return UserResponse.model_validate(updated.model_dump())
 
 
 @users_router.get("/{user_id}", response_model=UserResponse)

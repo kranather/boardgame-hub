@@ -44,4 +44,5 @@ class UserResponse(BaseModel):
     bgg_username: str| None = None
     preferred_color: str| None = None
     preferred_group_id: str| None = None
+    calendar_token: str| None = None
     oauth_accounts: list[OAuthAccountResponse] = []

@@ -15,6 +15,7 @@ from app.api.notifications_router import notifications_router
 from app.api.gamesessions_router import gamesessions_router
 from app.api.boardgames_router import boardgames_router
 from app.api.bgg_router import  bgg_router
+from app.api.calendar_router import calendar_router
 
 
 # Create the main app
@@ -40,6 +41,8 @@ api_router.include_router(notifications_router)
 api_router.include_router(gamesessions_router)
 #BGG
 api_router.include_router(bgg_router)
+#Calendar feeds
+api_router.include_router(calendar_router)
 
 # Security
 security = HTTPBearer(auto_error=False)

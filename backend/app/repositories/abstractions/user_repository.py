@@ -36,3 +36,11 @@ class UserRepository(ABC):
         (so granted_scopes are always up-to-date); otherwise it is appended.
         """
         pass
+
+    @abstractmethod
+    async def get_by_calendar_token(self, token: str) -> UserDb | None:
+        pass
+
+    @abstractmethod
+    async def set_calendar_token(self, user_id: uuid.UUID, token: str) -> None:
+        pass

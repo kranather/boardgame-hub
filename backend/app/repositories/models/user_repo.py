@@ -48,6 +48,7 @@ class UserDb(BaseModel):
     bgg_username: str| None
     preferred_color: str| None = None
     preferred_group_id: str| None = None
+    calendar_token: str| None = None
     is_email_verified: bool
     created_at: datetime
     oauth_accounts: list[OAuthAccountSchemaDb] = []
