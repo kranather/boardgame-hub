@@ -42,11 +42,11 @@ steps:
         path: /deploy
     environment:
       SERVER: 192.168.1.104
-      USERNAME: boardgame-coll
+      USERNAME: boardgame
       CORS_ORIGINS: http://192.168.1.104:3001,https://boardgamehub.kranather.eu
-      DEPLOY_FOLDER: /opt/boardgame-hub-coll/backend/
+      DEPLOY_FOLDER: /opt/boardgame-hub/backend/
       SSH_KEY: 
-        from_secret: SSH_KEY_Coll
+        from_secret: SSH_KEY_DEPLOY_STAGING
       BGG_TOKEN:
         from_secret: BGG_TOKEN
       JWT_SECRET:
@@ -166,10 +166,10 @@ steps:
     
     environment:
       SERVER: 192.168.1.104
-      USERNAME: boardgame-coll
+      USERNAME: boardgame
       SSH_KEY: 
-        from_secret: SSH_KEY_Coll
-      DEPLOY_FOLDER: /opt/boardgame-hub-coll/frontend/
+        from_secret: SSH_KEY_DEPLOY_STAGING
+      DEPLOY_FOLDER: /opt/boardgame-hub/frontend/
 
     commands:
       # tool necessari
