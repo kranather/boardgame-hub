@@ -174,7 +174,14 @@ async def create_gamesession(
     if not any(m.user_id == current_user_id for m in playgroup.members):
         raise HTTPException(status_code=403, detail="Not a member of this group")
 
-    # Initialize participants from group members
+    # Initialize participants from group members (optionally filtered by invited_user_ids)
+    members_to_invite = playgroup.members
+    if data.invited_user_ids is not None:
+        invited_set = set(data.invited_user_ids)
+        members_to_invite = [
+            m for m in playgroup.members
+            if str(m.user_id) in invited_set or m.user_id == current_user_id
+        ]
     participants = [
         SessionParticipantDb(
             user_id=member.user_id,
@@ -185,7 +192,7 @@ async def create_gamesession(
             ),
             responded_at=now_iso() if member.user_id == current_user_id else None,
         )
-        for member in playgroup.members
+        for member in members_to_invite
     ]
 
     # Build date poll if needed

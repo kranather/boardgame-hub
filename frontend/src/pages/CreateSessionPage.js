@@ -128,6 +128,8 @@ export const CreateSessionPage = () => {
   const [openExpansions, setOpenExpansions] = useState(new Set());
   const [selectedExpansionsByGame, setSelectedExpansionsByGame] = useState({});
   const [showGameSourcePicker, setShowGameSourcePicker] = useState(false);
+  const [groupMemberDetails, setGroupMemberDetails] = useState([]);
+  const [selectedParticipants, setSelectedParticipants] = useState([]);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -163,6 +165,26 @@ export const CreateSessionPage = () => {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGroup, gameSource]);
+
+  useEffect(() => {
+    if (!selectedGroup || groups.length === 0) return;
+    const currentGroup = groups.find(g => g.id === selectedGroup);
+    if (!currentGroup) return;
+    Promise.all(
+      currentGroup.members.map(async (m) => {
+        try {
+          const res = await api().get(`/users/${m.user_id}`);
+          return { ...m, ...res.data };
+        } catch {
+          return { ...m, display_name: null };
+        }
+      })
+    ).then(details => {
+      setGroupMemberDetails(details);
+      setSelectedParticipants(details.map(d => d.user_id));
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedGroup, groups]);
 
   const fetchAvailableGames = async () => {
     try {
@@ -233,6 +255,8 @@ export const CreateSessionPage = () => {
         payload.deadline = deadline.toISOString();
       }
 
+      payload.invited_user_ids = selectedParticipants;
+
       const response = await api().post('/gamesessions', payload);
       toast.success('Session created!');
       navigate(`/sessions/${response.data.id}`);
@@ -243,17 +267,15 @@ export const CreateSessionPage = () => {
     }
   };
 
-  const skipGroupStep = !!preselectedGroup || (step >= 2 && !!selectedGroup && groups.length <= 1) || (step >= 2 && !!selectedGroup && selectedGroup === user?.preferred_group_id);
-  const progressSteps = skipGroupStep ? [2, 3, 4] : [1, 2, 3, 4];
-  const displayStep = skipGroupStep ? step - 1 : step;
-  const totalSteps = skipGroupStep ? 3 : 4;
+  const canGoBackToGroup = !preselectedGroup && groups.length > 1;
 
   const canProceedStep1 = selectedGroup;
-  const canProceedStep2 = dateSelectionType === 'fixed'
+  const canProceedStep2 = selectedParticipants.length > 0;
+  const canProceedStep3 = dateSelectionType === 'fixed'
     ? fixedDate
     : selectedDates.length > 0;
-  const canProceedStep3 = gameSelectionType === 'fixed' 
-    ? fixedGameId 
+  const canProceedStep4 = gameSelectionType === 'fixed'
+    ? fixedGameId
     : selectedGameIds.length > 0;
 
   if (loading) {
@@ -279,14 +301,14 @@ export const CreateSessionPage = () => {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Create Game Session</h1>
           <p className="text-muted-foreground mt-1">
-            Step {displayStep} of {totalSteps}
+            Step {step} of 5
           </p>
         </div>
       </div>
 
       {/* Progress */}
       <div className="flex items-center gap-2">
-        {progressSteps.map((s) => (
+        {[1, 2, 3, 4, 5].map((s) => (
           <div
             key={s}
             className={cn(
@@ -353,8 +375,93 @@ export const CreateSessionPage = () => {
         </Card>
       )}
 
-      {/* Step 2: Date Selection */}
+      {/* Step 2: Select Participants */}
       {step === 2 && (
+        <Card className="bg-card border-border">
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              <Users className="h-5 w-5" /> Select Participants
+            </CardTitle>
+            <CardDescription>
+              Choose who to invite — all members selected by default
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {groupMemberDetails.length === 0 ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent" />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {groupMemberDetails.map(member => {
+                  const isSelected = selectedParticipants.includes(member.user_id);
+                  const color = member.preferred_color || 'hsl(var(--primary))';
+                  const initial = (member.display_name || member.nickname || '?')[0].toUpperCase();
+                  const isMe = member.user_id === user?.id;
+                  return (
+                    <div
+                      key={member.user_id}
+                      className={cn(
+                        "flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors",
+                        isSelected ? "border-primary bg-primary/10" : "border-border hover:bg-secondary/50"
+                      )}
+                      onClick={() => setSelectedParticipants(prev =>
+                        isSelected ? prev.filter(id => id !== member.user_id) : [...prev, member.user_id]
+                      )}
+                    >
+                      <Checkbox checked={isSelected} onCheckedChange={() => {}} className="pointer-events-none shrink-0" />
+                      {member.avatar_url ? (
+                        <img src={member.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover shrink-0" />
+                      ) : (
+                        <div
+                          className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium text-white shrink-0"
+                          style={{ backgroundColor: color }}
+                        >
+                          {initial}
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground truncate">
+                          {member.display_name || member.nickname}
+                        </p>
+                        {member.role === 'admin' && (
+                          <p className="text-xs text-muted-foreground">Admin</p>
+                        )}
+                      </div>
+                      {isMe && <span className="text-xs text-muted-foreground shrink-0">You</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex justify-between pt-4">
+              <Button
+                variant="outline"
+                onClick={() => canGoBackToGroup
+                  ? setStep(1)
+                  : preselectedGroup
+                    ? navigate(`/groups/${preselectedGroup}`)
+                    : navigate('/sessions')
+                }
+                className="rounded-full gap-2"
+              >
+                <ArrowLeft className="h-4 w-4" /> Back
+              </Button>
+              <Button
+                onClick={() => setStep(3)}
+                disabled={!canProceedStep2}
+                className="rounded-full gap-2"
+                data-testid="step2-next-btn"
+              >
+                Next <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Step 3: Date Selection */}
+      {step === 3 && (
         <Card className="bg-card border-border">
           <CardHeader>
             <CardTitle className="text-xl flex items-center gap-2">
@@ -609,16 +716,16 @@ export const CreateSessionPage = () => {
             <div className="flex justify-between pt-4">
               <Button
                 variant="outline"
-                onClick={() => skipGroupStep ? (preselectedGroup ? navigate(`/groups/${preselectedGroup}`) : navigate('/sessions/create')) : setStep(1)}
+                onClick={() => setStep(2)}
                 className="rounded-full gap-2"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
               <Button
-                onClick={() => setStep(3)}
-                disabled={!canProceedStep2}
+                onClick={() => setStep(4)}
+                disabled={!canProceedStep3}
                 className="rounded-full gap-2"
-                data-testid="step2-next-btn"
+                data-testid="step3-next-btn"
               >
                 Next <ArrowRight className="h-4 w-4" />
               </Button>
@@ -627,8 +734,8 @@ export const CreateSessionPage = () => {
         </Card>
       )}
 
-      {/* Step 3: Game Selection */}
-      {step === 3 && (
+      {/* Step 4: Game Selection */}
+      {step === 4 && (
         <Card className="bg-card border-border">
           <CardHeader>
             <CardTitle className="text-xl flex items-center gap-2">
@@ -946,16 +1053,16 @@ export const CreateSessionPage = () => {
             <div className="flex justify-between pt-2">
               <Button
                 variant="outline"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(3)}
                 className="rounded-full gap-2"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
               <Button
-                onClick={() => setStep(4)}
-                disabled={!canProceedStep3}
+                onClick={() => setStep(5)}
+                disabled={!canProceedStep4}
                 className="rounded-full gap-2"
-                data-testid="step3-next-btn"
+                data-testid="step4-next-btn"
               >
                 Next <ArrowRight className="h-4 w-4" />
               </Button>
@@ -964,8 +1071,8 @@ export const CreateSessionPage = () => {
         </Card>
       )}
 
-      {/* Step 4: Review & Create */}
-      {step === 4 && (
+      {/* Step 5: Review & Create */}
+      {step === 5 && (
         <Card className="bg-card border-border">
           <CardHeader>
             <CardTitle className="text-xl flex items-center gap-2">
@@ -1037,14 +1144,14 @@ export const CreateSessionPage = () => {
             </div>
 
             <div className="flex justify-between pt-4">
-              <Button 
-                variant="outline" 
-                onClick={() => setStep(3)}
+              <Button
+                variant="outline"
+                onClick={() => setStep(4)}
                 className="rounded-full gap-2"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
               </Button>
-              <Button 
+              <Button
                 onClick={handleSubmit}
                 disabled={creating}
                 className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"

@@ -45,6 +45,7 @@ class GameSessionsRepository(ABC):
         gamesession_id: uuid.UUID,
         final_date: datetime,
         final_boardgame_id: uuid.UUID,
+        summary: str | None = None,
     ) -> None:
         pass
 
@@ -72,6 +73,6 @@ class GameSessionsRepository(ABC):
 
     @abstractmethod
     async def add_session_game_vote(
-        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID, expansion_ids: list = []
     ) -> None:
         pass

@@ -64,6 +64,7 @@ class GameSessionCreateRequest(BaseModel):
     game_options: List[GameOptionRequest]| None = None
     deadline: datetime| None = None
     game_source: Literal["creator", "group"] = "creator"
+    invited_user_ids: List[str] | None = None
 
 
 class GameSessionResponse(BaseModel):
