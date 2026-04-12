@@ -63,6 +63,12 @@ steps:
       EMAIL_API_TOKEN:
         from_secret: EMAIL_API_TOKEN
       EMAIL_CONTACT_ADDRESS: noreply@mail.kranather.eu
+      HAVE_I_BEEN_PWND_URL: https://api.pwnedpasswords.com
+      GOOGLE_CLIENT_ID:
+        from_secret: GOOGLE_CLIENT_ID_TESTING
+      GOOGLE_CLIENT_SECRET:
+        from_secret: GOOGLE_CLIENT_SECRET_TESTING
+      GOOGLE_REDIRECT_URI: https://api.kranather.eu/api/auth/google/callback
     commands:
         - apt-get update && apt-get install -y --no-install-recommends bash openssh-client rsync
         - mkdir -p ~/.ssh
@@ -82,10 +88,13 @@ steps:
           EMAIL_API_TOKEN=$EMAIL_API_TOKEN
           APP_URL=https://boardgamehub.kranather.eu
           API_URL=https://api.kranather.eu
-          SENDER_EMAIL_FROM = "noreply@mail.kranather.eu"
+          SENDER_EMAIL_FROM = $EMAIL_CONTACT_ADDRESS
           TOKEN_EXPIRY_HOURS = 24
           LOGIN_REDIRECT_URL = "/login"
-          HAVEIBEENPWNED_URL ="$EMAIL_CONTACT_ADDRESS"
+          HAVEIBEENPWNED_URL ="$HAVE_I_BEEN_PWND_URL"
+          GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
+          GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
+          GOOGLE_REDIRECT_URI=$GOOGLE_REDIRECT_URI
           EOF
         - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
         #- alembic upgrade head
