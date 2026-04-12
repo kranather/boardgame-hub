@@ -1,11 +1,11 @@
 #!/bin/bash
 set -euxo pipefail
 
-SERVICE_NAME=boardgame-frontend
-DEPLOY_PATH=/opt/boardgame-hub/frontend
+SERVICE_NAME=boardgame-coll-frontend
+DEPLOY_PATH=/opt/boardgame-hub-coll/frontend
 SERVICE_FILE=/etc/systemd/system/${SERVICE_NAME}.service
-PORT=3000
-USER=boardgame
+PORT=3001
+USER=boardgame-coll
 NPX_PATH=/usr/bin/npx
 
 echo "===FRONTEND Deploy systemd started ==="

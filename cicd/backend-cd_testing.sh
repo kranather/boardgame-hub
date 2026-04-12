@@ -1,11 +1,11 @@
 #!/bin/bash
 set -euxo pipefail
 
-SERVICE_NAME=boardgame
-DEPLOY_PATH=/opt/boardgame-hub/backend
+SERVICE_NAME=boardgame-coll
+DEPLOY_PATH=/opt/boardgame-hub-coll/backend
 SERVICE_FILE=/etc/systemd/system/${SERVICE_NAME}.service
-PORT=8001
-USER=boardgame
+PORT=8002
+USER=boardgame-coll
 
 echo "===BACKEND Deploy systemd started ==="
 
