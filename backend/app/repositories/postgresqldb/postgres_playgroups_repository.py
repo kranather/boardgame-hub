@@ -129,6 +129,13 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
             flag_modified(row, "invitations")
             flag_modified(row, "members")
 
+    async def add_member_direct(self, group_id: uuid.UUID, member: PlayGroupMemberDb) -> None:
+        from sqlalchemy.orm.attributes import flag_modified
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            row.members.append(member.model_dump(mode="json"))
+            flag_modified(row, "members")
+
     async def remove_playgroups_member(
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:

@@ -52,6 +52,19 @@ export const Layout = ({ children }) => {
     navigate('/');
   };
 
+  const handleInviteResponse = async (notifId, groupId, accepted) => {
+    try {
+      await api().post(`/playgroups/${groupId}/invite-response`, {
+        notification_id: notifId,
+        accepted,
+      });
+      const response = await api().get('/notifications?unread_only=true');
+      setNotifications(response.data);
+    } catch (error) {
+      console.error('Failed to respond to invite');
+    }
+  };
+
   const handleMarkAllRead = async () => {
     try {
       const apiInstance = api();
@@ -184,12 +197,39 @@ export const Layout = ({ children }) => {
                         No new notifications
                       </p>
                     ) : (
-                      notifications.slice(0, 10).map((notif) => (
-                        <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3">
-                          <p className="font-medium text-sm">{notif.title}</p>
-                          <p className="text-xs text-muted-foreground">{notif.message}</p>
-                        </DropdownMenuItem>
-                      ))
+                      notifications.slice(0, 10).map((notif) => {
+                        if (notif.notification_type === 'group_invite' && notif.data?.group_id) {
+                          return (
+                            <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3" onSelect={(e) => e.preventDefault()}>
+                              <p className="font-medium text-sm">{notif.title}</p>
+                              <p className="text-xs text-muted-foreground mb-2">{notif.message}</p>
+                              <div className="flex gap-2 w-full">
+                                <Button
+                                  size="sm"
+                                  className="flex-1 h-7 text-xs"
+                                  onClick={() => handleInviteResponse(notif.id, notif.data.group_id, true)}
+                                >
+                                  Accept
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 h-7 text-xs"
+                                  onClick={() => handleInviteResponse(notif.id, notif.data.group_id, false)}
+                                >
+                                  Decline
+                                </Button>
+                              </div>
+                            </DropdownMenuItem>
+                          );
+                        }
+                        return (
+                          <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3">
+                            <p className="font-medium text-sm">{notif.title}</p>
+                            <p className="text-xs text-muted-foreground">{notif.message}</p>
+                          </DropdownMenuItem>
+                        );
+                      })
                     )}
                   </ScrollArea>
                 </DropdownMenuContent>

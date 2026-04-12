@@ -52,6 +52,12 @@ class PlaygroupRepository(ABC):
         pass
 
     @abstractmethod
+    async def add_member_direct(
+        self, group_id: uuid.UUID, member: PlayGroupMemberDb
+    ) -> None:
+        pass
+
+    @abstractmethod
     async def remove_playgroups_member(
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:

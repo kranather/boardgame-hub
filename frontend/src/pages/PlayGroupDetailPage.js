@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Calendar, Plus, Palette } from 'lucide-react';
+import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Calendar, Plus, Palette, UserPlus } from 'lucide-react';
 import { format } from 'date-fns';
 
 const PRESET_COLORS = [
@@ -31,6 +31,8 @@ export const PlayGroupDetailPage = () => {
   const [editingName, setEditingName] = useState(false);
   const [newName, setNewName] = useState('');
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
+  const [directInviteIdentifier, setDirectInviteIdentifier] = useState('');
+  const [directInviteSending, setDirectInviteSending] = useState(false);
 
   const fetchGroup = async () => {
     try {
@@ -116,6 +118,22 @@ export const PlayGroupDetailPage = () => {
       fetchGroup();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to promote member');
+    }
+  };
+
+  const handleDirectInvite = async () => {
+    if (!directInviteIdentifier.trim()) return;
+    setDirectInviteSending(true);
+    try {
+      await api().post(`/playgroups/${groupId}/direct-invite`, {
+        identifier: directInviteIdentifier.trim(),
+      });
+      setDirectInviteIdentifier('');
+      toast.success('Invite sent!');
+    } catch (error) {
+      toast.error('Failed to send invite');
+    } finally {
+      setDirectInviteSending(false);
     }
   };
 
@@ -397,16 +415,34 @@ export const PlayGroupDetailPage = () => {
         </div>
       </div>
 
-      {/* Invite button — bottom, admin only */}
+      {/* Invite section — bottom, admin only */}
       {isAdmin && (
-        <div>
+        <div className="space-y-3">
+          <div className="flex gap-2 items-end">
+            <div className="flex-1 min-w-0">
+              <Label className="text-sm text-muted-foreground mb-1 block">Invite by nickname or email</Label>
+              <Input
+                placeholder="@nickname or email"
+                value={directInviteIdentifier}
+                onChange={(e) => setDirectInviteIdentifier(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleDirectInvite()}
+              />
+            </div>
+            <Button
+              onClick={handleDirectInvite}
+              disabled={directInviteSending || !directInviteIdentifier.trim()}
+              className="rounded-full gap-2 shrink-0"
+            >
+              <UserPlus className="h-4 w-4" /> Invite
+            </Button>
+          </div>
           <Button
             variant="outline"
             className="rounded-full gap-2"
             onClick={handleCreateInvite}
             data-testid="create-invite-btn"
           >
-            <Link2 className="h-4 w-4" /> Invite
+            <Link2 className="h-4 w-4" /> Invite via code
           </Button>
         </div>
       )}

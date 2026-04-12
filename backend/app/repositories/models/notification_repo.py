@@ -10,11 +10,14 @@ from app.helpers.helper_service import now_iso
 class NotificationType(Enum):
     SESSION_CANCELLED = "session_cancelled"
     SESSION_INVITE = "session_invite"
-    
+    GROUP_INVITE = "group_invite"
+    GROUP_INVITE_RESPONSE = "group_invite_response"
+
 class NotificationDataDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
-    session_id: uuid.UUID | None
-    group_id: uuid.UUID | None
+    session_id: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
+    invited_by_user_id: uuid.UUID | None = None
 
 class NotificationDb(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)

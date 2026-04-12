@@ -31,6 +31,26 @@ class EmailService:
             html=html,
         )
 
+    def send_group_invite_email(self, *, to: str, group_name: str, invited_by: str) -> None:
+        """Notify an existing user that they've been invited to a group."""
+        html = (
+            f"<p>Hi,</p>"
+            f"<p><strong>{invited_by}</strong> has invited you to join the group <strong>{group_name}</strong> on BoardGame Hub.</p>"
+            f"<p>Open the app and check your notifications to accept or decline.</p>"
+            f"<p>— BoardGame Hub</p>"
+        )
+        self._send(to=to, subject=f"You've been invited to join {group_name}", html=html)
+
+    def send_group_invite_response_email(self, *, to: str, invitee_nickname: str, group_name: str, accepted: bool) -> None:
+        """Notify the admin of the invitee's response."""
+        action = "accepted" if accepted else "declined"
+        html = (
+            f"<p>Hi,</p>"
+            f"<p><strong>{invitee_nickname}</strong> has <strong>{action}</strong> your invitation to join <strong>{group_name}</strong>.</p>"
+            f"<p>— BoardGame Hub</p>"
+        )
+        self._send(to=to, subject=f"{invitee_nickname} {action} your group invitation", html=html)
+
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
