@@ -24,7 +24,7 @@ class UserLibrariesRepository(ABC):
     @abstractmethod
     async def add_boardgame(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
-    ) -> None:
+    ) -> bool:
         pass
 
     @abstractmethod

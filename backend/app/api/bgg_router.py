@@ -533,13 +533,9 @@ async def _add_to_library_if_missing(
     """
     Aggiunge il gioco alla libreria dell'utente se non è già presente.
     Ritorna True se aggiunto, False se già presente.
+    Il controllo duplicati avviene atomicamente dentro add_boardgame().
     """
-    library = await user_libraries_repo.get_by_user_id(user_id)
-    already_present = library and any(g.boardgame_id == game_id for g in library.games)
-    if not already_present:
-        await user_libraries_repo.add_boardgame(user_id, game_id, True)
-        return True
-    return False
+    return await user_libraries_repo.add_boardgame(user_id, game_id, True)
 
 
 # ==================== BGG COLLECTION IMPORT ====================

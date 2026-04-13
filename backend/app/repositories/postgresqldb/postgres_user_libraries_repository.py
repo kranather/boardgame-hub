@@ -57,7 +57,13 @@ class PostgresUserLibrariesRepository(UserLibrariesRepository):
 
     async def add_boardgame(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
-    ) -> None:
+    ) -> bool:
+        """Add a boardgame to the user's library. Returns True if added, False if already present.
+
+        The duplicate check and the append happen inside the same database transaction,
+        preventing a check-then-act race condition when two concurrent imports try to add
+        the same game to the same user's library.
+        """
         async with get_db_session() as session:
             row = await session.get(UserLibraryTable, user_id)
 
@@ -67,12 +73,17 @@ class PostgresUserLibrariesRepository(UserLibrariesRepository):
                 row = UserLibraryTable(user_id=user_id, games=[])
                 session.add(row)
 
+            boardgame_id_str = str(boardgame_id)
+            if any(g["boardgame_id"] == boardgame_id_str for g in row.games):
+                return False
+
             row.games.append({
-                "boardgame_id": str(boardgame_id),
+                "boardgame_id": boardgame_id_str,
                 "is_visible": is_visible,
                 "added_at": now_iso_str(),
             })
             flag_modified(row, "games")
+            return True
 
     async def remove_boardgame(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID

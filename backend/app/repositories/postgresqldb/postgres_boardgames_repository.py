@@ -2,7 +2,7 @@ import uuid
 from typing import List
 
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.db import get_db_session
 from app.orm_models.boardgame import BoardGameTable
@@ -63,8 +63,12 @@ class PostgresBoardGameRepository(BoardgamesRepository):
     # ------------------------------------------------------------------
 
     async def create(self, boardgame: NewBoardGameDb) -> None:
+        # INSERT ... ON CONFLICT (bgg_id) DO NOTHING prevents duplicate rows when two
+        # users concurrently import the same BGG game (check-then-insert race condition).
+        # If bgg_id is NULL the unique index is partial and does not apply, so plain
+        # rows without a bgg_id are always inserted.
         async with get_db_session() as session:
-            row = BoardGameTable(
+            stmt = pg_insert(BoardGameTable).values(
                 id=boardgame.id,
                 canonical_name=boardgame.canonical_name,
                 min_players=boardgame.min_players,
@@ -83,8 +87,8 @@ class PostgresBoardGameRepository(BoardgamesRepository):
                 subtype=boardgame.subtype,
                 parent_bgg_id=boardgame.parent_bgg_id,
                 created_at=boardgame.created_at,
-            )
-            session.add(row)
+            ).on_conflict_do_nothing(index_elements=["bgg_id"])
+            await session.execute(stmt)
 
     async def update(self, boardgame_id: uuid.UUID, update_data: UpdateBoardGameDb) -> None:
         async with get_db_session() as session:
