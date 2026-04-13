@@ -22,6 +22,12 @@ steps:
         path: /deploy
     environment:
       VENV_PATH: venv
+      DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
+      DB_SERVER: 192.168.1.106
+      DB_PORT: 5432
+      DB_NAME: boardgame_hub_testing
     commands:
       - cd backend
       - python -m venv "$VENV_PATH"
@@ -30,6 +36,11 @@ steps:
       - $VENV_PATH/bin/python -m compileall -b -f .
       - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
       - find . -name "requirements.txt" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
+      - |
+          cat <<EOF > /deploy/.env
+          DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+          EOF
+      - alembic upgrade head
       - ls /deploy
 
   - name: backend-cd
@@ -54,9 +65,9 @@ steps:
       DB_NAME: boardgame_hub_testing
       DB_SERVER: 192.168.1.106
       DB_PORT: 5432
-      DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
-      DB_MIGRATIONS_PASSWORD:
-        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
+      #DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      #DB_MIGRATIONS_PASSWORD:
+      #  from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
       DB_APP_USER: boardgame_hub_app_testing
       DB_APP_PASSWORD:
         from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
@@ -77,6 +88,7 @@ steps:
         - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
         - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER"
         - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
+        #DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_MIGRATIONS_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
         - |
           cat <<EOF > /deploy/.env
           ENVIRONMENT=testing
@@ -84,7 +96,7 @@ steps:
           CORS_ORIGINS=$CORS_ORIGINS
           BGG_API_TOKEN=$BGG_TOKEN
           DATABASE_URL_APP=postgresql+asyncpg://$DB_APP_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
-          DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+          
           EMAIL_API_TOKEN=$EMAIL_API_TOKEN
           APP_URL=https://boardgamehub.kranather.eu
           API_URL=https://api.kranather.eu
