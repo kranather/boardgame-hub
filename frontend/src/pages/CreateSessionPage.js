@@ -13,7 +13,7 @@ import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Clock, Dice6, Users, Plus, Minus, X, Check, Search } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
-import { format } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
 
 const getRemainingCurrentWeek = () => {
@@ -143,15 +143,18 @@ export const CreateSessionPage = () => {
         const response = await api().get('/playgroups');
         const fetchedGroups = response.data;
         setGroups(fetchedGroups);
-        // Pre-select the group but always show step 1 so the user can review
+        // Pre-select the group and skip to step 2 when the choice is obvious
         if (preselectedGroup) {
           setSelectedGroup(preselectedGroup);
+          setStep(2);
         } else if (fetchedGroups.length === 1) {
           setSelectedGroup(fetchedGroups[0].id);
+          setStep(2);
         } else if (user?.preferred_group_id) {
           const preferred = fetchedGroups.find(g => g.id === user.preferred_group_id);
           if (preferred) {
             setSelectedGroup(preferred.id);
+            setStep(2);
           }
         }
       } catch (error) {
@@ -273,6 +276,27 @@ export const CreateSessionPage = () => {
   };
 
   const stepLabels = ['Group', 'Participants', 'Date', 'Games', 'Review'];
+
+  // Latest session date (normalized to yyyy-MM-dd) — deadline must be strictly before this
+  const latestSessionDateKey = (() => {
+    if (dateSelectionType === 'fixed' && fixedDate) return format(fixedDate, 'yyyy-MM-dd');
+    if (dateSelectionType === 'poll' && selectedDates.length > 0) {
+      const sorted = [...selectedDates].sort((a, b) => b - a);
+      return format(sorted[0], 'yyyy-MM-dd');
+    }
+    return null;
+  })();
+
+  // Reset deadline if the user goes back and moves dates forward, making the deadline too early
+  useEffect(() => {
+    if (deadline && latestSessionDateKey) {
+      const deadlineKey = format(deadline, 'yyyy-MM-dd');
+      if (deadlineKey < latestSessionDateKey) {
+        setDeadline(null);
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestSessionDateKey]);
 
   const canProceedStep1 = selectedGroup;
   const canProceedStep2 = selectedParticipants.length > 0;
@@ -1157,7 +1181,11 @@ export const CreateSessionPage = () => {
                 selected={deadline}
                 onSelect={setDeadline}
                 weekStartsOn={WEEK_STARTS_ON}
-                disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                disabled={(date) => {
+                  if (date < startOfDay(new Date())) return true;
+                  if (latestSessionDateKey && format(date, 'yyyy-MM-dd') < latestSessionDateKey) return true;
+                  return false;
+                }}
                 className="rounded-lg border border-border w-full"
                 classNames={{
                   months: "w-full",
