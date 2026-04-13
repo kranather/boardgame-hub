@@ -13,7 +13,7 @@ any existing duplicates with:
   WHERE bgg_id IS NOT NULL
   GROUP BY bgg_id HAVING COUNT(*) > 1;
 """
-from alembic import op
+from alembic import op, context
 
 revision = 'e1f2a3b4c5d6'
 down_revision = 'd0e1f2a3b4c5'
@@ -24,11 +24,13 @@ depends_on = None
 def upgrade() -> None:
     # CONCURRENTLY avoids locking the table during index creation (safe in production).
     # The partial index (WHERE bgg_id IS NOT NULL) allows multiple rows with bgg_id = NULL.
-    op.execute(
-        "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS boardgames_bgg_id_unique "
-        "ON boardgames(bgg_id) WHERE bgg_id IS NOT NULL"
-    )
+    with context.get_context().autocommit_block():
+        op.execute(
+            "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS boardgames_bgg_id_unique "
+            "ON boardgames(bgg_id) WHERE bgg_id IS NOT NULL"
+        )
 
 
 def downgrade() -> None:
-    op.execute("DROP INDEX IF EXISTS boardgames_bgg_id_unique")
+    with context.get_context().autocommit_block():
+        op.execute("DROP INDEX IF EXISTS boardgames_bgg_id_unique")
