@@ -99,7 +99,13 @@ export const CreateSessionPage = () => {
   const preselectedGroup = searchParams.get('group');
   const { api, user } = useAuth();
 
-  const [step, setStep] = useState(preselectedGroup ? 2 : 1);
+  const [step, _setStep] = useState(1);
+  const [maxReachedStep, setMaxReachedStep] = useState(1);
+
+  const setStep = (s) => {
+    _setStep(s);
+    setMaxReachedStep((prev) => Math.max(prev, s));
+  };
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [groups, setGroups] = useState([]);
@@ -137,16 +143,15 @@ export const CreateSessionPage = () => {
         const response = await api().get('/playgroups');
         const fetchedGroups = response.data;
         setGroups(fetchedGroups);
-        if (!preselectedGroup) {
-          if (fetchedGroups.length === 1) {
-            setSelectedGroup(fetchedGroups[0].id);
-            setStep(2);
-          } else if (user?.preferred_group_id) {
-            const preferred = fetchedGroups.find(g => g.id === user.preferred_group_id);
-            if (preferred) {
-              setSelectedGroup(preferred.id);
-              setStep(2);
-            }
+        // Pre-select the group but always show step 1 so the user can review
+        if (preselectedGroup) {
+          setSelectedGroup(preselectedGroup);
+        } else if (fetchedGroups.length === 1) {
+          setSelectedGroup(fetchedGroups[0].id);
+        } else if (user?.preferred_group_id) {
+          const preferred = fetchedGroups.find(g => g.id === user.preferred_group_id);
+          if (preferred) {
+            setSelectedGroup(preferred.id);
           }
         }
       } catch (error) {
@@ -267,7 +272,7 @@ export const CreateSessionPage = () => {
     }
   };
 
-  const canGoBackToGroup = !preselectedGroup && groups.length > 1;
+  const stepLabels = ['Group', 'Participants', 'Date', 'Games', 'Review'];
 
   const canProceedStep1 = selectedGroup;
   const canProceedStep2 = selectedParticipants.length > 0;
@@ -301,22 +306,55 @@ export const CreateSessionPage = () => {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Create Game Session</h1>
           <p className="text-muted-foreground mt-1">
-            Step {step} of 5
+            Step {step} of 5 — {stepLabels[step - 1]}
           </p>
         </div>
       </div>
 
       {/* Progress */}
-      <div className="flex items-center gap-2">
-        {[1, 2, 3, 4, 5].map((s) => (
-          <div
-            key={s}
-            className={cn(
-              "flex-1 h-2 rounded-full transition-colors",
-              s <= step ? "bg-primary" : "bg-secondary"
-            )}
-          />
-        ))}
+      <div className="flex items-center gap-1 sm:gap-2">
+        {[1, 2, 3, 4, 5].map((s) => {
+          const isCurrent = s === step;
+          const isCompleted = s < step;
+          const isReachable = s <= maxReachedStep && s !== step;
+          const isClickable = isReachable;
+
+          return (
+            <button
+              key={s}
+              type="button"
+              disabled={!isClickable}
+              onClick={() => isClickable && setStep(s)}
+              className={cn(
+                "flex-1 flex flex-col items-center gap-1 group",
+                isClickable ? "cursor-pointer" : "cursor-default"
+              )}
+            >
+              <div
+                className={cn(
+                  "w-full h-2 rounded-full transition-colors",
+                  isCurrent && "bg-primary",
+                  isCompleted && "bg-primary",
+                  isReachable && !isCompleted && "bg-primary/30",
+                  !isCurrent && !isCompleted && !isReachable && "bg-secondary",
+                  isClickable && "group-hover:bg-primary/50"
+                )}
+              />
+              <span
+                className={cn(
+                  "text-[10px] sm:text-xs transition-colors",
+                  isCurrent && "text-foreground font-medium",
+                  isCompleted && "text-foreground",
+                  isReachable && !isCompleted && "text-primary/70",
+                  !isCurrent && !isCompleted && !isReachable && "text-muted-foreground",
+                  isClickable && "group-hover:text-foreground"
+                )}
+              >
+                {stepLabels[s - 1]}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Step 1: Select Group */}
@@ -437,12 +475,7 @@ export const CreateSessionPage = () => {
             <div className="flex justify-between pt-4">
               <Button
                 variant="outline"
-                onClick={() => canGoBackToGroup
-                  ? setStep(1)
-                  : preselectedGroup
-                    ? navigate(`/groups/${preselectedGroup}`)
-                    : navigate('/sessions')
-                }
+                onClick={() => setStep(1)}
                 className="rounded-full gap-2"
               >
                 <ArrowLeft className="h-4 w-4" /> Back
