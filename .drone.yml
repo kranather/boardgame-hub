@@ -34,13 +34,13 @@ steps:
       - $VENV_PATH/bin/pip install --upgrade pip
       - $VENV_PATH/bin/pip install -r requirements.txt
       - $VENV_PATH/bin/python -m compileall -b -f .
-      - find . -name "*.pyc" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
-      - find . -name "requirements.txt" -not -path "*/venv/*" -exec cp --parents {} /deploy \;
+      - find . -name "*.pyc" -not -path "./$(basename $VENV_PATH)/*" -exec cp --parents {} /deploy \;
+      - find . -name "requirements.txt" -not -path "./$(basename $VENV_PATH)/*" -exec cp --parents {} /deploy \;
       - |
-          cat <<EOF > /deploy/.env
+          cat <<EOF > .env
           DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
           EOF
-      - alembic upgrade head
+      - $VENV_PATH/bin/alembic upgrade head
       - ls /deploy
 
   - name: backend-cd
