@@ -45,10 +45,10 @@ async def is_password_pwned(password: str) -> bool:
     async with httpx.AsyncClient() as client:
         response = await client.get(
             f"{HAVEIBEENPWNED_URL}/range/{prefix}",
-            headers={"Add-Padding": "true"},  # rende le risposte uniform-length per più privacy
+            headers={"Add-Padding": "true"},  # makes responses uniform-length for better privacy
         )
         response.raise_for_status()
 
-    # Ogni riga è "HASHSUFFIX:COUNT"
+    # Each line is "HASHSUFFIX:COUNT"
     hashes = (line.split(":") for line in response.text.splitlines())
     return any(h == suffix for h, _ in hashes)

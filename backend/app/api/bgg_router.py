@@ -474,8 +474,8 @@ async def _upsert_game(
     boardgames_repo: BoardgamesRepository,
 ) -> uuid.UUID:
     """
-    Cerca un gioco esistente e lo aggiorna, oppure ne crea uno nuovo.
-    Ritorna l'id del gioco (nuovo o esistente).
+    Look up an existing game and update it, or create a new one.
+    Returns the id of the game (new or existing).
     """
     existing = await find_matching_game(
         game_data.canonical_name,
@@ -531,9 +531,9 @@ async def _add_to_library_if_missing(
     user_libraries_repo: UserLibrariesRepository,
 ) -> bool:
     """
-    Aggiunge il gioco alla libreria dell'utente se non è già presente.
-    Ritorna True se aggiunto, False se già presente.
-    Il controllo duplicati avviene atomicamente dentro add_boardgame().
+    Add the game to the user's library if not already present.
+    Returns True if added, False if already present.
+    The duplicate check happens atomically inside add_boardgame().
     """
     return await user_libraries_repo.add_boardgame(user_id, game_id, True)
 
