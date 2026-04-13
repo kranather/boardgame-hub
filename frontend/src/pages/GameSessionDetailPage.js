@@ -678,15 +678,13 @@ export const GameSessionDetailPage = () => {
             <CardContent>
               {session.game_selection_type === 'fixed' ? (
                 <>
-                  {session.status === 'voting' && session.fixed_boardgame_id && games[session.fixed_boardgame_id] ? (
-                    <GameRichItem game={games[session.fixed_boardgame_id]} acceptedCount={acceptedCount} />
+                  {session.fixed_boardgame_id && games[session.fixed_boardgame_id] ? (
+                    <div className="p-3 rounded-lg bg-secondary/50">
+                      <GameRichItem game={games[session.fixed_boardgame_id]} acceptedCount={acceptedCount} />
+                    </div>
                   ) : (
                     <div className="p-4 rounded-lg bg-secondary/50">
-                      <p className="font-medium text-foreground">
-                        {session.fixed_boardgame_id && games[session.fixed_boardgame_id]
-                          ? games[session.fixed_boardgame_id].canonical_name
-                          : 'No game selected'}
-                      </p>
+                      <p className="font-medium text-foreground">No game selected</p>
                     </div>
                   )}
                   {session.fixed_expansion_ids?.length > 0 && (
@@ -760,7 +758,7 @@ export const GameSessionDetailPage = () => {
                             <div
                               onClick={() => canVote && toggleGameOption(option.id)}
                               className={cn(
-                                "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                                "flex items-center gap-3 p-3 rounded-lg border transition-colors",
                                 canVote
                                   ? checked
                                     ? "border-primary bg-primary/10 cursor-pointer"
@@ -778,25 +776,13 @@ export const GameSessionDetailPage = () => {
 
                       return (
                         <div key={option.id}>
-                          <div className="flex items-center justify-between p-3 rounded-lg bg-secondary/50">
-                            <div className="flex items-center gap-3 min-w-0 overflow-hidden">
-                              <Checkbox
-                                id={`game-${option.id}`}
-                                checked={checked}
-                                onCheckedChange={() => canVote && toggleGameOption(option.id)}
-                                disabled={!canVote}
-                              />
-                              <Label htmlFor={`game-${option.id}`} className="cursor-pointer">
-                                {game?.canonical_name || 'Unknown Game'}
-                                {game?.playing_time && (
-                                  <span className="text-muted-foreground ml-2">({game.playing_time} min)</span>
-                                )}
-                              </Label>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <Badge variant="secondary">{voteCount} vote{voteCount !== 1 ? 's' : ''}</Badge>
-                              {removeBtn}
-                            </div>
+                          <div className="flex items-center gap-3 p-3 rounded-lg bg-secondary/50">
+                            {game ? (
+                              <GameRichItem game={game} acceptedCount={acceptedCount} voteCount={voteCount} />
+                            ) : (
+                              <p className="font-medium text-foreground">Unknown Game</p>
+                            )}
+                            {removeBtn}
                           </div>
                           {expansionSubList}
                         </div>
@@ -918,18 +904,9 @@ export const GameSessionDetailPage = () => {
                 <div
                   key={game.id}
                   onClick={() => handleAddGameOption(game)}
-                  className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-secondary/50 cursor-pointer transition-colors"
+                  className="p-3 rounded-lg border border-border hover:bg-secondary/50 cursor-pointer transition-colors"
                 >
-                  {game.image_url
-                    ? <img src={game.image_url} alt="" className="h-10 w-10 rounded object-cover shrink-0" />
-                    : <div className="h-10 w-10 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-5 w-5 text-muted-foreground" /></div>
-                  }
-                  <div className="min-w-0">
-                    <p className="font-medium text-foreground truncate">{game.canonical_name}</p>
-                    {game.playing_time && (
-                      <p className="text-xs text-muted-foreground">{game.playing_time} min</p>
-                    )}
-                  </div>
+                  <GameRichItem game={game} />
                 </div>
               ))
             )}

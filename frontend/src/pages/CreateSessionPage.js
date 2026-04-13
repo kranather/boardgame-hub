@@ -1025,7 +1025,7 @@ export const CreateSessionPage = () => {
                             <div
                               onClick={() => handleFixedGameSelect(game)}
                               className={cn(
-                                "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                                "flex items-center gap-3 p-3 rounded-lg border transition-colors",
                                 game.incompatible
                                   ? "border-border opacity-40 cursor-not-allowed"
                                   : selected
@@ -1048,7 +1048,7 @@ export const CreateSessionPage = () => {
                             <div
                               onClick={() => !game.incompatible && handleGameToggle(game)}
                               className={cn(
-                                "flex items-stretch gap-3 p-3 rounded-lg border transition-colors",
+                                "flex items-center gap-3 p-3 rounded-lg border transition-colors",
                                 game.incompatible
                                   ? "border-border opacity-40 cursor-not-allowed"
                                   : selected
