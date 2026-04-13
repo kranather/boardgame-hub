@@ -23,8 +23,8 @@ steps:
     environment:
       VENV_PATH: venv
       DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
-      DB_APP_PASSWORD:
-        from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
+      DB_MIGRATIONS_PASSWORD_TESTING:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
       DB_SERVER: 192.168.1.106
       DB_PORT: 5432
       DB_NAME: boardgame_hub_testing
@@ -38,7 +38,7 @@ steps:
       - find . -name "requirements.txt" -not -path "./$(basename $VENV_PATH)/*" -exec cp --parents {} /deploy \;
       - |
           cat <<EOF > .env
-          DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+          DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_MIGRATIONS_PASSWORD_TESTING@$DB_SERVER:$DB_PORT/$DB_NAME
           EOF
       - $VENV_PATH/bin/alembic upgrade head
       - ls /deploy
