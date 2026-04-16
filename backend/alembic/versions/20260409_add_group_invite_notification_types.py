@@ -14,8 +14,8 @@ depends_on = None
 
 def upgrade():
     # PostgreSQL requires AUTOCOMMIT to add values to an existing enum
-    op.execute("ALTER TYPE notificationtype ADD VALUE IF NOT EXISTS 'group_invite'")
-    op.execute("ALTER TYPE notificationtype ADD VALUE IF NOT EXISTS 'group_invite_response'")
+    op.execute("ALTER TYPE notificationtype ADD VALUE IF NOT EXISTS 'GROUP_INVITE'")
+    op.execute("ALTER TYPE notificationtype ADD VALUE IF NOT EXISTS 'GROUP_INVITE_RESPONSE'")
 
 
 def downgrade():
