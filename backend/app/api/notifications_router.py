@@ -26,7 +26,7 @@ async def get_notifications(
     current_user_id = current_user.id
     filter = NotificationFilter(
         user_id=current_user_id,
-        read=unread_only
+        read=False if unread_only else None
     )
 
     notifications = await notifications_repo.find_all(filter, 50)

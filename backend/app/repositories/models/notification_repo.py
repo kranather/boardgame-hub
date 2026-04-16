@@ -44,4 +44,4 @@ class NewNotificationDb(BaseModel):
 class NotificationFilter(BaseModel):
     model_config = ConfigDict(extra="ignore")
     user_id: uuid.UUID
-    read: bool
+    read: bool | None = None

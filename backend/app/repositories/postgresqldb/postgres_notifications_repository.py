@@ -25,13 +25,15 @@ class PostgresNotificationsRepository(NotificationsRepository):
 
     async def find_all(self, filter: NotificationFilter, limit: int) -> List[NotificationDb]:
         async with get_db_session() as session:
-            result = await session.execute(
+            query = (
                 select(NotificationTable)
                 .where(NotificationTable.user_id == filter.user_id)
-                .where(NotificationTable.read == filter.read)
                 .order_by(NotificationTable.created_at.desc())
                 .limit(limit)
             )
+            if filter.read is not None:
+                query = query.where(NotificationTable.read == filter.read)
+            result = await session.execute(query)
             rows = result.scalars().all()
         return [_orm_to_pydantic(row) for row in rows]
 

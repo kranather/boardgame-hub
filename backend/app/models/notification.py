@@ -1,3 +1,5 @@
+import uuid
+from datetime import datetime
 from typing import Any, Dict
 from pydantic import BaseModel, ConfigDict
 
@@ -8,14 +10,21 @@ class NotificationSettings(BaseModel):
     in_app_enabled: bool = True
 
 
+class NotificationDataResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    session_id: uuid.UUID | None = None
+    group_id: uuid.UUID | None = None
+    invited_by_user_id: uuid.UUID | None = None
+
+
 # Notification Models
 class NotificationResponse(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str
-    user_id: str
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID
+    user_id: uuid.UUID
     notification_type: str
     title: str
     message: str
-    data: Dict[str, Any] = {}
+    data: NotificationDataResponse | None = None
     read: bool = False
-    created_at: str
+    created_at: datetime
