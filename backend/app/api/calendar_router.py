@@ -147,6 +147,7 @@ async def get_group_calendar(
             continue
 
         # Determine event start time
+        event_dt: datetime | None
         if s.status == GameSessionState.CLOSED and s.final_date:
             event_dt = s.final_date
             ics_status = "CONFIRMED"

@@ -1,27 +1,52 @@
+"""Google OAuth 2.0 / OIDC login.
+
+The flow follows the OWASP OAuth2 cheat sheet and OpenID Connect Core 1.0:
+
+  1. `/login`    generates a signed state (JWT, TTL 10 min), an OIDC nonce and
+                 a PKCE pair (code_verifier + code_challenge S256). Redirects
+                 the user to Google with those parameters.
+  2. `/callback` validates the state, exchanges the code with `code_verifier`
+                 (PKCE), cryptographically verifies the id_token (RS256
+                 against Google's JWKS, iss, aud, exp, email_verified, nonce),
+                 creates or updates the user and **sets an HttpOnly+Secure+
+                 SameSite=Lax cookie** carrying the application JWT — the
+                 token is never placed in a query string.
+
+The state JWT carries `nonce` and `code_verifier` signed by JWT_SECRET: it is
+how we keep those values across the two HTTP requests without any server-side
+storage (Google echoes the state back unchanged).
+"""
+
+import base64
 import hashlib
-import hmac
+import logging
 import secrets
 import urllib.parse
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import RedirectResponse
 import httpx
 import jwt as pyjwt
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import RedirectResponse
 
 from app.config import (
     APP_URL,
+    ENVIRONMENT,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
     GOOGLE_REDIRECT_URI,
     GOOGLE_SCOPES,
+    JWT_ALGORITHM,
+    JWT_EXPIRATION_HOURS,
     JWT_SECRET,
     SCOPE_CALENDAR_CALENDARS,
     SCOPE_CALENDAR_EVENTS,
 )
 from app.dependencies import get_user_libraries_repository, get_user_repository
-from app.helpers.helper_user_service import get_current_user
-from app.models.user import UserResponse
+from app.helpers.google_oauth_verifier import verify_google_id_token
 from app.helpers.helper_service import create_token, generate_uuid, hash_password, now_iso
+from app.helpers.helper_user_service import AUTH_COOKIE_NAME, get_current_user
+from app.models.user import UserResponse
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_libraries_repo import UserLibraryDb
@@ -32,42 +57,90 @@ from app.repositories.models.user_repo import (
     OAuthProvider,
 )
 
+_logger = logging.getLogger(__name__)
+
 google_auth_router = APIRouter(prefix="/auth/google", tags=["auth-google"])
 
 _GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 _GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 
+_STATE_TTL_SECONDS = 600  # 10 min — plenty of time to complete the consent flow
+
+_PURPOSE_LOGIN = "google_oauth_login"
+_PURPOSE_REAUTH = "google_oauth_reauth"
+
+_REAUTHORIZE_REDIRECT_URI = GOOGLE_REDIRECT_URI.replace("/callback", "/reauthorize-callback")
+
 
 # ---------------------------------------------------------------------------
-# CSRF state helpers (stateless HMAC — no server-side storage needed)
+# PKCE + state helpers
 # ---------------------------------------------------------------------------
 
-def _make_state() -> str:
-    """Generate a signed state token to prevent CSRF."""
-    nonce = secrets.token_urlsafe(16)
-    sig = hmac.new(JWT_SECRET.encode(), nonce.encode(), hashlib.sha256).hexdigest()[:16]
-    return f"{nonce}.{sig}"
+def _pkce_pair() -> tuple[str, str]:
+    """RFC 7636 §4.1-4.2: S256 PKCE."""
+    verifier = secrets.token_urlsafe(64)  # 64 bytes → 86 chars (min 43, max 128)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
 
 
-def _verify_state(state: str) -> bool:
-    """Verify a state token returned by Google matches one we issued."""
+def _sign_flow_state(payload: dict) -> str:
+    now = datetime.now(timezone.utc)
+    claims = {
+        **payload,
+        "iat": now,
+        "exp": now + timedelta(seconds=_STATE_TTL_SECONDS),
+    }
+    return pyjwt.encode(claims, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def _verify_flow_state(state_jwt: str, expected_purpose: str) -> dict:
     try:
-        nonce, sig = state.split(".", 1)
-        expected = hmac.new(JWT_SECRET.encode(), nonce.encode(), hashlib.sha256).hexdigest()[:16]
-        return hmac.compare_digest(sig, expected)
-    except Exception:
-        return False
+        claims = pyjwt.decode(state_jwt, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except pyjwt.ExpiredSignatureError:
+        raise HTTPException(status_code=400, detail="Sessione OAuth scaduta")
+    except pyjwt.InvalidTokenError:
+        raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+
+    if claims.get("purpose") != expected_purpose:
+        raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+
+    return claims
 
 
 # ---------------------------------------------------------------------------
-# Endpoints
+# Auth cookie helpers
+# ---------------------------------------------------------------------------
+
+def _set_auth_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=AUTH_COOKIE_NAME,
+        value=token,
+        max_age=JWT_EXPIRATION_HOURS * 3600,
+        httponly=True,
+        secure=(ENVIRONMENT != "development"),
+        samesite="lax",
+        path="/",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Login
 # ---------------------------------------------------------------------------
 
 @google_auth_router.get("/login")
 async def google_login():
-    """Redirect the browser to Google's OAuth consent screen."""
     if not GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=503, detail="Google OAuth non configurato")
+
+    nonce = secrets.token_urlsafe(24)
+    code_verifier, code_challenge = _pkce_pair()
+
+    state = _sign_flow_state({
+        "purpose": _PURPOSE_LOGIN,
+        "nonce": nonce,
+        "cv": code_verifier,
+    })
 
     params = {
         "client_id": GOOGLE_CLIENT_ID,
@@ -75,8 +148,10 @@ async def google_login():
         "response_type": "code",
         "scope": " ".join(GOOGLE_SCOPES),
         "access_type": "offline",
-        "state": _make_state(),
-        # Always show the consent screen so granted_scopes is always fresh
+        "state": state,
+        "nonce": nonce,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
         "prompt": "consent",
     }
     return RedirectResponse(url=_GOOGLE_AUTH_URL + "?" + urllib.parse.urlencode(params))
@@ -90,30 +165,16 @@ async def google_callback(
     users_repo: UserRepository = Depends(get_user_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository),
 ):
-    """Handle the redirect back from Google.
-
-    Flow:
-    1. Verify CSRF state
-    2. Exchange authorization code for tokens
-    3. Decode id_token to get user identity
-    4. Find existing user by email (merge) or create a new one
-    5. Persist the OAuth account entry with granted scopes
-    6. Issue our own JWT and redirect to the frontend
-    """
-
-    # User denied access on the Google consent screen
     if error:
         return RedirectResponse(url=f"{APP_URL}/auth?error=google_denied", status_code=302)
 
     if not code or not state:
         raise HTTPException(status_code=400, detail="Parametri OAuth mancanti")
 
-    if not _verify_state(state):
-        raise HTTPException(status_code=400, detail="OAuth state non valido (possibile CSRF)")
+    flow = _verify_flow_state(state, expected_purpose=_PURPOSE_LOGIN)
+    expected_nonce: str = flow["nonce"]
+    code_verifier: str = flow["cv"]
 
-    # ------------------------------------------------------------------
-    # Exchange authorization code → tokens
-    # ------------------------------------------------------------------
     async with httpx.AsyncClient(timeout=15.0) as client:
         token_resp = await client.post(
             _GOOGLE_TOKEN_URL,
@@ -123,34 +184,24 @@ async def google_callback(
                 "client_secret": GOOGLE_CLIENT_SECRET,
                 "redirect_uri": GOOGLE_REDIRECT_URI,
                 "grant_type": "authorization_code",
+                "code_verifier": code_verifier,
             },
         )
 
     if token_resp.status_code != 200:
-        raise HTTPException(status_code=502, detail="Errore nello scambio del codice Google")
+        _logger.warning("Google token exchange failed: status=%s", token_resp.status_code)
+        raise HTTPException(status_code=502, detail="Errore di autenticazione Google")
 
     token_data = token_resp.json()
 
     id_token_raw = token_data.get("id_token")
     if not id_token_raw:
-        raise HTTPException(status_code=502, detail="id_token mancante nella risposta Google")
+        _logger.warning("Google token response missing id_token")
+        raise HTTPException(status_code=502, detail="Errore di autenticazione Google")
 
-    # ------------------------------------------------------------------
-    # Decode id_token to extract user identity
-    # In development we skip RS256 signature verification.
-    # In production: fetch Google's JWKS and verify properly.
-    # ------------------------------------------------------------------
-    user_info = pyjwt.decode(
-        id_token_raw,
-        options={"verify_signature": False},
-        algorithms=["RS256"],
-    )
+    user_info = verify_google_id_token(id_token_raw, expected_nonce=expected_nonce)
 
-    email: str = user_info.get("email", "").lower().strip()
-    if not email:
-        raise HTTPException(status_code=502, detail="Email non trovata nel token Google")
-
-    # Scopes actually granted by the user (space-separated in the token response)
+    email: str = user_info["email"].lower().strip()
     granted_scopes: list[str] = token_data.get("scope", "").split()
 
     oauth_account = OAuthAccountSchemaDb(
@@ -159,17 +210,12 @@ async def google_callback(
         granted_scopes=granted_scopes,
     )
 
-    # ------------------------------------------------------------------
-    # Find existing user → merge, or create a brand new one
-    # ------------------------------------------------------------------
     existing_user = await users_repo.get_by_email(email)
 
     if existing_user:
-        # Merge: update the OAuth account entry (refreshes granted_scopes)
         await users_repo.upsert_oauth_account(existing_user.id, oauth_account)
         user_id = existing_user.id
     else:
-        # New user — derive a nickname from the email local part
         raw_nickname = email.split("@")[0].replace(".", "").replace("_", "").replace("-", "")[:20]
         nickname = raw_nickname
         if await users_repo.get_by_nickname(nickname):
@@ -179,14 +225,13 @@ async def google_callback(
         new_user = NewUserDb(
             id=user_id,
             email=email,
-            # Random hash — OAuth users never use password login
             password_hash=hash_password(secrets.token_hex(32)),
             nickname=nickname,
             avatar_url=user_info.get("picture"),
             theme_preference="dark",
             bgg_username=None,
             created_at=now_iso(),
-            is_email_verified=True,  # Google already verified the email
+            is_email_verified=True,
             notification_settings=NotificationSettingsSchemaDb(
                 email_enabled=False, in_app_enabled=True
             ),
@@ -197,11 +242,9 @@ async def google_callback(
 
     jwt_token = create_token(user_id, email)
 
-    # Redirect to frontend — the /auth/google page picks up the token from the query param
-    return RedirectResponse(
-        url=f"{APP_URL}/auth/google?token={jwt_token}",
-        status_code=302,
-    )
+    response = RedirectResponse(url=f"{APP_URL}/auth/google", status_code=302)
+    _set_auth_cookie(response, jwt_token)
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -209,32 +252,35 @@ async def google_callback(
 # ---------------------------------------------------------------------------
 
 def has_calendar_events(granted_scopes: list[str]) -> bool:
-    """True if the user can create/edit events in their existing calendars."""
     return SCOPE_CALENDAR_EVENTS in granted_scopes
 
 
 def has_calendar_manage(granted_scopes: list[str]) -> bool:
-    """True if the user can create a dedicated BoardGameHub calendar."""
     return SCOPE_CALENDAR_CALENDARS in granted_scopes
 
 
 # ---------------------------------------------------------------------------
-# Incremental authorization — request additional Google scopes after login
+# Incremental authorization
 # ---------------------------------------------------------------------------
-
-_REAUTHORIZE_REDIRECT_URI = GOOGLE_REDIRECT_URI.replace("/callback", "/reauthorize-callback")
 
 @google_auth_router.get("/reauthorize")
 async def google_reauthorize(
     current_user: UserResponse = Depends(get_current_user),
 ):
-    """Redirect an already-logged-in user to Google to grant additional scopes.
-
-    Only the calendar scopes are requested here — identity scopes were already
-    granted at first login.  The callback will update granted_scopes in the DB.
-    """
     if not GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=503, detail="Google OAuth non configurato")
+
+    nonce = secrets.token_urlsafe(24)
+    code_verifier, code_challenge = _pkce_pair()
+
+    # user_id baked into the state so that in /reauthorize-callback we can
+    # verify whoever completes the flow is the same user who started it.
+    state = _sign_flow_state({
+        "purpose": _PURPOSE_REAUTH,
+        "nonce": nonce,
+        "cv": code_verifier,
+        "uid": str(current_user.id),
+    })
 
     params = {
         "client_id": GOOGLE_CLIENT_ID,
@@ -242,9 +288,11 @@ async def google_reauthorize(
         "response_type": "code",
         "scope": " ".join([SCOPE_CALENDAR_EVENTS, SCOPE_CALENDAR_CALENDARS]),
         "access_type": "offline",
-        "state": _make_state(),
+        "state": state,
+        "nonce": nonce,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
         "prompt": "consent",
-        # Hint Google to use the account already linked to this user
         "login_hint": current_user.email,
     }
     return RedirectResponse(url=_GOOGLE_AUTH_URL + "?" + urllib.parse.urlencode(params))
@@ -258,19 +306,22 @@ async def google_reauthorize_callback(
     current_user: UserResponse = Depends(get_current_user),
     users_repo: UserRepository = Depends(get_user_repository),
 ):
-    """Handle the redirect back from Google after an incremental scope grant.
-
-    Only updates granted_scopes on the existing OAuth account — no new user or
-    new JWT is created.
-    """
     if error:
         return RedirectResponse(url=f"{APP_URL}/settings?google_error=denied", status_code=302)
 
     if not code or not state:
         raise HTTPException(status_code=400, detail="Parametri OAuth mancanti")
 
-    if not _verify_state(state):
-        raise HTTPException(status_code=400, detail="OAuth state non valido")
+    flow = _verify_flow_state(state, expected_purpose=_PURPOSE_REAUTH)
+
+    if flow.get("uid") != str(current_user.id):
+        # State signed by us but for a different user than the one currently
+        # logged in: someone is trying to have another user complete their flow.
+        _logger.warning("Reauthorize state uid mismatch")
+        raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+
+    expected_nonce: str = flow["nonce"]
+    code_verifier: str = flow["cv"]
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         token_resp = await client.post(
@@ -281,16 +332,27 @@ async def google_reauthorize_callback(
                 "client_secret": GOOGLE_CLIENT_SECRET,
                 "redirect_uri": _REAUTHORIZE_REDIRECT_URI,
                 "grant_type": "authorization_code",
+                "code_verifier": code_verifier,
             },
         )
 
     if token_resp.status_code != 200:
-        raise HTTPException(status_code=502, detail="Errore nello scambio del codice Google")
+        _logger.warning("Google reauth token exchange failed: status=%s", token_resp.status_code)
+        raise HTTPException(status_code=502, detail="Errore di autenticazione Google")
 
     token_data = token_resp.json()
+
+    # Verify the id_token here too: confirms the Google session still belongs
+    # to the same user (same email) — extra defence against account swap.
+    id_token_raw = token_data.get("id_token")
+    if id_token_raw:
+        user_info = verify_google_id_token(id_token_raw, expected_nonce=expected_nonce)
+        if user_info["email"].lower().strip() != current_user.email.lower().strip():
+            _logger.warning("Reauthorize id_token email mismatch")
+            raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+
     granted_scopes: list[str] = token_data.get("scope", "").split()
 
-    # Merge the newly granted scopes with whatever the user already had
     existing_account = next(
         (a for a in current_user.oauth_accounts if a.provider.value == OAuthProvider.GOOGLE.value),
         None,

@@ -1,7 +1,7 @@
 import uuid
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Cookie, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import JWT_SECRET, JWT_ALGORITHM
@@ -9,19 +9,26 @@ from app.dependencies import get_user_repository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.models.user import UserResponse
 
+# Name of the HttpOnly cookie that carries the application JWT after a Google
+# OAuth login. Kept as a module-level constant so that the Google auth router
+# and this helper stay in sync.
+AUTH_COOKIE_NAME = "auth_token"
+
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    auth_cookie: str | None = Cookie(default=None, alias=AUTH_COOKIE_NAME),
     repo: UserRepository = Depends(get_user_repository),
 ) -> UserResponse:
-    if not credentials:
+    # Authorization header wins over the cookie: explicit beats implicit, and
+    # it keeps the legacy email/password Bearer flow unchanged.
+    raw_token = credentials.credentials if credentials else auth_cookie
+    if not raw_token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:
-        payload = jwt.decode(
-            credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM]
-        )
+        payload = jwt.decode(raw_token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
         user_id = payload.get("sub")
         if not user_id:
             raise HTTPException(status_code=401, detail="Invalid token")

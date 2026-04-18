@@ -8,11 +8,10 @@ import { Button } from '../components/ui/button';
 export const GoogleCallbackPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { loginWithToken } = useAuth();
+  const { loginViaCookie } = useAuth();
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const token = searchParams.get('token');
     const errorParam = searchParams.get('error');
 
     if (errorParam === 'google_denied') {
@@ -21,13 +20,9 @@ export const GoogleCallbackPage = () => {
       return;
     }
 
-    if (!token) {
-      setError('Invalid Google callback. Please try again.');
-      setTimeout(() => navigate('/auth', { replace: true }), 3000);
-      return;
-    }
-
-    loginWithToken(token)
+    // The backend has already set an HttpOnly cookie on the redirect; we only
+    // need to load the user profile to populate auth state.
+    loginViaCookie()
       .then(() => {
         toast.success('Signed in with Google!');
         navigate('/dashboard', { replace: true });

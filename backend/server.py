@@ -64,10 +64,19 @@ async def health():
 # Include the router in the main app
 app.include_router(api_router)
 
+# CORS — never combine allow_credentials=True with a wildcard origin: the
+# browser silently drops the response. Origins must come from an explicit
+# allowlist in the environment.
+_cors_origins = [
+    o.strip()
+    for o in os.environ.get("CORS_ORIGINS", "").split(",")
+    if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

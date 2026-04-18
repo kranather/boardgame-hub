@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 import secrets
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import RedirectResponse
+from app.helpers.helper_user_service import AUTH_COOKIE_NAME
 from app.dependencies import (
     get_email_services,
     get_email_verification_repository,
@@ -162,6 +163,14 @@ async def login(
 @auth_router.get("/me", response_model=UserResponse)
 async def get_me(current_user: UserResponse = Depends(get_current_user)):
     return UserResponse(**current_user.model_dump())
+
+
+@auth_router.post("/logout", response_model=BaseResponse)
+async def logout(response: Response):
+    # Clears the HttpOnly auth cookie set by the Google OAuth flow. Returns 200
+    # regardless of whether a cookie was actually present — idempotent on purpose.
+    response.delete_cookie(key=AUTH_COOKIE_NAME, path="/")
+    return BaseResponse(message="Logged out")
 
 
 # ---------------------------------------------------------------------------
