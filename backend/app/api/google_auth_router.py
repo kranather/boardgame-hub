@@ -22,6 +22,7 @@ import hashlib
 import logging
 import secrets
 import urllib.parse
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -39,14 +40,18 @@ from app.config import (
     JWT_ALGORITHM,
     JWT_EXPIRATION_HOURS,
     JWT_SECRET,
-    SCOPE_CALENDAR_CALENDARS,
-    SCOPE_CALENDAR_EVENTS,
+    SCOPE_CALENDAR_APP_CREATED,
 )
-from app.dependencies import get_user_libraries_repository, get_user_repository
+from app.dependencies import (
+    get_oauth_token_repository,
+    get_user_libraries_repository,
+    get_user_repository,
+)
 from app.helpers.google_oauth_verifier import verify_google_id_token
 from app.helpers.helper_service import create_token, generate_uuid, hash_password, now_iso
 from app.helpers.helper_user_service import AUTH_COOKIE_NAME, get_current_user
 from app.models.user import UserResponse
+from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_libraries_repo import UserLibraryDb
@@ -164,6 +169,7 @@ async def google_callback(
     error: str | None = Query(default=None),
     users_repo: UserRepository = Depends(get_user_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository),
+    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
     if error:
         return RedirectResponse(url=f"{APP_URL}/auth?error=google_denied", status_code=302)
@@ -240,6 +246,8 @@ async def google_callback(
         await users_repo.create(new_user)
         await user_libraries_repo.create(UserLibraryDb(user_id=user_id, games=[]))
 
+    await _persist_google_tokens(oauth_tokens_repo, user_id, token_data)
+
     jwt_token = create_token(user_id, email)
 
     response = RedirectResponse(url=f"{APP_URL}/auth/google", status_code=302)
@@ -248,15 +256,52 @@ async def google_callback(
 
 
 # ---------------------------------------------------------------------------
+# Token persistence
+# ---------------------------------------------------------------------------
+
+async def _persist_google_tokens(
+    oauth_tokens_repo: OAuthTokenRepository,
+    user_id: uuid.UUID,
+    token_data: dict,
+) -> None:
+    """Persist the refresh_token (and access_token cache) from a Google
+    token exchange response.
+
+    Google only returns a refresh_token when access_type=offline and the
+    user explicitly re-consents (prompt=consent). If it is absent — e.g.
+    the user already granted consent in the past and we forgot to save
+    it — we keep whatever we have on file instead of overwriting it
+    with nothing.
+    """
+    refresh_token = token_data.get("refresh_token")
+    if not refresh_token:
+        return
+
+    access_token = token_data.get("access_token")
+    expires_in = token_data.get("expires_in")
+    access_token_exp = (
+        datetime.now(timezone.utc) + timedelta(seconds=int(expires_in))
+        if expires_in else None
+    )
+
+    await oauth_tokens_repo.upsert(
+        user_id=user_id,
+        provider=OAuthProvider.GOOGLE.value,
+        refresh_token=refresh_token,
+        access_token=access_token,
+        access_token_exp=access_token_exp,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Calendar capability helpers
 # ---------------------------------------------------------------------------
 
-def has_calendar_events(granted_scopes: list[str]) -> bool:
-    return SCOPE_CALENDAR_EVENTS in granted_scopes
-
-
-def has_calendar_manage(granted_scopes: list[str]) -> bool:
-    return SCOPE_CALENDAR_CALENDARS in granted_scopes
+def has_calendar_app_created(granted_scopes: list[str]) -> bool:
+    """True when the user has granted calendar.app.created — the narrow
+    scope that lets the app create and manage its own dedicated calendar
+    (and nothing else)."""
+    return SCOPE_CALENDAR_APP_CREATED in granted_scopes
 
 
 # ---------------------------------------------------------------------------
@@ -286,7 +331,7 @@ async def google_reauthorize(
         "client_id": GOOGLE_CLIENT_ID,
         "redirect_uri": _REAUTHORIZE_REDIRECT_URI,
         "response_type": "code",
-        "scope": " ".join([SCOPE_CALENDAR_EVENTS, SCOPE_CALENDAR_CALENDARS]),
+        "scope": SCOPE_CALENDAR_APP_CREATED,
         "access_type": "offline",
         "state": state,
         "nonce": nonce,
@@ -305,6 +350,7 @@ async def google_reauthorize_callback(
     error: str | None = Query(default=None),
     current_user: UserResponse = Depends(get_current_user),
     users_repo: UserRepository = Depends(get_user_repository),
+    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
     if error:
         return RedirectResponse(url=f"{APP_URL}/settings?google_error=denied", status_code=302)
@@ -365,5 +411,7 @@ async def google_reauthorize_callback(
         granted_scopes=merged_scopes,
     )
     await users_repo.upsert_oauth_account(current_user.id, updated_account)
+
+    await _persist_google_tokens(oauth_tokens_repo, current_user.id, token_data)
 
     return RedirectResponse(url=f"{APP_URL}/settings?google_reauth=ok", status_code=302)

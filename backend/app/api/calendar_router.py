@@ -1,13 +1,12 @@
-"""
-ICS calendar feed — one feed URL per user per group.
+"""ICS calendar feed — one feed URL per user, aggregating every group.
 
-URL: GET /api/calendars/{group_id}/feed.ics?token=<calendar_token>
+URL: GET /api/calendars/feed.ics?token=<calendar_token>
 
 The token authenticates the request in place of a session cookie because
 calendar clients (Google Calendar, Apple Calendar, Outlook) do not send
 cookies or Authorization headers when polling a subscribed feed.
 
-Sessions included:
+Sessions included come from every group the user is a member of:
   - CLOSED    → VEVENT, STATUS:CONFIRMED
   - VOTING    → VEVENT, STATUS:TENTATIVE  (provisional, not yet finalised)
   - PROPOSED  → VEVENT, STATUS:TENTATIVE
@@ -21,17 +20,15 @@ most calendar apps handle the redirect transparently.
 """
 
 from datetime import datetime, timedelta, timezone
-import uuid
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
-from app.config import API_URL
 from app.dependencies import (
+    get_boardgames_repository,
     get_gamesessions_repository,
     get_playgroups_repository,
     get_user_repository,
-    get_boardgames_repository,
 )
 from app.repositories.models.game_session_repo import (
     GameSessionFilter,
@@ -41,7 +38,13 @@ from app.repositories.models.game_session_repo import (
 
 calendar_router = APIRouter(prefix="/calendars", tags=["calendars"])
 
-_PRODID = "-//BggTestAi//Board Game Session Calendar//EN"
+_PRODID = "-//BoardGameHub//Board Game Session Calendar//EN"
+_CAL_NAME = "BoardGameHub — Sessions"
+
+# Per-user session cap across all groups — protects the feed from
+# unbounded growth when a user belongs to many active groups.
+_MAX_SESSIONS = 1000
+_MAX_GROUPS = 200
 
 
 def _utc_now() -> datetime:
@@ -106,9 +109,8 @@ def _build_vevent(
     return "\r\n".join(lines)
 
 
-@calendar_router.get("/{group_id}/feed.ics")
-async def get_group_calendar(
-    group_id: uuid.UUID,
+@calendar_router.get("/feed.ics")
+async def get_user_calendar(
     token: str = Query(..., description="User calendar token"),
 ):
     users_repo = get_user_repository()
@@ -117,111 +119,115 @@ async def get_group_calendar(
         raise HTTPException(status_code=401, detail="Invalid calendar token")
 
     playgroups_repo = get_playgroups_repository()
-    group = await playgroups_repo.get_by_id(group_id)
-    if not group:
-        raise HTTPException(status_code=404, detail="Group not found")
-
-    # Ensure user is a member
-    if not any(m.user_id == user.id for m in group.members):
-        raise HTTPException(status_code=403, detail="Not a member of this group")
-
     gamesessions_repo = get_gamesessions_repository()
     boardgames_repo = get_boardgames_repository()
 
-    filters = GameSessionFilter(
-        user_id=user.id,
-        group_id=group_id,
-        include_closed=True,
-    )
-    sessions = await gamesessions_repo.find_all(filters, limit=500)
+    groups = await playgroups_repo.get_user_playgroups(user.id, limit=_MAX_GROUPS)
 
     dtstamp = _utc_now()
     vevents: list[str] = []
+    seen_session_ids: set = set()
+    game_name_cache: dict = {}
 
-    for s in sessions:
-        # Only include sessions where this user is accepted or pending
-        participant = next((p for p in s.participants if p.user_id == user.id), None)
-        if not participant:
-            continue
-        if participant.status == GameSessionParticipantState.DECLINED:
-            continue
+    for group in groups:
+        if len(vevents) >= _MAX_SESSIONS:
+            break
 
-        # Determine event start time
-        event_dt: datetime | None
-        if s.status == GameSessionState.CLOSED and s.final_date:
-            event_dt = s.final_date
-            ics_status = "CONFIRMED"
-        elif s.status == GameSessionState.CANCELLED:
-            # Use fixed_date or first poll option as anchor
-            event_dt = s.fixed_date or (
-                min(o.date for o in s.date_poll.options) if s.date_poll and s.date_poll.options else None
-            )
-            ics_status = "CANCELLED"
-        else:
-            # VOTING or PROPOSED — use fixed date or earliest poll option
-            event_dt = s.fixed_date or (
-                min(o.date for o in s.date_poll.options) if s.date_poll and s.date_poll.options else None
-            )
-            ics_status = "TENTATIVE"
+        filters = GameSessionFilter(
+            user_id=user.id,
+            group_id=group.id,
+            include_closed=True,
+        )
+        sessions = await gamesessions_repo.find_all(filters, limit=500)
 
-        if event_dt is None:
-            continue  # no usable date at all, skip
+        for s in sessions:
+            if s.id in seen_session_ids:
+                continue
+            seen_session_ids.add(s.id)
 
-        if event_dt.tzinfo is None:
-            event_dt = event_dt.replace(tzinfo=timezone.utc)
+            participant = next((p for p in s.participants if p.user_id == user.id), None)
+            if not participant:
+                continue
+            if participant.status == GameSessionParticipantState.DECLINED:
+                continue
 
-        # Determine game name for summary/description
-        game_name: str | None = None
-        game_id = s.final_boardgame_id or s.fixed_boardgame_id
-        if game_id:
-            try:
-                game = await boardgames_repo.get_by_id(game_id)
-                if game:
-                    game_name = game.canonical_name
-            except Exception:
-                pass
+            # Determine event start time
+            event_dt: datetime | None
+            if s.status == GameSessionState.CLOSED and s.final_date:
+                event_dt = s.final_date
+                ics_status = "CONFIRMED"
+            elif s.status == GameSessionState.CANCELLED:
+                event_dt = s.fixed_date or (
+                    min(o.date for o in s.date_poll.options)
+                    if s.date_poll and s.date_poll.options else None
+                )
+                ics_status = "CANCELLED"
+            else:
+                event_dt = s.fixed_date or (
+                    min(o.date for o in s.date_poll.options)
+                    if s.date_poll and s.date_poll.options else None
+                )
+                ics_status = "TENTATIVE"
 
-        summary_text = group.name
-        if game_name:
-            summary_text += f" — {game_name}"
-        elif s.status not in (GameSessionState.CLOSED,):
-            summary_text += " — Game Session (TBD)"
+            if event_dt is None:
+                continue
 
-        description_parts = [f"Group: {group.name}"]
-        if game_name:
-            description_parts.append(f"Game: {game_name}")
-        description_parts.append(f"Status: {s.status.value.capitalize()}")
-        accepted = [p for p in s.participants if p.status == GameSessionParticipantState.ACCEPTED]
-        description_parts.append(f"Players: {len(accepted)}")
-        description_text = "\n".join(description_parts)
+            if event_dt.tzinfo is None:
+                event_dt = event_dt.replace(tzinfo=timezone.utc)
 
-        # Default duration: 3 hours
-        dtend = event_dt + timedelta(hours=3)
+            game_name: str | None = None
+            game_id = s.final_boardgame_id or s.fixed_boardgame_id
+            if game_id:
+                if game_id in game_name_cache:
+                    game_name = game_name_cache[game_id]
+                else:
+                    try:
+                        game = await boardgames_repo.get_by_id(game_id)
+                        game_name = game.canonical_name if game else None
+                    except Exception:
+                        game_name = None
+                    game_name_cache[game_id] = game_name
 
-        uid = f"session-{s.id}@bgg-test-ai"
+            summary_text = group.name
+            if game_name:
+                summary_text += f" — {game_name}"
+            elif s.status not in (GameSessionState.CLOSED,):
+                summary_text += " — Game Session (TBD)"
 
-        vevents.append(_build_vevent(
-            uid=uid,
-            summary=summary_text,
-            status=ics_status,
-            dtstart=event_dt,
-            dtend=dtend,
-            description=description_text,
-            dtstamp=dtstamp,
-        ))
+            description_parts = [f"Group: {group.name}"]
+            if game_name:
+                description_parts.append(f"Game: {game_name}")
+            description_parts.append(f"Status: {s.status.value.capitalize()}")
+            accepted = [p for p in s.participants if p.status == GameSessionParticipantState.ACCEPTED]
+            description_parts.append(f"Players: {len(accepted)}")
+            description_text = "\n".join(description_parts)
 
-    # Assemble the VCALENDAR
-    cal_name = _escape(f"{group.name} — Board Game Sessions")
+            dtend = event_dt + timedelta(hours=3)
+            uid = f"session-{s.id}@bgg-test-ai"
+
+            vevents.append(_build_vevent(
+                uid=uid,
+                summary=summary_text,
+                status=ics_status,
+                dtstart=event_dt,
+                dtend=dtend,
+                description=description_text,
+                dtstamp=dtstamp,
+            ))
+
+            if len(vevents) >= _MAX_SESSIONS:
+                break
+
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
         _fold(f"PRODID:{_PRODID}"),
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
-        _fold(f"X-WR-CALNAME:{cal_name}"),
+        _fold(f"X-WR-CALNAME:{_escape(_CAL_NAME)}"),
         "X-WR-TIMEZONE:UTC",
         "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
-        _fold(f"X-PUBLISHED-TTL:PT1H"),
+        _fold("X-PUBLISHED-TTL:PT1H"),
     ]
     lines.extend(vevents)
     lines.append("END:VCALENDAR")
@@ -232,7 +238,7 @@ async def get_group_calendar(
         content=ics_body.encode("utf-8"),
         media_type="text/calendar; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="{group.name}.ics"',
+            "Content-Disposition": 'attachment; filename="BoardGameHub.ics"',
             "Cache-Control": "no-cache, no-store",
         },
     )

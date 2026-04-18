@@ -49,6 +49,9 @@ class UserDb(BaseModel):
     preferred_color: str| None = None
     preferred_group_id: str| None = None
     calendar_token: str| None = None
+    google_calendar_id: str| None = None
+    google_calendar_name: str = "BoardGameHub - Sessions"
+    google_calendar_integration_enabled: bool = True
     is_email_verified: bool
     created_at: datetime
     oauth_accounts: list[OAuthAccountSchemaDb] = []
@@ -92,3 +95,6 @@ class UserUpdateDb(BaseModel):
     preferred_color: str| None  = None
     preferred_group_id: str| None  = None
     is_email_verified: bool| None  = None
+    google_calendar_id: str| None  = None
+    google_calendar_name: str| None  = None
+    google_calendar_integration_enabled: bool| None  = None

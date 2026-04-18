@@ -40,16 +40,21 @@ GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "http://localhost:80
 #   userinfo.profile → read name, avatar and basic profile info
 #
 # Calendar (sensitive — user will see an extra consent step):
-#   calendar.events     → create / edit events inside existing calendars
-#   calendar.calendars  → create / manage new dedicated calendars
-# Named constants — used throughout the codebase to check what a user can do
-SCOPE_CALENDAR_EVENTS     = "https://www.googleapis.com/auth/calendar.events"
-SCOPE_CALENDAR_CALENDARS  = "https://www.googleapis.com/auth/calendar.calendars"
+#   calendar.app.created → create and manage ONLY calendars created by this
+#                          app; the app cannot read or write any other
+#                          calendar the user owns. This is the narrowest scope
+#                          that still lets us create our own dedicated
+#                          "BoardGameHub - Sessions" calendar.
+SCOPE_CALENDAR_APP_CREATED = "https://www.googleapis.com/auth/calendar.app.created"
 
 GOOGLE_SCOPES = [
     "openid",
     "https://www.googleapis.com/auth/userinfo.email",
     "https://www.googleapis.com/auth/userinfo.profile",
-    SCOPE_CALENDAR_EVENTS,
-    SCOPE_CALENDAR_CALENDARS,
+    SCOPE_CALENDAR_APP_CREATED,
 ]
+
+# Symmetric key (Fernet, urlsafe base64, 32 bytes) used to encrypt OAuth
+# refresh tokens at rest. Generate with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+TOKEN_ENCRYPTION_KEY = os.environ.get("TOKEN_ENCRYPTION_KEY", "")

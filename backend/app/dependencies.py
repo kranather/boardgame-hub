@@ -8,6 +8,7 @@ from app.repositories.abstractions.playgroups_repository import PlaygroupReposit
 from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
+from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
 
 from app.services.email_services import EmailService
 from app.repositories.abstractions.email_verification_repository import EmailVerificationRepository
@@ -20,6 +21,7 @@ from app.repositories.postgresqldb.postgres_gamesessions_repository import Postg
 from app.repositories.postgresqldb.postgres_notifications_repository import PostgresNotificationsRepository
 from app.repositories.postgresqldb.postgres_playgroups_repository import PostgresPlaygroupRepository
 from app.repositories.postgresqldb.postgres_user_libraries_repository import PostgresUserLibrariesRepository
+from app.repositories.postgresqldb.postgres_oauth_token_repository import PostgresOAuthTokenRepository
 
 
 def get_user_repository() -> UserRepository:
@@ -50,3 +52,6 @@ def get_email_verification_repository() -> EmailVerificationRepository:
 
 def get_email_services() -> EmailService:
     return EmailService()
+
+def get_oauth_token_repository() -> OAuthTokenRepository:
+    return PostgresOAuthTokenRepository()

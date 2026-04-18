@@ -32,3 +32,9 @@ class UserTable(Base):
 
     # Stable token used by calendar clients (no session cookie support)
     calendar_token:        Mapped[str | None]   = mapped_column(Text, nullable=True, unique=True)
+
+    # Google Calendar push integration — app creates ONE dedicated calendar
+    # per user, populated lazily on the first session reconcile.
+    google_calendar_id:                   Mapped[str | None] = mapped_column(Text, nullable=True)
+    google_calendar_name:                 Mapped[str]        = mapped_column(Text, nullable=False, default="BoardGameHub - Sessions")
+    google_calendar_integration_enabled:  Mapped[bool]       = mapped_column(Boolean, nullable=False, default=True)
