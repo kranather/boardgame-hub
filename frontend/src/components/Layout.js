@@ -5,7 +5,6 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
-import { ScrollArea } from './ui/scroll-area';
 import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, X, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -73,6 +72,18 @@ export const Layout = ({ children }) => {
     } catch (error) {
       console.error('Failed to mark notifications as read');
     }
+  };
+
+  const handleSessionNotifClick = async (notif) => {
+    const sessionId = notif.data?.session_id;
+    if (!sessionId) return;
+    setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+    try {
+      await api().patch(`/notifications/${notif.id}/read`);
+    } catch (error) {
+      console.error('Failed to mark notification as read');
+    }
+    navigate(`/sessions/${sessionId}`);
   };
 
   const navItems = [
@@ -181,7 +192,7 @@ export const Layout = ({ children }) => {
                     )}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuContent align="end" className="w-[22rem] sm:w-96">
                   <div className="flex items-center justify-between px-3 py-2">
                     <p className="font-semibold">Notifications</p>
                     {notifications.length > 0 && (
@@ -191,7 +202,10 @@ export const Layout = ({ children }) => {
                     )}
                   </div>
                   <DropdownMenuSeparator />
-                  <ScrollArea className="max-h-64">
+                  <div
+                    className="max-h-[70vh] sm:max-h-96 overflow-y-auto overscroll-contain"
+                    style={{ WebkitOverflowScrolling: 'touch' }}
+                  >
                     {notifications.length === 0 ? (
                       <p className="text-sm text-muted-foreground text-center py-4">
                         No new notifications
@@ -223,6 +237,22 @@ export const Layout = ({ children }) => {
                             </DropdownMenuItem>
                           );
                         }
+                        const isSessionNotif =
+                          (notif.notification_type === 'session_invite' ||
+                           notif.notification_type === 'session_cancelled') &&
+                          notif.data?.session_id;
+                        if (isSessionNotif) {
+                          return (
+                            <DropdownMenuItem
+                              key={notif.id}
+                              className="flex flex-col items-start p-3 cursor-pointer"
+                              onClick={() => handleSessionNotifClick(notif)}
+                            >
+                              <p className="font-medium text-sm">{notif.title}</p>
+                              <p className="text-xs text-muted-foreground">{notif.message}</p>
+                            </DropdownMenuItem>
+                          );
+                        }
                         return (
                           <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3">
                             <p className="font-medium text-sm">{notif.title}</p>
@@ -231,7 +261,7 @@ export const Layout = ({ children }) => {
                         );
                       })
                     )}
-                  </ScrollArea>
+                  </div>
                 </DropdownMenuContent>
               </DropdownMenu>
 
