@@ -66,6 +66,17 @@ _EXT_SESSION_KEY = "bgh_session_id"
 _EXT_PLACEHOLDER_KEY = "bgh_placeholder"
 
 
+def _event_id(session_id: uuid.UUID) -> str:
+    """Deterministic Google event id for a BGH session.
+
+    Google accepts lowercase a-v plus 0-9, length 5-1024 — `bgh` + a UUID
+    hex (32 chars of 0-9 / a-f) fits cleanly. Using a deterministic id
+    instead of searching by `privateExtendedProperty` eliminates the
+    eventual-consistency race where a freshly-created event is not yet
+    indexed when a follow-up delete/patch fires in the same second."""
+    return f"bgh{session_id.hex}"
+
+
 class CalendarNotAuthorized(Exception):
     """Raised when we have no usable refresh token for a user. Callers
     should treat this as a signal to stop attempting Google API calls
@@ -376,27 +387,6 @@ def _build_event_body(
     return body
 
 
-async def _find_event_id(
-    calendar_id: str,
-    session_id: uuid.UUID,
-    access_token: str,
-) -> str | None:
-    resp = await _api(
-        "GET",
-        f"{_CAL_BASE}/calendars/{calendar_id}/events",
-        access_token,
-        params={
-            "privateExtendedProperty": f"{_EXT_SESSION_KEY}={session_id}",
-            "showDeleted": "false",
-            "maxResults": "1",
-        },
-    )
-    if resp is None or resp.status_code >= 400:
-        return None
-    items = resp.json().get("items", [])
-    return items[0]["id"] if items else None
-
-
 # ---------------------------------------------------------------------------
 # Event CRUD
 # ---------------------------------------------------------------------------
@@ -446,19 +436,21 @@ async def upsert_event(
         if p.status == GameSessionParticipantState.ACCEPTED
     )
     body = _build_event_body(session, group_name, game_name, accepted_count)
+    event_id = _event_id(session.id)
 
-    event_id = await _find_event_id(calendar_id, session.id, token)
-    if event_id:
+    # Try insert with our deterministic id first. If it already exists
+    # (409) fall through to PATCH. Skipping the search-based lookup avoids
+    # the Google indexer race on extendedProperties.
+    resp = await _api(
+        "POST",
+        f"{_CAL_BASE}/calendars/{calendar_id}/events",
+        token,
+        json={**body, "id": event_id},
+    )
+    if resp is not None and resp.status_code == 409:
         resp = await _api(
             "PATCH",
             f"{_CAL_BASE}/calendars/{calendar_id}/events/{event_id}",
-            token,
-            json=body,
-        )
-    else:
-        resp = await _api(
-            "POST",
-            f"{_CAL_BASE}/calendars/{calendar_id}/events",
             token,
             json=body,
         )
@@ -500,10 +492,7 @@ async def delete_event(
     except CalendarNotAuthorized:
         return
 
-    event_id = await _find_event_id(user.google_calendar_id, session_id, token)
-    if not event_id:
-        return
-
+    event_id = _event_id(session_id)
     resp = await _api(
         "DELETE",
         f"{_CAL_BASE}/calendars/{user.google_calendar_id}/events/{event_id}",

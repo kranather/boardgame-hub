@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime
 from typing import List, Literal
 import uuid
 
@@ -168,9 +168,17 @@ async def check_and_close_session(
                     None,
                 )
                 if winner_date_opt:
-                    final_date = datetime.combine(
-                        winner_date_opt.date, winner_date_opt.time or time.min
-                    )
+                    # Don't re-combine with time.min: the poll option's `date`
+                    # is already a full datetime anchored to the submitter's
+                    # local midnight (as UTC). datetime.combine(dt, time.min)
+                    # would strip the UTC offset and shift the calendar day
+                    # backward for clients east of UTC.
+                    if winner_date_opt.time:
+                        final_date = datetime.combine(
+                            winner_date_opt.date, winner_date_opt.time
+                        )
+                    else:
+                        final_date = winner_date_opt.date
 
         if session.game_poll:
             # Count votes and pick winner
