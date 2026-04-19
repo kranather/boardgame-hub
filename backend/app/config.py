@@ -11,6 +11,14 @@ API_URL = os.environ.get("API_URL")
 HAVEIBEENPWNED_URL = os.environ.get("HAVEIBEENPWNED_URL")
 ENVIRONMENT = os.environ.get("ENVIRONMENT")
 
+# Domain attribute for the auth cookie. In prod we serve the frontend and the
+# API from different subdomains of the same site (e.g. boardgamehub.kranather.eu
+# and api.kranather.eu): setting the cookie's Domain to the parent zone
+# (".kranather.eu") makes it first-party for all subdomains, which sidesteps
+# Safari ITP and third-party cookie blocking. Leave unset in development
+# (single-host) — the browser will scope the cookie to the API host.
+COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None
+
 # JWT Configuration
 JWT_SECRET = os.environ.get("JWT_SECRET", "...")
 JWT_ALGORITHM = "HS256"

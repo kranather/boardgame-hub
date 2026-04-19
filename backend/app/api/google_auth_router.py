@@ -32,6 +32,7 @@ from fastapi.responses import RedirectResponse
 
 from app.config import (
     APP_URL,
+    COOKIE_DOMAIN,
     ENVIRONMENT,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
@@ -118,14 +119,22 @@ def _verify_flow_state(state_jwt: str, expected_purpose: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def _set_auth_cookie(response: Response, token: str) -> None:
+    # In prod the frontend and API live on different subdomains of the same
+    # parent zone (boardgamehub.kranather.eu / api.kranather.eu). For the
+    # cookie to survive Safari ITP and Chrome's cross-site cookie defaults,
+    # we scope it to the parent domain and use SameSite=None (requires Secure).
+    # CSRF is still blocked at the CORS layer (allow_credentials + explicit
+    # origin allowlist).
+    is_prod = ENVIRONMENT != "development"
     response.set_cookie(
         key=AUTH_COOKIE_NAME,
         value=token,
         max_age=JWT_EXPIRATION_HOURS * 3600,
         httponly=True,
-        secure=(ENVIRONMENT != "development"),
-        samesite="lax",
+        secure=is_prod,
+        samesite="none" if is_prod else "lax",
         path="/",
+        domain=COOKIE_DOMAIN,
     )
 
 
