@@ -119,22 +119,26 @@ def _verify_flow_state(state_jwt: str, expected_purpose: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def _set_auth_cookie(response: Response, token: str) -> None:
-    # In prod the frontend and API live on different subdomains of the same
-    # parent zone (boardgamehub.kranather.eu / api.kranather.eu). For the
-    # cookie to survive Safari ITP and Chrome's cross-site cookie defaults,
-    # we scope it to the parent domain and use SameSite=None (requires Secure).
-    # CSRF is still blocked at the CORS layer (allow_credentials + explicit
-    # origin allowlist).
-    is_prod = ENVIRONMENT != "development"
+    # Development: frontend on http://localhost:3000, API on http://localhost:8000.
+    # Same-site (both localhost), plain HTTP → SameSite=Lax, no Secure, no Domain
+    # attribute (browser scopes the cookie to the API host). COOKIE_DOMAIN from the
+    # environment is ignored here on purpose: a stray value would break localhost.
+    #
+    # Testing/Production: frontend and API live on subdomains of the same parent
+    # zone (e.g. boardgamehub.kranather.eu / api.kranather.eu). Scope the cookie
+    # to the parent domain via COOKIE_DOMAIN, require Secure + SameSite=None so
+    # Safari ITP and Chrome cross-site defaults accept it. CSRF is still blocked
+    # at the CORS layer (allow_credentials + explicit origin allowlist).
+    is_development = ENVIRONMENT == "development"
     response.set_cookie(
         key=AUTH_COOKIE_NAME,
         value=token,
         max_age=JWT_EXPIRATION_HOURS * 3600,
         httponly=True,
-        secure=is_prod,
-        samesite="none" if is_prod else "lax",
+        secure=not is_development,
+        samesite="lax" if is_development else "none",
         path="/",
-        domain=COOKIE_DOMAIN,
+        domain=None if is_development else COOKIE_DOMAIN,
     )
 
 
@@ -248,7 +252,7 @@ async def google_callback(
             created_at=now_iso(),
             is_email_verified=True,
             notification_settings=NotificationSettingsSchemaDb(
-                email_enabled=False, in_app_enabled=True
+                email_enabled=True, in_app_enabled=True
             ),
             oauth_accounts=[oauth_account],
         )

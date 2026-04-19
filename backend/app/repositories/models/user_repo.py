@@ -51,7 +51,7 @@ class UserDb(BaseModel):
     calendar_token: str| None = None
     google_calendar_id: str| None = None
     google_calendar_name: str = "BoardGameHub - Sessions"
-    google_calendar_integration_enabled: bool = True
+    google_calendar_integration_enabled: bool = False
     is_email_verified: bool
     created_at: datetime
     oauth_accounts: list[OAuthAccountSchemaDb] = []

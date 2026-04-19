@@ -37,4 +37,4 @@ class UserTable(Base):
     # per user, populated lazily on the first session reconcile.
     google_calendar_id:                   Mapped[str | None] = mapped_column(Text, nullable=True)
     google_calendar_name:                 Mapped[str]        = mapped_column(Text, nullable=False, default="BoardGameHub - Sessions")
-    google_calendar_integration_enabled:  Mapped[bool]       = mapped_column(Boolean, nullable=False, default=True)
+    google_calendar_integration_enabled:  Mapped[bool]       = mapped_column(Boolean, nullable=False, default=False)

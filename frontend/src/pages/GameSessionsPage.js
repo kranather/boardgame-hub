@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Plus } from 'lucide-react';
-import { SessionsCalendarView } from '../components/SessionsCalendarView';
+import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
 
 export const GameSessionsPage = () => {
   const { api } = useAuth();
@@ -31,8 +31,12 @@ export const GameSessionsPage = () => {
     fetchData();
   }, [api]);
 
-  const activeSessions = sessions.filter(s => s.status === 'proposed' || s.status === 'voting');
-  const closedSessions = sessions.filter(s => s.status === 'closed');
+  const activeSessions = sessions.filter(s =>
+    s.status === 'proposed' ||
+    s.status === 'voting' ||
+    (s.status === 'closed' && !isSessionPast(s))
+  );
+  const closedSessions = sessions.filter(s => s.status === 'closed' && isSessionPast(s));
   const cancelledSessions = sessions.filter(s => s.status === 'cancelled');
 
   if (loading) {

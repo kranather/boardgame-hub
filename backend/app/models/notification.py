@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 class NotificationSettings(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    email_enabled: bool = False
+    email_enabled: bool = True
     in_app_enabled: bool = True
 
 

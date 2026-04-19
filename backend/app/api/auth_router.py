@@ -96,7 +96,7 @@ async def register(
         created_at=now_iso(),
         is_email_verified=is_email_verified,
         notification_settings=NotificationSettingsSchemaDb(
-            email_enabled=False, in_app_enabled=True
+            email_enabled=True, in_app_enabled=True
         ),
         oauth_accounts=[],
     )
@@ -172,7 +172,8 @@ async def logout(response: Response):
     # regardless of whether a cookie was actually present — idempotent on purpose.
     # Must match the Domain used when setting the cookie, otherwise browsers
     # treat the Set-Cookie and the delete as referring to different cookies.
-    response.delete_cookie(key=AUTH_COOKIE_NAME, path="/", domain=COOKIE_DOMAIN)
+    cookie_domain = None if ENVIRONMENT == "development" else COOKIE_DOMAIN
+    response.delete_cookie(key=AUTH_COOKIE_NAME, path="/", domain=cookie_domain)
     return BaseResponse(message="Logged out")
 
 

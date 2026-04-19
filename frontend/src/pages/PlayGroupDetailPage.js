@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, Palette, UserPlus } from 'lucide-react';
-import { SessionsCalendarView } from '../components/SessionsCalendarView';
+import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
 
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
@@ -158,8 +158,12 @@ export const PlayGroupDetailPage = () => {
 
   if (!group) return null;
 
-  const activeSessions = sessions.filter(s => s.status === 'proposed' || s.status === 'voting');
-  const closedSessions = sessions.filter(s => s.status === 'closed');
+  const activeSessions = sessions.filter(s =>
+    s.status === 'proposed' ||
+    s.status === 'voting' ||
+    (s.status === 'closed' && !isSessionPast(s))
+  );
+  const closedSessions = sessions.filter(s => s.status === 'closed' && isSessionPast(s));
   const cancelledSessions = sessions.filter(s => s.status === 'cancelled');
 
   return (

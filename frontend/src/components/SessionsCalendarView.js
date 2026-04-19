@@ -28,6 +28,15 @@ export const getSessionDate = (session) => {
   return null;
 };
 
+const romeDayKey = (d) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(d);
+
+export const isSessionPast = (session) => {
+  const d = getSessionDate(session);
+  if (!d) return true;
+  return romeDayKey(d) < romeDayKey(new Date());
+};
+
 export const SessionCard = ({ session, groups, index }) => {
   const group = groups.find(g => g.id === session.play_group_id);
   const statusColors = {
