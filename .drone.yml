@@ -85,6 +85,8 @@ steps:
         from_secret: GOOGLE_CLIENT_SECRET_TESTING
       GOOGLE_REDIRECT_URI: https://api.kranather.eu/api/auth/google/callback
       COOKIE_DOMAIN: .kranather.eu
+      TOKEN_ENCRYPTION_KEY:
+        from_secret: TOKEN_ENCRYPTION_KEY_COLL
     commands:
         - apt-get update && apt-get install -y --no-install-recommends bash openssh-client rsync
         - mkdir -p ~/.ssh
@@ -113,6 +115,7 @@ steps:
           GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
           GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
           GOOGLE_REDIRECT_URI=$GOOGLE_REDIRECT_URI
+          TOKEN_ENCRYPTION_KEY=$TOKEN_ENCRYPTION_KEY
           EOF
         - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
         #- alembic upgrade head
