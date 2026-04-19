@@ -47,20 +47,16 @@ const GoogleButton = ({ label }) => (
     {/* Scope consent info — shown before redirecting to Google */}
     <div className="rounded-lg bg-secondary/40 p-3 space-y-1.5">
       <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
-        <CalendarDays className="h-3.5 w-3.5 text-primary" /> Google Calendar permissions
+        <CalendarDays className="h-3.5 w-3.5 text-primary" /> Google Calendar permission
       </p>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        Google will ask for two optional calendar permissions. You can grant both, one, or
-        neither — sign-in works either way.
+        Google will ask for one optional calendar permission. You can grant it or skip it —
+        sign-in works either way.
       </p>
       <ul className="text-xs text-muted-foreground space-y-1 pl-3">
         <li className="flex items-start gap-1.5">
-          <span className="text-green-400 mt-0.5">●</span>
-          <span><span className="text-foreground font-medium">Manage events</span> — adds game session events to your personal calendar.</span>
-        </li>
-        <li className="flex items-start gap-1.5">
           <span className="text-primary mt-0.5">●</span>
-          <span><span className="text-foreground font-medium">Create calendars</span> — creates a dedicated "BoardGame Hub" calendar separate from your main one.</span>
+          <span><span className="text-foreground font-medium">Dedicated calendar</span> — lets BoardGameHub create and manage its own "BoardGame Hub" calendar on your Google account. The app never reads or writes any other calendar.</span>
         </li>
       </ul>
     </div>
