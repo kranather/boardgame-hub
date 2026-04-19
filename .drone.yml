@@ -22,6 +22,9 @@ steps:
         path: /deploy
     environment:
       VENV_PATH: venv
+      DB_APP_USER: boardgame_hub_app_testing
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
       DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
       DB_MIGRATIONS_PASSWORD_TESTING:
         from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
@@ -39,6 +42,7 @@ steps:
       - |
           cat <<EOF > .env
           DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_MIGRATIONS_PASSWORD_TESTING@$DB_SERVER:$DB_PORT/$DB_NAME
+          DATABASE_URL_APP=postgresql+asyncpg://$DB_APP_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
           EOF
       - $VENV_PATH/bin/alembic upgrade head
       - ls /deploy
@@ -80,6 +84,7 @@ steps:
       GOOGLE_CLIENT_SECRET:
         from_secret: GOOGLE_CLIENT_SECRET_TESTING
       GOOGLE_REDIRECT_URI: https://api.kranather.eu/api/auth/google/callback
+      COOKIE_DOMAIN: .kranather.eu
     commands:
         - apt-get update && apt-get install -y --no-install-recommends bash openssh-client rsync
         - mkdir -p ~/.ssh
@@ -97,6 +102,7 @@ steps:
           BGG_API_TOKEN=$BGG_TOKEN
           DATABASE_URL_APP=postgresql+asyncpg://$DB_APP_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
           
+          COOKIE_DOMAIN=$COOKIE_DOMAIN
           EMAIL_API_TOKEN=$EMAIL_API_TOKEN
           APP_URL=https://boardgamehub.kranather.eu
           API_URL=https://api.kranather.eu
