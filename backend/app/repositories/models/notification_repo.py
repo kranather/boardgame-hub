@@ -10,6 +10,8 @@ from app.helpers.helper_service import now_iso
 class NotificationType(Enum):
     SESSION_CANCELLED = "session_cancelled"
     SESSION_INVITE = "session_invite"
+    SESSION_TIE_BREAK = "session_tie_break"
+    SESSION_CLOSED = "session_closed"
     GROUP_INVITE = "group_invite"
     GROUP_INVITE_RESPONSE = "group_invite_response"
 

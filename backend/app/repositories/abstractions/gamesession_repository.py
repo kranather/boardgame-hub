@@ -36,7 +36,11 @@ class GameSessionsRepository(ABC):
     @abstractmethod
     async def find_all(
         self, filters: GameSessionFilter, limit: int
-    ) -> List[GameSessionDb]: 
+    ) -> List[GameSessionDb]:
+        pass
+
+    @abstractmethod
+    async def find_expired_voting_sessions(self, limit: int = 500) -> List[GameSessionDb]:
         pass
 
     @abstractmethod
@@ -51,6 +55,14 @@ class GameSessionsRepository(ABC):
 
     @abstractmethod
     async def cancel_session(self, gamesession_id: uuid.UUID) -> None:
+        pass
+
+    @abstractmethod
+    async def move_to_tie_break(self, gamesession_id: uuid.UUID) -> None:
+        pass
+
+    @abstractmethod
+    async def auto_decline_pending(self, gamesession_id: uuid.UUID) -> None:
         pass
 
     @abstractmethod

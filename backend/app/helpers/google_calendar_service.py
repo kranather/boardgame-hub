@@ -57,9 +57,10 @@ _ACCESS_TOKEN_LEEWAY = timedelta(seconds=60)
 # Google palette IDs (colorId) picked to roughly match the frontend chips
 # in frontend/src/index.css — proposed=blue, voting=yellow, closed=green.
 SESSION_STATE_COLOR: dict[GameSessionState, str] = {
-    GameSessionState.PROPOSED: "7",  # Peacock
-    GameSessionState.VOTING:   "5",  # Banana
-    GameSessionState.CLOSED:   "2",  # Sage
+    GameSessionState.PROPOSED:  "7",  # Peacock
+    GameSessionState.VOTING:    "5",  # Banana
+    GameSessionState.TIE_BREAK: "6",  # Tangerine
+    GameSessionState.CLOSED:    "2",  # Sage
 }
 
 _EXT_SESSION_KEY = "bgh_session_id"

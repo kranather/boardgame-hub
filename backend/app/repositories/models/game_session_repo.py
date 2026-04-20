@@ -18,6 +18,7 @@ class GameSessionParticipantState(Enum):
 class GameSessionState(Enum):
     PROPOSED = "proposed"
     VOTING = "voting"
+    TIE_BREAK = "tie_break"
     CLOSED = "closed"
     CANCELLED = "cancelled"
 

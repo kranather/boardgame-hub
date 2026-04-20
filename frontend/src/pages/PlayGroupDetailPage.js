@@ -161,6 +161,7 @@ export const PlayGroupDetailPage = () => {
   const activeSessions = sessions.filter(s =>
     s.status === 'proposed' ||
     s.status === 'voting' ||
+    s.status === 'tie_break' ||
     (s.status === 'closed' && !isSessionPast(s))
   );
   const closedSessions = sessions.filter(s => s.status === 'closed' && isSessionPast(s));

@@ -10,10 +10,22 @@ import { Calendar } from '../components/ui/calendar';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X, Trash2, Plus, LogOut, ChevronDown, Pencil } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X, Trash2, Plus, LogOut, ChevronDown, Pencil, AlertTriangle, Gavel } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
 import { format, isSameDay } from 'date-fns';
 import { cn } from '../lib/utils';
+
+const computeTopOptionIds = (poll) => {
+  if (!poll) return new Set();
+  const counts = {};
+  for (const v of poll.votes || []) {
+    counts[v.option_id] = (counts[v.option_id] || 0) + 1;
+  }
+  const ids = Object.keys(counts);
+  if (ids.length === 0) return new Set((poll.options || []).map(o => o.id));
+  const max = Math.max(...ids.map(id => counts[id]));
+  return new Set(ids.filter(id => counts[id] === max));
+};
 
 export const GameSessionDetailPage = () => {
   const { sessionId } = useParams();
@@ -39,6 +51,12 @@ export const GameSessionDetailPage = () => {
   const [addingGame, setAddingGame] = useState(false);
   const [availableGames, setAvailableGames] = useState([]);
   const [loadingGames, setLoadingGames] = useState(false);
+
+  // Admin: force-close modal
+  const [forceCloseOpen, setForceCloseOpen] = useState(false);
+  const [forceCloseDateId, setForceCloseDateId] = useState(null);
+  const [forceCloseGameId, setForceCloseGameId] = useState(null);
+  const [forceClosing, setForceClosing] = useState(false);
 
   const fetchSession = async () => {
     try {
@@ -295,6 +313,33 @@ export const GameSessionDetailPage = () => {
     }
   };
 
+  const openForceClose = () => {
+    // Pre-select a sensible default when a single top candidate exists; when
+    // tied or empty, leave unselected so the admin must choose explicitly.
+    const dateTied = computeTopOptionIds(session?.date_poll);
+    const gameTied = computeTopOptionIds(session?.game_poll);
+    setForceCloseDateId(session?.date_poll && dateTied.size === 1 ? [...dateTied][0] : null);
+    setForceCloseGameId(session?.game_poll && gameTied.size === 1 ? [...gameTied][0] : null);
+    setForceCloseOpen(true);
+  };
+
+  const handleForceClose = async () => {
+    setForceClosing(true);
+    try {
+      await api().post(`/gamesessions/${sessionId}/force-close`, {
+        date_option_id: session.date_poll ? forceCloseDateId : null,
+        boardgame_option_id: session.game_poll ? forceCloseGameId : null,
+      });
+      toast.success('Session finalized');
+      setForceCloseOpen(false);
+      fetchSession();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || 'Failed to finalize session');
+    } finally {
+      setForceClosing(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -320,9 +365,17 @@ export const GameSessionDetailPage = () => {
   const statusColors = {
     proposed: 'status-proposed',
     voting: 'status-voting',
+    tie_break: 'status-tie_break',
     closed: 'status-closed',
     cancelled: 'status-cancelled',
   };
+
+  const tiedDateIds = computeTopOptionIds(session.date_poll);
+  const tiedGameIds = computeTopOptionIds(session.game_poll);
+  const hasTieOnDate = session.date_poll && tiedDateIds.size > 1;
+  const hasTieOnGame = session.game_poll && tiedGameIds.size > 1;
+  const canForceClose = isAdmin && (session.status === 'voting' || session.status === 'tie_break');
+  const canCancel = (isCreator || isAdmin) && session.status !== 'closed' && session.status !== 'cancelled';
 
   // ---- Date poll calendar helpers ----
   const pollOptions = session.date_poll?.options ?? [];
@@ -407,7 +460,17 @@ export const GameSessionDetailPage = () => {
           <Badge variant="outline" className={`${statusColors[session.status]} border`}>
             {session.status}
           </Badge>
-          {isCreator && session.status !== 'closed' && session.status !== 'cancelled' && (
+          {canForceClose && (
+            <Button
+              variant="outline"
+              className="rounded-full gap-2"
+              onClick={openForceClose}
+              data-testid="force-close-btn"
+            >
+              <Gavel className="h-4 w-4" /> Finalize
+            </Button>
+          )}
+          {canCancel && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="rounded-full gap-2 text-destructive border-destructive hover:bg-destructive/10">
@@ -432,6 +495,39 @@ export const GameSessionDetailPage = () => {
           )}
         </div>
       </div>
+
+      {/* Tie-break banner */}
+      {session.status === 'tie_break' && (
+        <Card className="bg-orange-500/10 border-orange-500/30">
+          <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between py-4 gap-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-orange-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="font-medium text-foreground">Votes are tied</p>
+                <p className="text-sm text-muted-foreground">
+                  {hasTieOnDate && hasTieOnGame
+                    ? 'Both the date and the game are tied.'
+                    : hasTieOnDate
+                      ? 'The date vote is tied.'
+                      : hasTieOnGame
+                        ? 'The game vote is tied.'
+                        : 'No clear winner was reached.'}
+                  {' '}An admin needs to pick the final choice.
+                </p>
+              </div>
+            </div>
+            {isAdmin && (
+              <Button
+                className="rounded-full gap-2 shrink-0"
+                onClick={openForceClose}
+                data-testid="tie-break-finalize-btn"
+              >
+                <Gavel className="h-4 w-4" /> Finalize
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Response Banner (pending invite) */}
       {currentParticipant?.status === 'pending' && session.status !== 'cancelled' && (
@@ -885,6 +981,98 @@ export const GameSessionDetailPage = () => {
           )}
         </div>
       )}
+
+      {/* Admin: force-close modal */}
+      <AlertDialog open={forceCloseOpen} onOpenChange={setForceCloseOpen}>
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Finalize Session</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pick the final date and game. All participants will be notified and this cannot be changed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-4 max-h-[50vh] overflow-y-auto">
+            {session.date_poll && (
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Date</Label>
+                {session.date_poll.options
+                  .slice()
+                  .sort((a, b) => new Date(a.date) - new Date(b.date))
+                  .map(option => {
+                    const voteCount = (session.date_poll.votes || []).filter(v => v.option_id === option.id).length;
+                    const isSelected = forceCloseDateId === option.id;
+                    const isTied = tiedDateIds.has(option.id) && hasTieOnDate;
+                    return (
+                      <div
+                        key={option.id}
+                        onClick={() => setForceCloseDateId(option.id)}
+                        className={cn(
+                          'flex items-center justify-between px-3 py-2 rounded-lg text-sm border cursor-pointer transition-colors',
+                          isSelected
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : isTied
+                              ? 'border-orange-500/40 bg-orange-500/5 hover:bg-orange-500/10'
+                              : 'border-border hover:bg-secondary/50'
+                        )}
+                      >
+                        <span className="font-medium">
+                          {format(new Date(option.date), 'EEE, MMM d, yyyy')}
+                          {option.time && <span className="ml-1 text-muted-foreground font-normal">· {option.time}</span>}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {voteCount} vote{voteCount !== 1 ? 's' : ''}{isTied ? ' · tied' : ''}
+                        </span>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+            {session.game_poll && (
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Game</Label>
+                {session.game_poll.options.map(option => {
+                  const voteCount = (session.game_poll.votes || []).filter(v => v.option_id === option.id).length;
+                  const isSelected = forceCloseGameId === option.id;
+                  const isTied = tiedGameIds.has(option.id) && hasTieOnGame;
+                  const game = games[option.boardgame_id];
+                  return (
+                    <div
+                      key={option.id}
+                      onClick={() => setForceCloseGameId(option.id)}
+                      className={cn(
+                        'flex items-center justify-between px-3 py-2 rounded-lg text-sm border cursor-pointer transition-colors',
+                        isSelected
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : isTied
+                            ? 'border-orange-500/40 bg-orange-500/5 hover:bg-orange-500/10'
+                            : 'border-border hover:bg-secondary/50'
+                      )}
+                    >
+                      <span className="font-medium truncate">{game?.canonical_name || 'Unknown Game'}</span>
+                      <span className="text-xs text-muted-foreground shrink-0 ml-2">
+                        {voteCount} vote{voteCount !== 1 ? 's' : ''}{isTied ? ' · tied' : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={forceClosing}>Back</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleForceClose}
+              disabled={
+                forceClosing ||
+                (session.date_poll && !forceCloseDateId) ||
+                (session.game_poll && !forceCloseGameId)
+              }
+            >
+              {forceClosing ? 'Finalizing...' : 'Finalize'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Admin: game picker sheet */}
       <Sheet open={addingGame} onOpenChange={setAddingGame}>

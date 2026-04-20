@@ -5,7 +5,7 @@ from typing import List
 from sqlalchemy import select
 
 from app.db import get_db_session
-from app.helpers.helper_service import now_iso_str
+from app.helpers.helper_service import now_iso, now_iso_str
 from app.orm_models.game_session import GameSessionTable
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.repositories.models.game_session_repo import (
@@ -88,6 +88,22 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
 
         return [_orm_to_pydantic(row) for row in rows]
 
+    async def find_expired_voting_sessions(self, limit: int = 500) -> List[GameSessionDb]:
+        """Return sessions still in VOTING whose deadline has passed. Used by
+        the deadline scheduler to drive closure without waiting for a read."""
+        query = (
+            select(GameSessionTable)
+            .where(GameSessionTable.status == GameSessionState.VOTING)
+            .where(GameSessionTable.deadline.is_not(None))
+            .where(GameSessionTable.deadline <= now_iso())
+            .order_by(GameSessionTable.deadline.asc())
+            .limit(limit)
+        )
+        async with get_db_session() as session:
+            result = await session.execute(query)
+            rows = result.scalars().all()
+        return [_orm_to_pydantic(row) for row in rows]
+
     # ------------------------------------------------------------------
     # Write
     # ------------------------------------------------------------------
@@ -135,6 +151,25 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
         async with get_db_session() as session:
             row = await _get_or_404(session, gamesession_id)
             row.status = GameSessionState.CANCELLED
+
+    async def move_to_tie_break(self, gamesession_id: uuid.UUID) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, gamesession_id)
+            row.status = GameSessionState.TIE_BREAK
+
+    async def auto_decline_pending(self, gamesession_id: uuid.UUID) -> None:
+        from sqlalchemy.orm.attributes import flag_modified
+
+        async with get_db_session() as session:
+            row = await _get_or_404(session, gamesession_id)
+            changed = False
+            for participant in row.participants:
+                if participant["status"] == GameSessionParticipantState.PENDING.value:
+                    participant["status"] = GameSessionParticipantState.DECLINED.value
+                    participant["responded_at"] = now_iso_str()
+                    changed = True
+            if changed:
+                flag_modified(row, "participants")
 
     async def close_session(
         self,

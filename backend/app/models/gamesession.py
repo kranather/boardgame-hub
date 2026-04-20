@@ -111,6 +111,11 @@ class AddGameOptionRequest(BaseModel):
     expansion_ids: List[uuid.UUID] = []
 
 
+class ForceCloseRequest(BaseModel):
+    date_option_id: uuid.UUID | None = None
+    boardgame_option_id: uuid.UUID | None = None
+
+
 class GameSession(BaseModel):
     id: uuid.UUID
     play_group_id: uuid.UUID

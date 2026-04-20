@@ -42,6 +42,7 @@ export const SessionCard = ({ session, groups, index }) => {
   const statusColors = {
     proposed: 'status-proposed',
     voting: 'status-voting',
+    tie_break: 'status-tie_break',
     closed: 'status-closed',
     cancelled: 'status-cancelled',
   };
