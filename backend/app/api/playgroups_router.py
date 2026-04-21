@@ -14,10 +14,12 @@ from app.models.playgroup import (
 )
 
 from app.dependencies import (
+    get_gamesessions_repository,
     get_playgroups_repository,
     get_user_repository,
     get_notifications_repository,
 )
+from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.abstractions.notifications_repository import NotificationsRepository
@@ -227,6 +229,69 @@ async def remove_member(
 
     await playgroups_repo.remove_playgroups_member(playgroup_id, current_user_id)
     return {"message": "Member removed"}
+
+
+@playgroups_router.delete("/{group_id}")
+async def delete_playgroup(
+    group_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+):
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(group_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+
+    current_member = next(
+        (m for m in playgroup.members if m.user_id == current_user_id), None
+    )
+    if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
+        raise HTTPException(status_code=403, detail="Only admins can delete the group")
+
+    # Cascade: remove all sessions of this group before deleting the group itself.
+    # Orphan Google Calendar events (if any) are left as best-effort cleanup for a
+    # later pass — the admin has explicitly confirmed destructive deletion.
+    await gamesessions_repo.delete_by_group(group_id)
+    await playgroups_repo.delete(group_id)
+    return {"message": "PlayGroup deleted"}
+
+
+@playgroups_router.post("/{group_id}/leave")
+async def leave_playgroup(
+    group_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(group_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+
+    current_member = next(
+        (m for m in playgroup.members if m.user_id == current_user_id), None
+    )
+    if not current_member:
+        raise HTTPException(status_code=403, detail="Not a member of this group")
+
+    # Guard: the last admin cannot leave while other members remain — they must
+    # promote someone or delete the group explicitly.
+    if current_member.role == PlayGroupMemberRole.ROLE_ADMIN:
+        other_admins = [
+            m for m in playgroup.members
+            if m.role == PlayGroupMemberRole.ROLE_ADMIN and m.user_id != current_user_id
+        ]
+        other_members = [m for m in playgroup.members if m.user_id != current_user_id]
+        if other_members and not other_admins:
+            raise HTTPException(
+                status_code=400,
+                detail="You are the last admin. Promote another member to admin or delete the group.",
+            )
+
+    await playgroups_repo.remove_playgroups_member(group_id, current_user_id)
+    return {"message": "Left group"}
 
 
 @playgroups_router.patch("/{group_id}/members/me/color", response_model=PlayGroupResponse)

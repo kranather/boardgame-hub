@@ -74,3 +74,7 @@ class PlaygroupRepository(ABC):
         self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
     ) -> None:
         pass
+
+    @abstractmethod
+    async def delete(self, group_id: uuid.UUID) -> None:
+        pass

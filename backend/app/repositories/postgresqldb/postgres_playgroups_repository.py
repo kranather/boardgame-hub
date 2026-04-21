@@ -177,3 +177,9 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
                     break
 
             flag_modified(row, "members")
+
+    async def delete(self, group_id: uuid.UUID) -> None:
+        async with get_db_session() as session:
+            row = await session.get(PlayGroupTable, group_id)
+            if row is not None:
+                await session.delete(row)

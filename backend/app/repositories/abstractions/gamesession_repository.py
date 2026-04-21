@@ -112,3 +112,7 @@ class GameSessionsRepository(ABC):
         self, session_id: uuid.UUID, option_id: uuid.UUID
     ) -> None:
         pass
+
+    @abstractmethod
+    async def delete_by_group(self, group_id: uuid.UUID) -> None:
+        pass

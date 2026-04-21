@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import List
 
-from sqlalchemy import select
+from sqlalchemy import delete as sa_delete, select
 
 from app.db import get_db_session
 from app.helpers.helper_service import now_iso, now_iso_str
@@ -107,6 +107,12 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
     # ------------------------------------------------------------------
     # Write
     # ------------------------------------------------------------------
+
+    async def delete_by_group(self, group_id: uuid.UUID) -> None:
+        async with get_db_session() as session:
+            await session.execute(
+                sa_delete(GameSessionTable).where(GameSessionTable.play_group_id == group_id)
+            )
 
     async def create(self, gamesession: GameSessionCreateDb) -> None:
         async with get_db_session() as session:
