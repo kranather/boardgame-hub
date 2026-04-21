@@ -1,0 +1,114 @@
+import uuid
+
+from sqlalchemy import select
+
+from app.db import get_db_session
+from app.orm_models.user import UserTable
+from app.repositories.abstractions.user_repository import UserRepository
+from app.repositories.models.user_repo import NewUserDb, OAuthAccountSchemaDb, UserDb, UserUpdateDb
+
+
+def _orm_to_pydantic(row: UserTable) -> UserDb:
+    """Convert a SQLAlchemy ORM row to the Pydantic UserDb model."""
+    return UserDb.model_validate(row, from_attributes=True)
+
+
+class PostgresUserRepository(UserRepository):
+
+    # ------------------------------------------------------------------
+    # Read
+    # ------------------------------------------------------------------
+
+    async def get_by_id(self, user_id: uuid.UUID) -> UserDb | None:
+        async with get_db_session() as session:
+            row = await session.get(UserTable, user_id)
+        return _orm_to_pydantic(row) if row else None
+
+    async def get_by_email(self, user_email: str) -> UserDb | None:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(UserTable).where(UserTable.email == user_email)
+            )
+            row = result.scalar_one_or_none()
+        return _orm_to_pydantic(row) if row else None
+
+    async def get_by_nickname(self, user_nickname: str) -> UserDb | None:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(UserTable).where(UserTable.nickname == user_nickname)
+            )
+            row = result.scalar_one_or_none()
+        return _orm_to_pydantic(row) if row else None
+
+    # ------------------------------------------------------------------
+    # Write
+    # ------------------------------------------------------------------
+
+    async def create(self, user: NewUserDb) -> None:
+        async with get_db_session() as session:
+            row = UserTable(
+                id=user.id,
+                email=user.email,
+                nickname=user.nickname,
+                password_hash=user.password_hash,
+                avatar_url=user.avatar_url,
+                theme_preference=user.theme_preference or "light",
+                bgg_username=user.bgg_username,
+                is_email_verified=user.is_email_verified or False,
+                created_at=user.created_at,
+                oauth_accounts=[a.model_dump(mode="json") for a in user.oauth_accounts],
+                notification_settings=(
+                    user.notification_settings.model_dump(mode="json")
+                    if user.notification_settings else None
+                ),
+            )
+            session.add(row)
+
+    async def update(self, user_id: uuid.UUID, update_data: UserUpdateDb) -> None:
+        async with get_db_session() as session:
+            row = await session.get(UserTable, user_id)
+            if not row:
+                return
+
+            # Only update fields that were explicitly set — mirrors exclude_unset
+            # behaviour from the original Mongo implementation
+            data = update_data.model_dump(mode="json", exclude_unset=True)
+
+            for field, value in data.items():
+                setattr(row, field, value)
+
+    async def upsert_oauth_account(self, user_id: uuid.UUID, account: OAuthAccountSchemaDb) -> None:
+        async with get_db_session() as session:
+            row = await session.get(UserTable, user_id)
+            if not row:
+                return
+            # Build new list: replace existing entry for same provider, or append
+            current = [a for a in (row.oauth_accounts or []) if a.get("provider") != account.provider.value]
+            current.append(account.model_dump(mode="json"))
+            # Full reassignment required so SQLAlchemy detects the JSONB mutation
+            row.oauth_accounts = current
+
+    async def set_email_verified(self, user_email: str) -> None:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(UserTable).where(UserTable.email == user_email)
+            )
+            row = result.scalar_one_or_none()
+            if not row:
+                raise ValueError(f"No user found with email: {user_email}")
+            row.is_email_verified = True
+
+    async def get_by_calendar_token(self, token: str) -> UserDb | None:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(UserTable).where(UserTable.calendar_token == token)
+            )
+            row = result.scalar_one_or_none()
+        return _orm_to_pydantic(row) if row else None
+
+    async def set_calendar_token(self, user_id: uuid.UUID, token: str) -> None:
+        async with get_db_session() as session:
+            row = await session.get(UserTable, user_id)
+            if not row:
+                raise ValueError(f"User {user_id} not found")
+            row.calendar_token = token

@@ -1,0 +1,114 @@
+from abc import ABC, abstractmethod
+from datetime import datetime
+from typing import List
+import uuid
+
+from app.repositories.models.game_session_repo import DateOptionDb, GameOptionDb, GameSessionCreateDb, GameSessionDb, GameSessionFilter, GameSessionParticipantState, GameSessionUpdateDb
+
+
+class GameSessionsRepository(ABC):
+
+    @abstractmethod
+    async def get_by_id(self, gamesession_id: uuid.UUID) -> GameSessionDb | None:
+        pass
+
+    @abstractmethod
+    async def get_all(self, limit: int) -> List[GameSessionDb] | None:
+        pass
+
+    @abstractmethod
+    async def update(self, gamesession_id: uuid.UUID, update_data: GameSessionUpdateDb):
+        pass
+
+    @abstractmethod
+    async def create(self, gamesession: GameSessionCreateDb) -> None:
+        pass
+
+    @abstractmethod
+    async def update_session_status_response(
+        self,
+        session_id: uuid.UUID,
+        user_id: uuid.UUID,
+        response: GameSessionParticipantState
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def find_all(
+        self, filters: GameSessionFilter, limit: int
+    ) -> List[GameSessionDb]:
+        pass
+
+    @abstractmethod
+    async def find_expired_voting_sessions(self, limit: int = 500) -> List[GameSessionDb]:
+        pass
+
+    @abstractmethod
+    async def close_session(
+        self,
+        gamesession_id: uuid.UUID,
+        final_date: datetime,
+        final_boardgame_id: uuid.UUID,
+        summary: str | None = None,
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def cancel_session(self, gamesession_id: uuid.UUID) -> None:
+        pass
+
+    @abstractmethod
+    async def move_to_tie_break(self, gamesession_id: uuid.UUID) -> None:
+        pass
+
+    @abstractmethod
+    async def auto_decline_pending(self, gamesession_id: uuid.UUID) -> None:
+        pass
+
+    @abstractmethod
+    async def remove_session_date_vote(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def add_session_date_vote(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID
+    ) -> None:
+        pass
+    
+    @abstractmethod
+    async def remove_session_game_vote(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def add_session_game_vote(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID, expansion_ids: list = []
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def add_date_poll_option(
+        self, session_id: uuid.UUID, option: DateOptionDb
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def remove_date_poll_option(
+        self, session_id: uuid.UUID, option_id: uuid.UUID
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def add_game_poll_option(
+        self, session_id: uuid.UUID, option: GameOptionDb
+    ) -> None:
+        pass
+
+    @abstractmethod
+    async def remove_game_poll_option(
+        self, session_id: uuid.UUID, option_id: uuid.UUID
+    ) -> None:
+        pass

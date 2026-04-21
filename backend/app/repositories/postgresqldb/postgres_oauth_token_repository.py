@@ -1,0 +1,67 @@
+from datetime import datetime, timezone
+import uuid
+
+from sqlalchemy import delete, select
+
+from app.db import get_db_session
+from app.helpers.token_crypto import decrypt_token, encrypt_token
+from app.orm_models.oauth_token import OAuthTokenTable
+from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
+from app.repositories.models.oauth_token_repo import OAuthTokenDb
+
+
+class PostgresOAuthTokenRepository(OAuthTokenRepository):
+
+    async def upsert(
+        self,
+        user_id: uuid.UUID,
+        provider: str,
+        refresh_token: str,
+        access_token: str | None = None,
+        access_token_exp: datetime | None = None,
+    ) -> None:
+        async with get_db_session() as session:
+            row = await session.get(OAuthTokenTable, (user_id, provider))
+
+            refresh_enc = encrypt_token(refresh_token)
+            access_enc = encrypt_token(access_token) if access_token else None
+            now = datetime.now(timezone.utc)
+
+            if row is None:
+                row = OAuthTokenTable(
+                    user_id=user_id,
+                    provider=provider,
+                    refresh_token_enc=refresh_enc,
+                    access_token_enc=access_enc,
+                    access_token_exp=access_token_exp,
+                    updated_at=now,
+                )
+                session.add(row)
+            else:
+                row.refresh_token_enc = refresh_enc
+                row.access_token_enc = access_enc
+                row.access_token_exp = access_token_exp
+                row.updated_at = now
+
+    async def get(self, user_id: uuid.UUID, provider: str) -> OAuthTokenDb | None:
+        async with get_db_session() as session:
+            row = await session.get(OAuthTokenTable, (user_id, provider))
+            if row is None:
+                return None
+            return OAuthTokenDb(
+                user_id=row.user_id,
+                provider=row.provider,
+                refresh_token=decrypt_token(row.refresh_token_enc),
+                access_token=decrypt_token(row.access_token_enc) if row.access_token_enc else None,
+                access_token_exp=row.access_token_exp,
+                updated_at=row.updated_at,
+            )
+
+    async def delete(self, user_id: uuid.UUID, provider: str) -> None:
+        async with get_db_session() as session:
+            await session.execute(
+                delete(OAuthTokenTable).where(
+                    OAuthTokenTable.user_id == user_id,
+                    OAuthTokenTable.provider == provider,
+                )
+            )

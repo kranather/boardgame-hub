@@ -10,7 +10,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Progress } from '../components/ui/progress';
 import { toast } from 'sonner';
-import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2 } from 'lucide-react';
+import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2, ExternalLink, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { PlayerCountBar } from '../components/PlayerCountBar';
+
+const IMPORT_POLL_INTERVAL_MS = parseInt(process.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
 
 export const LibraryPage = () => {
   const { user, api } = useAuth();
@@ -26,15 +29,15 @@ export const LibraryPage = () => {
     minTime: null,
     maxTime: null,
   });
+  const [selectedGameId, setSelectedGameId] = useState(null);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [collectionImportDialogOpen, setCollectionImportDialogOpen] = useState(false);
+  const [importResultOpen, setImportResultOpen] = useState(false);
   const [bggSearchQuery, setBggSearchQuery] = useState('');
   const [bggResults, setBggResults] = useState([]);
   const [bggSearching, setBggSearching] = useState(false);
   const [importing, setImporting] = useState({});
-  const [importingCollection, setImportingCollection] = useState(false);
-  const [collectionImportResult, setCollectionImportResult] = useState(null);
+  const [importJob, setImportJob] = useState(null); // null | { status, total, processed, ... }
 
   // Manual add form
   const [newGame, setNewGame] = useState({
@@ -69,34 +72,60 @@ export const LibraryPage = () => {
 
   useEffect(() => {
     fetchLibrary();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, searchQuery, filters]);
 
-  const handleImportCollection = async () => {
-    // Check if BGG username is set
+  // Check for an ongoing import when the page first loads
+  useEffect(() => {
+    fetchImportStatus();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Poll every 2 s while an import is running
+  useEffect(() => {
+    if (importJob?.status !== 'running') return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await api().get('/bgg/import-collection/status');
+        setImportJob(res.data);
+        if (res.data.status !== 'running') {
+          if (res.data.status === 'done') fetchLibrary();
+        }
+      } catch {}
+    }, IMPORT_POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importJob?.status]);
+
+  const fetchImportStatus = async () => {
+    try {
+      const res = await api().get('/bgg/import-collection/status');
+      if (res.data.status !== 'idle') setImportJob(res.data);
+    } catch {}
+  };
+
+  const handleStartImport = async () => {
     if (!user?.bgg_username) {
       toast.error('Please set your BGG username in Settings first');
-      setCollectionImportDialogOpen(false);
       navigate('/settings');
       return;
     }
-
-    setImportingCollection(true);
-    setCollectionImportResult(null);
-    
     try {
-      const response = await api().post('/bgg/import-collection');
-      setCollectionImportResult(response.data);
-      toast.success(`Imported ${response.data.imported} games from BGG!`);
+      const res = await api().post('/bgg/import-collection/start');
+      setImportJob(res.data);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to start import');
+    }
+  };
+
+  const handleAcknowledgeImport = async () => {
+    try {
+      const res = await api().post('/bgg/import-collection/acknowledge');
+      setImportJob(res.data);   // keep data for the result dialog
+      setImportResultOpen(true);
       fetchLibrary();
     } catch (error) {
-      const detail = error.response?.data?.detail || 'Failed to import collection';
-      toast.error(detail);
-      if (detail.includes('username not set')) {
-        setCollectionImportDialogOpen(false);
-        navigate('/settings');
-      }
-    } finally {
-      setImportingCollection(false);
+      toast.error(error.response?.data?.detail || 'Failed to acknowledge import');
     }
   };
 
@@ -104,8 +133,8 @@ export const LibraryPage = () => {
     if (!bggSearchQuery.trim()) return;
     setBggSearching(true);
     try {
-      const response = await api().get(`/bgg/search?query=${encodeURIComponent(bggSearchQuery)}`);
-      setBggResults(response.data);
+      const response = await api().get(`/bgg/search?query=${encodeURIComponent(bggSearchQuery)}`);      
+      setBggResults(response.data.results);
     } catch (error) {
       toast.error('BGG search failed');
     } finally {
@@ -193,98 +222,81 @@ export const LibraryPage = () => {
         <div>
           <h1 className="text-3xl font-bold text-foreground">My Library</h1>
           <p className="text-muted-foreground mt-1">
-            {games.length} game{games.length !== 1 ? 's' : ''} in your collection
+            {games.filter(g => !g.subtype || g.subtype === 'boardgame').length} game{games.filter(g => !g.subtype || g.subtype === 'boardgame').length !== 1 ? 's' : ''} in your collection
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          {/* Import Collection Button */}
-          <Dialog open={collectionImportDialogOpen} onOpenChange={setCollectionImportDialogOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="rounded-full gap-2" data-testid="import-collection-btn">
-                <Download className="h-4 w-4" /> Import BGG Collection
-              </Button>
-            </DialogTrigger>
+          {/* Import Collection Button — state-driven */}
+          {importJob?.status === 'running' ? (
+            <Button variant="outline" className="rounded-full gap-2" disabled data-testid="import-collection-btn">
+              <Loader2 className="h-4 w-4 animate-spin" /> Import in progress...
+            </Button>
+          ) : importJob?.status === 'done' ? (
+            <Button
+              variant="outline"
+              className="rounded-full gap-2 border-green-500/50 text-green-400 hover:bg-green-500/10"
+              onClick={handleAcknowledgeImport}
+              data-testid="import-done-btn"
+            >
+              <CheckCircle2 className="h-4 w-4" /> Import Done!
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              className="rounded-full gap-2"
+              onClick={handleStartImport}
+              data-testid="import-collection-btn"
+            >
+              <Download className="h-4 w-4" /> Import BGG Collection
+            </Button>
+          )}
+
+          {/* Import result dialog */}
+          <Dialog open={importResultOpen} onOpenChange={setImportResultOpen}>
             <DialogContent className="max-w-md">
               <DialogHeader>
-                <DialogTitle>Import Your BGG Collection</DialogTitle>
+                <DialogTitle>Import Complete</DialogTitle>
                 <DialogDescription>
-                  Import all games from your BoardGameGeek collection at once.
+                  Here's a summary of your BGG collection import.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-4 mt-4">
-                {!user?.bgg_username ? (
-                  <div className="text-center py-4">
-                    <p className="text-muted-foreground mb-4">
-                      You need to set your BGG username in Settings first.
-                    </p>
-                    <Button 
-                      onClick={() => { setCollectionImportDialogOpen(false); navigate('/settings'); }}
-                      className="rounded-full"
-                    >
-                      Go to Settings
-                    </Button>
+              {importJob && (
+                <div className="space-y-4 mt-4">
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 rounded-lg bg-green-500/10">
+                      <p className="text-2xl font-bold text-green-400">{importJob.imported}</p>
+                      <p className="text-xs text-muted-foreground">Imported</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-yellow-500/10">
+                      <p className="text-2xl font-bold text-yellow-400">{importJob.skipped}</p>
+                      <p className="text-xs text-muted-foreground">Already had</p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-muted">
+                      <p className="text-2xl font-bold text-muted-foreground">{importJob.total}</p>
+                      <p className="text-xs text-muted-foreground">Total found</p>
+                    </div>
                   </div>
-                ) : importingCollection ? (
-                  <div className="text-center py-8">
-                    <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-                    <p className="text-foreground font-medium">Importing collection...</p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      This may take a minute for large collections
-                    </p>
-                  </div>
-                ) : collectionImportResult ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-3 gap-4 text-center">
-                      <div className="p-3 rounded-lg bg-green-500/10">
-                        <p className="text-2xl font-bold text-green-400">{collectionImportResult.imported}</p>
-                        <p className="text-xs text-muted-foreground">Imported</p>
-                      </div>
-                      <div className="p-3 rounded-lg bg-yellow-500/10">
-                        <p className="text-2xl font-bold text-yellow-400">{collectionImportResult.skipped}</p>
-                        <p className="text-xs text-muted-foreground">Already had</p>
-                      </div>
-                      <div className="p-3 rounded-lg bg-muted">
-                        <p className="text-2xl font-bold text-muted-foreground">{collectionImportResult.total_found}</p>
-                        <p className="text-xs text-muted-foreground">Total found</p>
+                  {importJob.errors > 0 && (
+                    <p className="text-sm text-destructive text-center">{importJob.errors} game(s) could not be imported</p>
+                  )}
+                  {importJob.games?.length > 0 && (
+                    <div>
+                      <p className="text-sm font-medium text-foreground mb-2">Games imported:</p>
+                      <div className="max-h-40 overflow-y-auto space-y-1 scrollbar-thin">
+                        {importJob.games.map((name, i) => (
+                          <p key={i} className="text-sm text-muted-foreground">• {name}</p>
+                        ))}
                       </div>
                     </div>
-                    {collectionImportResult.games.length > 0 && (
-                      <div>
-                        <p className="text-sm font-medium text-foreground mb-2">Games imported:</p>
-                        <div className="max-h-40 overflow-y-auto space-y-1 scrollbar-thin">
-                          {collectionImportResult.games.map((name, i) => (
-                            <p key={i} className="text-sm text-muted-foreground">• {name}</p>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    <Button 
-                      onClick={() => { setCollectionImportDialogOpen(false); setCollectionImportResult(null); }}
-                      className="w-full rounded-full"
-                    >
-                      Done
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-lg bg-secondary/50">
-                      <p className="text-sm text-foreground">
-                        <span className="font-medium">BGG Username:</span> {user.bgg_username}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        All games marked as "Owned" will be imported
-                      </p>
-                    </div>
-                    <Button 
-                      onClick={handleImportCollection}
-                      className="w-full rounded-full bg-primary hover:bg-primary/90"
-                      data-testid="start-import-collection-btn"
-                    >
-                      <Download className="h-4 w-4 mr-2" /> Start Import
-                    </Button>
-                  </div>
-                )}
-              </div>
+                  )}
+                  <Button
+                    onClick={() => { setImportResultOpen(false); setImportJob(null); }}
+                    className="w-full rounded-full"
+                  >
+                    Done
+                  </Button>
+                </div>
+              )}
             </DialogContent>
           </Dialog>
 
@@ -346,9 +358,9 @@ export const LibraryPage = () => {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+          {/* <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="add-game-btn">
+              <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" disabled={importJob?.status === 'running'} data-testid="add-game-btn">
                 <Plus className="h-4 w-4" /> Add Game
               </Button>
             </DialogTrigger>
@@ -481,9 +493,25 @@ export const LibraryPage = () => {
                 </Button>
               </form>
             </DialogContent>
-          </Dialog>
+          </Dialog> */}
         </div>
       </div>
+
+      {/* Import Progress Bar */}
+      {importJob && (importJob.status === 'running' || importJob.status === 'done') && (
+        <div className="space-y-1.5">
+          <Progress
+            value={importJob.total > 0 ? Math.round((importJob.processed / importJob.total) * 100) : (importJob.status === 'running' ? 2 : 100)}
+            className="h-2"
+          />
+          <p className="text-xs text-muted-foreground">
+            {importJob.status === 'running'
+              ? `Processing ${importJob.processed} / ${importJob.total || '?'} games…`
+              : `Done — ${importJob.imported} new, ${importJob.skipped} already in library${importJob.errors > 0 ? `, ${importJob.errors} errors` : ''}`
+            }
+          </p>
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
@@ -516,94 +544,146 @@ export const LibraryPage = () => {
       </div>
 
       {/* Games Grid */}
-      {games.length === 0 ? (
-        <Card className="bg-card border-border">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <Dice6 className="h-16 w-16 text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold text-foreground mb-2">No Games Yet</h3>
-            <p className="text-muted-foreground text-center max-w-md mb-6">
-              Add games to your library manually or import from BoardGameGeek.
-            </p>
-            <div className="flex gap-3">
-              <Button variant="outline" className="rounded-full" onClick={() => setImportDialogOpen(true)}>
-                <Import className="h-4 w-4 mr-2" /> Import from BGG
-              </Button>
-              <Button className="rounded-full" onClick={() => setAddDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Add Manually
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {games.map((game, index) => (
-            <GameCard 
-              key={game.id} 
-              game={game} 
-              index={index}
-              onRemove={() => handleRemoveFromLibrary(game.id)}
-            />
-          ))}
-        </div>
+      {(() => {
+        const baseGames = games.filter(g => !g.subtype || g.subtype === 'boardgame');
+        const expansions = games.filter(g => g.subtype === 'boardgameexpansion');
+
+        if (games.length === 0) {
+          return (
+            <Card className="bg-card border-border">
+              <CardContent className="flex flex-col items-center justify-center py-16">
+                <Dice6 className="h-16 w-16 text-muted-foreground mb-4" />
+                <h3 className="text-xl font-semibold text-foreground mb-2">No Games Yet</h3>
+                <p className="text-muted-foreground text-center max-w-md mb-6">
+                  Add games to your library manually or import from BoardGameGeek.
+                </p>
+                <div className="flex gap-3">
+                  <Button variant="outline" className="rounded-full" onClick={() => setImportDialogOpen(true)}>
+                    <Import className="h-4 w-4 mr-2" /> Import from BGG
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        }
+
+        return (
+          <div className="space-y-8">
+            {/* Boardgames section */}
+            {baseGames.length > 0 && (
+              <div>
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {baseGames.map((game, index) => (
+                    <GameCard
+                      key={game.id}
+                      game={game}
+                      index={index}
+                      onRemove={() => handleRemoveFromLibrary(game.id)}
+                      onSelect={() => setSelectedGameId(game.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Expansions section */}
+            {expansions.length > 0 && (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                    Expansions
+                  </h2>
+                  <span className="text-xs text-muted-foreground/60">({expansions.length})</span>
+                </div>
+                <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-3">
+                  {expansions.map((game, index) => (
+                    <GameCard
+                      key={game.id}
+                      game={game}
+                      index={index}
+                      small
+                      onRemove={() => handleRemoveFromLibrary(game.id)}
+                      onSelect={() => setSelectedGameId(game.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {selectedGameId && (
+        <GameDetailDialog
+          gameId={selectedGameId}
+          open={!!selectedGameId}
+          onClose={() => setSelectedGameId(null)}
+          api={api}
+        />
       )}
     </div>
   );
 };
 
-const GameCard = ({ game, index, onRemove }) => {
+const GameCard = ({ game, index, onRemove, onSelect, small = false }) => {
   return (
-    <Card 
-      className="bg-card border-border card-hover group relative overflow-hidden"
+    <Card
+      className="bg-card border-border card-hover group relative overflow-hidden cursor-pointer"
       style={{ animationDelay: `${index * 30}ms` }}
+      onClick={onSelect}
     >
       {game.image_url ? (
         <div className="aspect-square overflow-hidden">
-          <img 
-            src={game.image_url} 
+          <img
+            src={game.image_url}
             alt={game.canonical_name}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         </div>
       ) : (
         <div className="aspect-square bg-secondary/50 flex items-center justify-center">
-          <Dice6 className="h-12 w-12 text-muted-foreground" />
+          <Dice6 className={small ? "h-8 w-8 text-muted-foreground" : "h-12 w-12 text-muted-foreground"} />
         </div>
       )}
-      <CardContent className="p-3">
-        <p className="font-medium text-foreground text-sm truncate" title={game.canonical_name}>
+      <CardContent className={small ? "p-2" : "p-3"}>
+        <p className={`font-medium text-foreground truncate ${small ? 'text-xs' : 'text-sm'}`} title={game.canonical_name}>
           {game.canonical_name}
         </p>
-        {game.year_released && (
+        {!small && game.year_released && (
           <p className="text-xs text-muted-foreground">({game.year_released})</p>
         )}
-        <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
-          {game.min_players && game.max_players && (
-            <span className="flex items-center gap-1">
-              <Users className="h-3 w-3" />
-              {game.min_players}-{game.max_players}
-            </span>
-          )}
-          {game.playing_time && (
-            <span className="flex items-center gap-1">
-              <Clock className="h-3 w-3" />
-              {game.playing_time}m
-            </span>
-          )}
-          {game.weight && (
-            <span className="flex items-center gap-1">
-              <Star className="h-3 w-3" />
-              {game.weight.toFixed(1)}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-1 mt-2">
-          {game.categories?.slice(0, 2).map((cat, i) => (
-            <Badge key={i} variant="outline" className="text-xs py-0">{cat}</Badge>
-          ))}
-          {game.bgg_id && (
-            <Badge variant="secondary" className="text-xs py-0">BGG</Badge>
-          )}
-        </div>
+        {!small && (
+          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
+            {game.min_players && game.max_players && (
+              <span className="flex items-center gap-1">
+                <Users className="h-3 w-3" />
+                {game.min_players}-{game.max_players}
+              </span>
+            )}
+            {game.playing_time && (
+              <span className="flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                {game.playing_time}m
+              </span>
+            )}
+            {game.weight && (
+              <span className="flex items-center gap-1">
+                <Star className="h-3 w-3" />
+                {game.weight.toFixed(1)}
+              </span>
+            )}
+          </div>
+        )}
+        {!small && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {game.categories?.slice(0, 2).map((cat, i) => (
+              <Badge key={i} variant="outline" className="text-xs py-0">{cat}</Badge>
+            ))}
+            {game.bgg_id && (
+              <Badge variant="secondary" className="text-xs py-0">BGG</Badge>
+            )}
+          </div>
+        )}
       </CardContent>
       <Button
         variant="ghost"
@@ -614,6 +694,207 @@ const GameCard = ({ game, index, onRemove }) => {
         <Trash2 className="h-4 w-4" />
       </Button>
     </Card>
+  );
+};
+
+const weightColor = (w) => {
+  if (w <= 2) return { bg: 'bg-green-500/15', text: 'text-green-400', label: 'text-green-400/70' };
+  if (w <= 3) return { bg: 'bg-green-500/15', text: 'text-green-400', label: 'text-green-400/70' };
+  if (w <= 4) return { bg: 'bg-yellow-500/15', text: 'text-yellow-400', label: 'text-yellow-400/70' };
+  return { bg: 'bg-red-500/15', text: 'text-red-400', label: 'text-red-400/70' };
+};
+
+const ratingColor = (r) => {
+  const floor = Math.min(10, Math.max(1, Math.floor(r)));
+  const map = {
+    10: '#249563', 9: '#249563',
+    8: '#2fc482', 7: '#1d8acd',
+    6: '#5369a2', 5: '#5369a2',
+    4: '#df4751', 3: '#df4751',
+    2: '#db303b', 1: '#db303b',
+  };
+  return map[floor] ?? '#5369a2';
+};
+
+const GameDetailDialog = ({ gameId, open, onClose, api }) => {
+  const [game, setGame] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [descExpanded, setDescExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!gameId) return;
+    setLoading(true);
+    setDescExpanded(false);
+    api().get(`/boardgames/${gameId}`)
+      .then((res) => setGame(res.data))
+      .catch(() => setGame(null))
+      .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameId]);
+
+  // Intercept Android back gesture / browser back button to close the dialog
+  useEffect(() => {
+    if (!open) return;
+    window.history.pushState({ gameDialog: true }, '');
+    const handlePopState = () => onClose();
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="!w-[calc(100%-1.5rem)] sm:!w-full max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto p-0 rounded-lg">
+        {/* Always-present title for screen readers */}
+        <DialogTitle className="sr-only">{game?.canonical_name ?? 'Game details'}</DialogTitle>
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          </div>
+        ) : !game ? (
+          <div className="flex items-center justify-center py-20">
+            <p className="text-muted-foreground">Game not found.</p>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row">
+            {/* Left: image */}
+            <div className="sm:w-56 shrink-0">
+              {game.image_url ? (
+                <img
+                  src={game.image_url}
+                  alt={game.canonical_name}
+                  className="w-full sm:h-full object-contain bg-secondary/30 sm:rounded-l-lg max-h-56 sm:max-h-none"
+                />
+              ) : (
+                <div className="w-full h-56 sm:h-full bg-secondary/50 flex items-center justify-center sm:rounded-l-lg">
+                  <Dice6 className="h-16 w-16 text-muted-foreground" />
+                </div>
+              )}
+            </div>
+
+            {/* Right: details */}
+            <div className="flex-1 p-6 space-y-4">
+              {/* Header: title + weight top-right */}
+              <div className="flex items-start justify-between gap-3 pr-6">
+                <div className="flex-1 space-y-1">
+                  <p className="text-xl font-semibold leading-tight pr-2">
+                    {game.canonical_name}
+                    {game.year_released && (
+                      <span className="ml-2 text-sm font-normal text-muted-foreground">({game.year_released})</span>
+                    )}
+                  </p>
+                  {game.bgg_id && (
+                    <a
+                      href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline w-fit"
+                    >
+                      View on BGG <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+                <div className="shrink-0 flex items-start gap-2">
+                  {game.average_rating && (() => {
+                    const color = ratingColor(game.average_rating);
+                    return (
+                      <div className="flex flex-col items-center rounded-xl px-3 py-2" style={{ backgroundColor: `${color}22` }}>
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-bold leading-none" style={{ color }}>{game.average_rating.toFixed(1)}</span>
+                          <span className="text-sm text-muted-foreground">/ 10</span>
+                        </div>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide mt-1" style={{ color: `${color}bb` }}>Avg.Rating</p>
+                      </div>
+                    );
+                  })()}
+                  {game.weight && (() => {
+                    const wc = weightColor(game.weight);
+                    return (
+                      <div className={`flex flex-col items-center ${wc.bg} rounded-xl px-3 py-2`}>
+                        <div className="flex items-baseline gap-1">
+                          <span className={`text-2xl font-bold leading-none ${wc.text}`}>{game.weight.toFixed(1)}</span>
+                          <span className="text-sm text-muted-foreground">/ 5</span>
+                        </div>
+                        <p className={`text-[10px] font-semibold uppercase tracking-wide mt-1 ${wc.label}`}>Weight</p>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* Description */}
+              {game.description && (
+                <div>
+                  <p className={`text-sm text-muted-foreground leading-relaxed ${descExpanded ? '' : 'line-clamp-3'}`}>
+                    {game.description}
+                  </p>
+                  <button
+                    onClick={() => setDescExpanded(!descExpanded)}
+                    className="text-xs text-primary mt-1 hover:underline"
+                  >
+                    {descExpanded ? 'Show less' : 'Read more'}
+                  </button>
+                </div>
+              )}
+
+              {/* Stats: time */}
+              {game.playing_time && (
+                <div className="flex gap-3">
+                  <div className="bg-secondary/40 rounded-lg px-4 py-3 text-center flex-1">
+                    <Clock className="h-4 w-4 mx-auto mb-1 text-primary" />
+                    <p className="text-sm font-semibold">{game.playing_time} min</p>
+                    <p className="text-xs text-muted-foreground">Play time</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Player count — segmented bar */}
+              {game.min_players && game.max_players && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Players</p>
+                  <PlayerCountBar game={game} />
+                  <div className="flex gap-3 mt-2">
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-purple-500 inline-block" />Best</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-green-500 inline-block" />Recommended</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-red-400 inline-block" />Not recommended</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Categories */}
+              {game.categories?.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Categories</p>
+                  <div className="flex flex-wrap gap-1">
+                    {game.categories.map((cat, i) => (
+                      <Badge key={i} variant="outline" className="text-xs">{cat}</Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Mechanics / Genres */}
+              {game.genres?.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Mechanics</p>
+                  <div className="flex flex-wrap gap-1">
+                    {game.genres.map((g, i) => (
+                      <Badge key={i} variant="secondary" className="text-xs">{g}</Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {/* Mobile close button — large tap target, hidden on desktop */}
+        <div className="sm:hidden sticky bottom-0 p-3">
+          <Button onClick={onClose} variant="outline" className="w-full h-12 text-base rounded-full bg-card">
+            Close
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 };
 

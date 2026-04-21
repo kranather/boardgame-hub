@@ -1,0 +1,46 @@
+from sqlalchemy import select
+
+from app.db import get_db_session
+from app.orm_models.email_verification_token import EmailVerificationTokenTable
+from app.repositories.abstractions.email_verification_repository import EmailVerificationRepository
+from app.repositories.models.email_verification_repo import EmailVerificationTokenDb
+
+
+class PostgresEmailVerificationRepository(EmailVerificationRepository):
+
+    async def save_token(self, token_data: EmailVerificationTokenDb) -> None:
+        async with get_db_session() as session:
+            # If a token already exists for that email, overwrite it so a user
+            # who registers twice always has only one valid token in the DB
+            result = await session.execute(
+                select(EmailVerificationTokenTable).where(
+                    EmailVerificationTokenTable.email == token_data.email
+                )
+            )
+            row = result.scalar_one_or_none()
+
+            if row:
+                # Update the existing record in place
+                row.token = token_data.token
+                row.expires_at = token_data.expires_at
+            else:
+                session.add(
+                    EmailVerificationTokenTable(
+                        token=token_data.token,
+                        email=token_data.email,
+                        expires_at=token_data.expires_at,
+                    )
+                )
+
+    async def get_by_token(self, token: str) -> EmailVerificationTokenDb | None:
+        async with get_db_session() as session:
+            row = await session.get(EmailVerificationTokenTable, token)
+        if not row:
+            return None
+        return EmailVerificationTokenDb.model_validate(row, from_attributes=True)
+
+    async def delete_token(self, token: str) -> None:
+        async with get_db_session() as session:
+            row = await session.get(EmailVerificationTokenTable, token)
+            if row:
+                await session.delete(row)

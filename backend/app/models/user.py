@@ -1,0 +1,53 @@
+import uuid
+
+from pydantic import BaseModel, ConfigDict, EmailStr
+from typing import Literal
+from app.models.notification import NotificationSettings
+from app.repositories.models.user_repo import OAuthProvider
+
+
+class OAuthAccountResponse(BaseModel):
+    """OAuth account info exposed to the frontend."""
+    model_config = ConfigDict(from_attributes=True)
+
+    provider: OAuthProvider
+    email: str
+    granted_scopes: list[str] = []
+
+# User Models
+
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    email: EmailStr
+    password: str
+    nickname: str
+
+
+class UserUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    avatar_url: str| None = None
+    theme_preference: Literal["dark", "light"]| None = None
+    notification_settings: NotificationSettings| None = None
+    bgg_username: str| None = None
+    preferred_color: str| None = None
+    preferred_group_id: str| None = None
+    google_calendar_name: str| None = None
+    google_calendar_integration_enabled: bool| None = None
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID
+    email: str
+    nickname: str
+    avatar_url: str| None = None
+    theme_preference: str = "dark"
+    notification_settings: NotificationSettings
+    bgg_username: str| None = None
+    preferred_color: str| None = None
+    preferred_group_id: str| None = None
+    calendar_token: str| None = None
+    google_calendar_id: str| None = None
+    google_calendar_name: str = "BoardGameHub - Sessions"
+    google_calendar_integration_enabled: bool = False
+    oauth_accounts: list[OAuthAccountResponse] = []

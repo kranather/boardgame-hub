@@ -1,0 +1,23 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import Text, DateTime
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.orm_models.base import Base
+
+
+class PlayGroupTable(Base):
+    __tablename__ = "playgroups"
+
+    id:          Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name:        Mapped[str]       = mapped_column(Text, nullable=False)
+    created_by:  Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    created_at:  Mapped[datetime]  = mapped_column(DateTime(timezone=True), nullable=False)
+
+    # List of {"user_id": "...", "role": "...", "joined_at": "..."}
+    members:     Mapped[list]      = mapped_column(JSONB, nullable=False, default=list)
+
+    # List of {"id": "...", "code": "...", "created_by": "...", "used": bool, ...}
+    invitations: Mapped[list]      = mapped_column(JSONB, nullable=False, default=list)

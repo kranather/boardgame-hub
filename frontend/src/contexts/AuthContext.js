@@ -21,36 +21,50 @@ export const AuthProvider = ({ children }) => {
   const api = useCallback(() => {
     const instance = axios.create({
       baseURL: API_URL,
+      withCredentials: true,
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     return instance;
   }, [token]);
 
   useEffect(() => {
+    // Always attempt /auth/me on mount: the user may be authenticated via the
+    // HttpOnly cookie set by the Google OAuth flow, even if there is no token
+    // in localStorage.
     const initAuth = async () => {
-      if (token) {
-        try {
-          const response = await api().get('/auth/me');
-          setUser(response.data);
-        } catch (error) {
-          console.error('Auth init error:', error);
+      try {
+        const response = await api().get('/auth/me');
+        setUser(response.data);
+      } catch (error) {
+        if (token) {
           localStorage.removeItem('token');
           setToken(null);
-          setUser(null);
         }
+        setUser(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     initAuth();
-  }, [token, api]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const login = async (email, password) => {
-    const response = await api().post('/auth/login', { email, password });
+  const login = async (identifier, password) => {
+    const response = await api().post('/auth/login', { identifier, password });
     const { access_token, user: userData } = response.data;
     localStorage.setItem('token', access_token);
     setToken(access_token);
     setUser(userData);
     return userData;
+  };
+
+  // Used by the Google OAuth callback page. The backend has already set an
+  // HttpOnly auth cookie before redirecting here, so we just read the profile
+  // with credentials attached — no token ever touches JavaScript.
+  const loginViaCookie = async () => {
+    const response = await axios.get(`${API_URL}/auth/me`, { withCredentials: true });
+    setUser(response.data);
+    return response.data;
   };
 
   const register = async (email, password, nickname, displayName) => {
@@ -67,10 +81,17 @@ export const AuthProvider = ({ children }) => {
     return userData;
   };
 
-  const logout = () => {
+  const logout = async () => {
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
+    // Fire-and-forget: the backend clears the HttpOnly cookie. Failures here
+    // only mean the cookie lingers until its natural expiry — not a blocker.
+    try {
+      await axios.post(`${API_URL}/auth/logout`, {}, { withCredentials: true });
+    } catch (_) {
+      // ignore
+    }
   };
 
   const updateUser = (userData) => {
@@ -78,7 +99,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateUser, api }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, register, logout, updateUser, api }}>
       {children}
     </AuthContext.Provider>
   );

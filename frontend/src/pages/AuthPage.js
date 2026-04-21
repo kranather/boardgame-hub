@@ -7,7 +7,61 @@ import { Label } from '../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from 'sonner';
-import { Dice6, Mail, Lock, User, AtSign } from 'lucide-react';
+import { Dice6, Mail, Lock, User, AtSign, CalendarDays } from 'lucide-react';
+import { AppFooter } from '../components/AppFooter';
+
+const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
+const ENABLE_REGISTRATION = process.env.REACT_APP_ENABLE_REGISTRATION === 'true';
+
+// Google "G" logo — official brand colors
+const GoogleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+    <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
+    <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
+    <path fill="#FBBC05" d="M3.964 10.706A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.706V4.962H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.038l3.007-2.332z"/>
+    <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.962L3.964 7.294C4.672 5.163 6.656 3.58 9 3.58z"/>
+  </svg>
+);
+
+const GoogleDivider = () => (
+  <div className="relative my-5">
+    <div className="absolute inset-0 flex items-center">
+      <span className="w-full border-t border-border" />
+    </div>
+    <div className="relative flex justify-center text-xs uppercase">
+      <span className="bg-card px-2 text-muted-foreground">or</span>
+    </div>
+  </div>
+);
+
+const GoogleButton = ({ label }) => (
+  <div className="space-y-3">
+    <Button
+      type="button"
+      variant="outline"
+      className="w-full rounded-full gap-2"
+      onClick={() => { window.location.href = GOOGLE_LOGIN_URL; }}
+    >
+      <GoogleIcon /> {label}
+    </Button>
+    {/* Scope consent info — shown before redirecting to Google */}
+    <div className="rounded-lg bg-secondary/40 p-3 space-y-1.5">
+      <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
+        <CalendarDays className="h-3.5 w-3.5 text-primary" /> Google Calendar permission
+      </p>
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        Google will ask for one optional calendar permission. You can grant it or skip it —
+        sign-in works either way.
+      </p>
+      <ul className="text-xs text-muted-foreground space-y-1 pl-3">
+        <li className="flex items-start gap-1.5">
+          <span className="text-primary mt-0.5">●</span>
+          <span><span className="text-foreground font-medium">Dedicated calendar</span> — lets BoardGameHub create and manage its own "BoardGame Hub" calendar on your Google account. The app never reads or writes any other calendar.</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+);
 
 export const AuthPage = () => {
   const [searchParams] = useSearchParams();
@@ -15,7 +69,8 @@ export const AuthPage = () => {
   const [activeTab, setActiveTab] = useState(defaultTab);
   
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden flex">
+    <div className="min-h-screen bg-background relative overflow-hidden flex flex-col">
+      <div className="flex flex-1">
       {/* Left side - Image */}
       <div className="hidden lg:flex lg:w-1/2 relative">
         <div className="absolute inset-0">
@@ -70,19 +125,43 @@ export const AuthPage = () => {
                   <LoginForm />
                 </TabsContent>
                 <TabsContent value="register">
-                  <RegisterForm />
+                  {ENABLE_REGISTRATION ? <RegisterForm /> : <RegistrationClosed />}
                 </TabsContent>
               </Tabs>
             </CardContent>
           </Card>
         </div>
       </div>
+      </div>{/* end two-column flex */}
+      <AppFooter />
     </div>
   );
 };
 
+const RegistrationClosed = () => (
+  <div className="text-center space-y-4 py-6">
+    <div className="flex justify-center">
+      <Dice6 className="h-12 w-12 text-primary opacity-60" />
+    </div>
+    <h3 className="text-lg font-semibold text-foreground">We're in Beta</h3>
+    <p className="text-sm text-muted-foreground leading-relaxed">
+      BoardGame Hub is currently in closed beta. Public registration is not open yet.
+    </p>
+    <p className="text-sm text-muted-foreground leading-relaxed">
+      Interested in joining? Send us an email and we'll add you to the list.
+    </p>
+    <a
+      href="mailto:kantotaster@gmail.com"
+      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/30 text-primary text-sm font-medium hover:bg-primary/20 transition-colors"
+    >
+      <Mail className="h-4 w-4" />
+      kantotaster@gmail.com
+    </a>
+  </div>
+);
+
 const LoginForm = () => {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -92,7 +171,7 @@ const LoginForm = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      await login(email, password);
+      await login(identifier, password);
       toast.success('Welcome back!');
       navigate('/dashboard');
     } catch (error) {
@@ -105,17 +184,18 @@ const LoginForm = () => {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="identifier">Email or Nickname</Label>
         <div className="relative">
-          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            id="email"
-            type="email"
-            placeholder="name@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            id="identifier"
+            type="text"
+            placeholder="name@example.com or nickname"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
             className="pl-10"
             required
+            autoComplete="username"
             data-testid="login-email-input"
           />
         </div>
@@ -136,14 +216,16 @@ const LoginForm = () => {
           />
         </div>
       </div>
-      <Button 
-        type="submit" 
+      <Button
+        type="submit"
         className="w-full rounded-full bg-primary hover:bg-primary/90 btn-hover"
         disabled={loading}
         data-testid="login-submit-btn"
       >
         {loading ? 'Signing in...' : 'Sign In'}
       </Button>
+      <GoogleDivider />
+      <GoogleButton label="Continue with Google" />
     </form>
   );
 };
@@ -152,8 +234,9 @@ const RegisterForm = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  // const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [registered, setRegistered] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
 
@@ -161,15 +244,35 @@ const RegisterForm = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      await register(email, password, nickname, displayName);
+      await register(email, password, nickname);
       toast.success('Account created successfully!');
-      navigate('/dashboard');
+      //navigate('/dashboard');
+      setRegistered(true);
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Registration failed');
     } finally {
       setLoading(false);
     }
   };
+
+  
+  if (registered) {
+    return (
+      <div className="text-center space-y-4 py-4">
+        <div className="flex justify-center">
+          <Mail className="h-12 w-12 text-primary" />
+        </div>
+        <h3 className="text-lg font-semibold">Check your email!</h3>
+        <p className="text-sm text-muted-foreground">
+          We've sent a verification link to <span className="font-medium text-foreground">{email}</span>.
+          Click the link in the email to activate your account.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Didn't receive it? Check your spam folder.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -206,21 +309,6 @@ const RegisterForm = () => {
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="displayName">Display Name (optional)</Label>
-        <div className="relative">
-          <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            id="displayName"
-            type="text"
-            placeholder="John Doe"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="pl-10"
-            data-testid="register-displayname-input"
-          />
-        </div>
-      </div>
-      <div className="space-y-2">
         <Label htmlFor="reg-password">Password</Label>
         <div className="relative">
           <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -237,14 +325,16 @@ const RegisterForm = () => {
           />
         </div>
       </div>
-      <Button 
-        type="submit" 
+      <Button
+        type="submit"
         className="w-full rounded-full bg-primary hover:bg-primary/90 btn-hover"
         disabled={loading}
         data-testid="register-submit-btn"
       >
         {loading ? 'Creating account...' : 'Create Account'}
       </Button>
+      <GoogleDivider />
+      <GoogleButton label="Sign up with Google" />
     </form>
   );
 };

@@ -1,0 +1,412 @@
+from typing import List
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from app.helpers.helper_user_service import get_current_user
+from app.helpers.helper_service import generate_uuid, now_iso
+from app.models.playgroup import (
+    PlayGroupCreateRequest,
+    PlayGroupInvitationResponse,
+    PlayGroupMemberColorUpdate,
+    PlayGroupResponse,
+    PlayGroupUpdate,
+)
+
+from app.dependencies import (
+    get_playgroups_repository,
+    get_user_repository,
+    get_notifications_repository,
+)
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.repositories.abstractions.user_repository import UserRepository
+from app.repositories.abstractions.notifications_repository import NotificationsRepository
+from app.models.user import UserResponse
+from app.repositories.models.playgroup_repo import (
+    NewPlayGroupDb,
+    PlayGroupInvitationDb,
+    UpdatePlayGroupDb,
+    PlayGroupMemberDb,
+    PlayGroupMemberRole,
+)
+from app.repositories.models.notification_repo import (
+    NewNotificationDb,
+    NotificationDataDb,
+    NotificationType,
+)
+from app.services.email_services import EmailService
+
+playgroups_router = APIRouter(prefix="/playgroups", tags=["playgroups"])
+
+# ==================== PLAYGROUP ENDPOINTS ====================
+
+
+@playgroups_router.post("/", response_model=PlayGroupResponse)
+async def create_playgroup(
+    data: PlayGroupCreateRequest,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    playgroup_id = generate_uuid()
+    current_user_id = current_user.id
+
+    current_user_member = PlayGroupMemberDb(
+        user_id=current_user_id,
+        role=PlayGroupMemberRole.ROLE_ADMIN,
+        joined_at=now_iso(),
+        preferred_color=current_user.preferred_color,
+    )
+
+    new_group = NewPlayGroupDb(
+        id=playgroup_id,
+        name=data.name,
+        members=[current_user_member],
+        created_by=current_user_id,
+        created_at=now_iso(),
+        invitations=[],
+    )
+
+    await playgroups_repo.create(new_group)
+
+    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    if playgroup is None:
+        # todo: pay attention here because it could be very problematic. Log and raise another exception maybe?
+        raise HTTPException(404, "PlayGroup not found")
+
+    return PlayGroupResponse.model_validate(playgroup)
+
+
+@playgroups_router.get("/", response_model=List[PlayGroupResponse])
+async def get_playgroups(
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    playgroups = await playgroups_repo.get_user_playgroups(current_user.id, 100)
+
+    return [PlayGroupResponse.model_validate(playgroup) for playgroup in playgroups]
+
+
+@playgroups_router.get("/{group_id}", response_model=PlayGroupResponse)
+async def get_playgroup(
+    group_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    current_user_id = current_user.id
+    group_id_uuid = group_id#uuid.UUID(group_id)
+
+    playgroup = await playgroups_repo.get_by_id(group_id_uuid)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+    if not any(member.user_id == current_user_id for member in playgroup.members):
+        raise HTTPException(status_code=403, detail="Not a member of this group")
+    return PlayGroupResponse.model_validate(playgroup)
+
+
+@playgroups_router.patch("/{playgroup_id}", response_model=PlayGroupResponse)
+async def update_playgroup(
+    playgroup_id: uuid.UUID,
+    data: PlayGroupUpdate,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+
+    member = next((m for m in playgroup.members if m.user_id == current_user_id), None)
+    if not member or member.role != PlayGroupMemberRole.ROLE_ADMIN:
+        raise HTTPException(status_code=403, detail="Only admins can update the group")
+
+    update_data = data.model_dump()
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No fields to update")
+
+    update_data_db = UpdatePlayGroupDb.model_validate(update_data)
+    if update_data:
+        await playgroups_repo.update(playgroup_id, update_data_db)
+
+    updated_playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    return PlayGroupResponse.model_validate(updated_playgroup)
+
+
+@playgroups_router.post(
+    "/{group_id}/invitations", response_model=PlayGroupInvitationResponse
+)
+async def create_invitation(
+    group_id: str,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    playgroup_id = uuid.UUID(group_id)
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+
+    member = next((m for m in playgroup.members if m.user_id == current_user_id), None)
+    if not member or member.role != PlayGroupMemberRole.ROLE_ADMIN:
+        raise HTTPException(
+            status_code=403, detail="Only admins can create invitations"
+        )
+
+    invitation_id = generate_uuid()
+    invitation_code = str(uuid.uuid4())[:8].upper()
+
+    invitation_db = PlayGroupInvitationDb(
+        id=invitation_id,
+        code=invitation_code,
+        created_by=current_user_id,
+        created_at=now_iso(),
+        used=False,
+        used_by=None,
+    )
+
+    await playgroups_repo.add_invitation(playgroup_id, invitation_db)
+
+    return PlayGroupInvitationResponse.model_validate(invitation_db)
+
+
+@playgroups_router.post("/join/{invite_code}")
+async def join_playgroup(
+    invite_code: str,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_invite_code(invite_code)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="Invalid or expired invitation")
+
+    if any(m.user_id == current_user_id for m in playgroup.members):
+        raise HTTPException(
+            status_code=400, detail="Already a member of this PlayGroup"
+        )
+
+    new_member = PlayGroupMemberDb(
+        user_id=current_user_id,
+        role=PlayGroupMemberRole.ROLE_MEMBER,
+        joined_at=now_iso(),
+        preferred_color=current_user.preferred_color,
+    )
+    await playgroups_repo.add_playgroups_member(
+        playgroup.id, invite_code, new_member, current_user_id
+    )
+
+    updated = await playgroups_repo.get_by_id(playgroup.id)
+
+    return PlayGroupResponse.model_validate(updated)
+
+
+@playgroups_router.delete("/{group_id}/members/{user_id}")
+async def remove_member(
+    group_id: str,
+    user_id: str,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    playgroup_id = uuid.UUID(group_id)
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+
+    current_member = next(
+        (m for m in playgroup.members if m.user_id == current_user_id), None
+    )
+    if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
+        raise HTTPException(status_code=403, detail="Only admins can remove members")
+
+    if user_id == current_user_id:
+        raise HTTPException(status_code=400, detail="Cannot remove yourself")
+
+    await playgroups_repo.remove_playgroups_member(playgroup_id, current_user_id)
+    return {"message": "Member removed"}
+
+
+@playgroups_router.patch("/{group_id}/members/me/color", response_model=PlayGroupResponse)
+async def update_my_color(
+    group_id: uuid.UUID,
+    data: PlayGroupMemberColorUpdate,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(group_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+    if not any(m.user_id == current_user_id for m in playgroup.members):
+        raise HTTPException(status_code=403, detail="Not a member of this group")
+
+    await playgroups_repo.update_member_color(group_id, current_user_id, data.preferred_color)
+
+    updated = await playgroups_repo.get_by_id(group_id)
+    return PlayGroupResponse.model_validate(updated)
+
+
+@playgroups_router.patch("/{group_id}/members/{user_id}/promote")
+async def promote_member(
+    group_id: uuid.UUID,
+    user_id: uuid.UUID,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+):
+    playgroup_id = group_id
+    current_user_id = current_user.id
+
+    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+
+    current_member = next(
+        (m for m in playgroup.members if m.user_id == current_user_id), None
+    )
+    if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
+        raise HTTPException(status_code=403, detail="Only admins can promote members")
+
+    await playgroups_repo.promote_admin_playgroups_member(playgroup_id, user_id)
+
+    # todo: replace with an hardly typed model
+    return {"message": "Member promoted to admin"}
+
+
+# ==================== DIRECT INVITE ====================
+
+class DirectInviteRequest(BaseModel):
+    identifier: str  # nickname or email
+
+
+class InviteResponseRequest(BaseModel):
+    notification_id: str
+    accepted: bool
+
+
+@playgroups_router.post("/{group_id}/direct-invite")
+async def direct_invite(
+    group_id: str,
+    body: DirectInviteRequest,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
+):
+    playgroup_id = uuid.UUID(group_id)
+    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="Group not found")
+
+    current_member = next((m for m in playgroup.members if m.user_id == current_user.id), None)
+    if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
+        raise HTTPException(status_code=403, detail="Only admins can invite members")
+
+    # Lookup target user — silent fail if not found
+    identifier = body.identifier.strip()
+    target = (
+        await users_repo.get_by_email(identifier)
+        if "@" in identifier
+        else await users_repo.get_by_nickname(identifier)
+    )
+    if not target or any(m.user_id == target.id for m in playgroup.members):
+        return {"message": "Invite sent!"}
+
+    # Create in-app notification for the target user
+    await notifications_repo.create_new_notification(NewNotificationDb(
+        id=generate_uuid(),
+        user_id=target.id,
+        notification_type=NotificationType.GROUP_INVITE,
+        title="Group Invitation",
+        message=f"{current_user.nickname} invited you to join {playgroup.name}",
+        data=NotificationDataDb(
+            group_id=playgroup_id,
+            invited_by_user_id=current_user.id,
+        ),
+    ))
+
+    # Send email if the target has email notifications enabled
+    if target.notification_settings and target.notification_settings.email_enabled:
+        try:
+            EmailService().send_group_invite_email(
+                to=target.email,
+                group_name=playgroup.name,
+                invited_by=current_user.nickname,
+            )
+        except Exception:
+            pass  # email failure must not block the request
+
+    return {"message": "Invite sent!"}
+
+
+@playgroups_router.post("/{group_id}/invite-response")
+async def invite_response(
+    group_id: str,
+    body: InviteResponseRequest,
+    current_user: UserResponse = Depends(get_current_user),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
+):
+    playgroup_id = uuid.UUID(group_id)
+    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    if not playgroup:
+        raise HTTPException(status_code=404, detail="Group not found")
+
+    if body.accepted:
+        if not any(m.user_id == current_user.id for m in playgroup.members):
+            await playgroups_repo.add_member_direct(
+                playgroup_id,
+                PlayGroupMemberDb(
+                    user_id=current_user.id,
+                    role=PlayGroupMemberRole.ROLE_MEMBER,
+                    joined_at=now_iso(),
+                    preferred_color=current_user.preferred_color,
+                ),
+            )
+
+    # Mark the original invite notification as read
+    await notifications_repo.mark_notification_read(
+        uuid.UUID(body.notification_id), current_user.id
+    )
+
+    # Notify the admin who sent the invite
+    # Fetch the updated group to find invited_by from the notification data
+    # We resolve the inviter from the notification — look it up via the notifications list
+    # For simplicity, the inviter user_id was stored in the notification data;
+    # we re-read the notification to get it. Since mark_notification_read already updated it,
+    # we rely on the group creator/admin list to find the right person.
+    # Best approach: re-query the stored notification before marking read — but since we
+    # don't have a get_by_id on notifications, we pass invited_by_user_id via body.
+    # Instead, we'll find the admin who sent the invite from playgroup members (all admins get notified).
+    action = "accepted" if body.accepted else "declined"
+    action_title = "Invite Accepted" if body.accepted else "Invite Declined"
+
+    admins = [m for m in playgroup.members if m.role == PlayGroupMemberRole.ROLE_ADMIN]
+    for admin in admins:
+        await notifications_repo.create_new_notification(NewNotificationDb(
+            id=generate_uuid(),
+            user_id=admin.user_id,
+            notification_type=NotificationType.GROUP_INVITE_RESPONSE,
+            title=action_title,
+            message=f"{current_user.nickname} {action} the invitation to join {playgroup.name}",
+            data=NotificationDataDb(group_id=playgroup_id),
+        ))
+
+        # Send email to admin if enabled
+        admin_user = await users_repo.get_by_id(admin.user_id)
+        if admin_user and admin_user.notification_settings and admin_user.notification_settings.email_enabled:
+            try:
+                EmailService().send_group_invite_response_email(
+                    to=admin_user.email,
+                    invitee_nickname=current_user.nickname,
+                    group_name=playgroup.name,
+                    accepted=body.accepted,
+                )
+            except Exception:
+                pass
+
+    return {"message": "Response recorded"}

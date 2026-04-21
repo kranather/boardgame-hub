@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Users, Calendar, Dice6, ArrowRight } from 'lucide-react';
+import { AppFooter } from '../components/AppFooter';
 
 export const LandingPage = () => {
   return (
@@ -69,17 +70,6 @@ export const LandingPage = () => {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="absolute -bottom-6 -left-6 bg-card border border-border rounded-xl p-4 shadow-lg">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
-                    <Users className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Active Groups</p>
-                    <p className="text-2xl font-bold text-primary">1,247</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -137,18 +127,7 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="relative z-10 border-t border-border py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Dice6 className="h-6 w-6 text-primary" />
-            <span className="font-semibold text-foreground">BoardGame Hub</span>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            © 2025 BoardGame Hub. All rights reserved.
-          </p>
-        </div>
-      </footer>
+      <AppFooter className="relative z-10" />
     </div>
   );
 };

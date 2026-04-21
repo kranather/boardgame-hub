@@ -1,0 +1,179 @@
+import uuid
+from typing import List
+
+from sqlalchemy import select
+from sqlalchemy.orm.attributes import flag_modified
+
+from app.db import get_db_session
+from app.orm_models.playgroup import PlayGroupTable
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.repositories.models.playgroup_repo import (
+    NewPlayGroupDb,
+    PlayGroupDb,
+    PlayGroupInvitationDb,
+    PlayGroupMemberDb,
+    PlayGroupMemberRole,
+    UpdatePlayGroupDb,
+)
+
+
+def _orm_to_pydantic(row: PlayGroupTable) -> PlayGroupDb:
+    """Convert a SQLAlchemy ORM row to the Pydantic PlayGroupDb model."""
+    return PlayGroupDb.model_validate(row, from_attributes=True)
+
+
+async def _get_or_404(session, playgroup_id: uuid.UUID) -> PlayGroupTable:
+    """Fetch a playgroup row by id, raising ValueError if not found."""
+    row = await session.get(PlayGroupTable, playgroup_id)
+    if not row:
+        raise ValueError(f"PlayGroup {playgroup_id} not found.")
+    return row
+
+
+class PostgresPlaygroupRepository(PlaygroupRepository):
+
+    # ------------------------------------------------------------------
+    # Read
+    # ------------------------------------------------------------------
+
+    async def get_by_id(self, playgroup_id: uuid.UUID) -> PlayGroupDb | None:
+        async with get_db_session() as session:
+            row = await session.get(PlayGroupTable, playgroup_id)
+        return _orm_to_pydantic(row) if row else None
+
+    async def get_by_invite_code(self, invite_code: str) -> PlayGroupDb | None:
+        # JSONB containment: find a group that has an invitation with this code
+        # that has not been used yet
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(PlayGroupTable).where(
+                    PlayGroupTable.invitations.contains(
+                        [{"code": invite_code, "used": False}]
+                    )
+                )
+            )
+            row = result.scalar_one_or_none()
+        return _orm_to_pydantic(row) if row else None
+
+    async def get_user_playgroups(self, user_id: uuid.UUID, limit: int) -> List[PlayGroupDb]:
+        user_id_str = str(user_id)
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(PlayGroupTable)
+                .where(
+                    PlayGroupTable.members.contains([{"user_id": user_id_str}])
+                )
+                .limit(limit)
+            )
+            rows = result.scalars().all()
+        return [_orm_to_pydantic(row) for row in rows]
+
+    # ------------------------------------------------------------------
+    # Write
+    # ------------------------------------------------------------------
+
+    async def create(self, group: NewPlayGroupDb) -> None:
+        async with get_db_session() as session:
+            row = PlayGroupTable(
+                id=group.id,
+                name=group.name,
+                created_by=group.created_by,
+                created_at=group.created_at,
+                members=[m.model_dump(mode="json") for m in group.members],
+                invitations=[i.model_dump(mode="json") for i in group.invitations],
+            )
+            session.add(row)
+
+    async def update(self, group_id: uuid.UUID, update_data: UpdatePlayGroupDb) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            row.name = update_data.name
+
+    # ------------------------------------------------------------------
+    # Nested JSONB mutations
+    # ------------------------------------------------------------------
+
+    async def add_invitation(
+        self, group_id: uuid.UUID, invitation: PlayGroupInvitationDb
+    ) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            row.invitations.append(invitation.model_dump(mode="json"))
+            flag_modified(row, "invitations")
+
+    async def add_playgroups_member(
+        self,
+        group_id: uuid.UUID,
+        invite_code: str,
+        member: PlayGroupMemberDb,
+        added_by_user_id: uuid.UUID,
+    ) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+
+            # Mark the invitation as used
+            invitation_found = False
+            for invitation in row.invitations:
+                if invitation["code"] == invite_code and not invitation["used"]:
+                    invitation["used"] = True
+                    invitation["used_by"] = str(added_by_user_id)
+                    invitation_found = True
+                    break
+
+            if not invitation_found:
+                raise ValueError(f"Invite code '{invite_code}' not found or already used.")
+
+            # Add the new member
+            row.members.append(member.model_dump(mode="json"))
+
+            flag_modified(row, "invitations")
+            flag_modified(row, "members")
+
+    async def add_member_direct(self, group_id: uuid.UUID, member: PlayGroupMemberDb) -> None:
+        from sqlalchemy.orm.attributes import flag_modified
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            row.members.append(member.model_dump(mode="json"))
+            flag_modified(row, "members")
+
+    async def remove_playgroups_member(
+        self, group_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            user_id_str = str(user_id)
+            row.members = [m for m in row.members if m["user_id"] != user_id_str]
+            flag_modified(row, "members")
+
+    async def promote_admin_playgroups_member(
+        self, group_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            user_id_str = str(user_id)
+
+            promoted = False
+            for member in row.members:
+                if member["user_id"] == user_id_str:
+                    member["role"] = PlayGroupMemberRole.ROLE_ADMIN.value
+                    promoted = True
+                    break
+
+            if not promoted:
+                raise ValueError(f"User {user_id} is not a member of group {group_id}.")
+
+            flag_modified(row, "members")
+
+    async def update_member_color(
+        self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
+    ) -> None:
+        async with get_db_session() as session:
+            row = await _get_or_404(session, group_id)
+            user_id_str = str(user_id)
+
+            for member in row.members:
+                if member["user_id"] == user_id_str:
+                    member["preferred_color"] = preferred_color
+                    break
+
+            flag_modified(row, "members")

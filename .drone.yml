@@ -1,0 +1,211 @@
+kind: pipeline
+type: docker
+name: backend-ci
+
+volumes:
+  - name: deploy_artifacts
+    temp: {}
+
+trigger:
+  branch:
+    - development
+  event:
+    - custom
+  
+
+steps:
+  - name: backend-ci
+    image: python:3.12.3
+
+    volumes:
+      - name: deploy_artifacts
+        path: /deploy
+    environment:
+      VENV_PATH: venv
+      DB_APP_USER: boardgame_hub_app_testing
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
+      DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      DB_MIGRATIONS_PASSWORD_TESTING:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
+      DB_SERVER: 192.168.1.106
+      DB_PORT: 5432
+      DB_NAME: boardgame_hub_testing
+    commands:
+      - cd backend
+      - python -m venv "$VENV_PATH"
+      - $VENV_PATH/bin/pip install --upgrade pip
+      - $VENV_PATH/bin/pip install -r requirements.txt
+      - $VENV_PATH/bin/python -m compileall -b -f .
+      - find . -name "*.pyc" -not -path "./$(basename $VENV_PATH)/*" -exec cp --parents {} /deploy \;
+      - find . -name "requirements.txt" -not -path "./$(basename $VENV_PATH)/*" -exec cp --parents {} /deploy \;
+      - |
+          cat <<EOF > .env
+          DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_MIGRATIONS_PASSWORD_TESTING@$DB_SERVER:$DB_PORT/$DB_NAME
+          DATABASE_URL_APP=postgresql+asyncpg://$DB_APP_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+          EOF
+      - $VENV_PATH/bin/alembic upgrade head
+      - ls /deploy
+
+  - name: backend-cd
+    image: debian:12
+
+    depends_on:
+      - backend-ci   # ← questo assicura che parta solo dopo
+    volumes:
+      - name: deploy_artifacts
+        path: /deploy
+    environment:
+      SERVER: 192.168.1.104
+      USERNAME: boardgame
+      CORS_ORIGINS: http://192.168.1.104:3001,https://boardgamehub.kranather.eu
+      DEPLOY_FOLDER: /opt/boardgame-hub/backend/
+      SSH_KEY: 
+        from_secret: SSH_KEY_DEPLOY_STAGING
+      BGG_TOKEN:
+        from_secret: BGG_TOKEN
+      JWT_SECRET:
+        from_secret: JWT_SECRET
+      DB_NAME: boardgame_hub_testing
+      DB_SERVER: 192.168.1.106
+      DB_PORT: 5432
+      #DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      #DB_MIGRATIONS_PASSWORD:
+      #  from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
+      DB_APP_USER: boardgame_hub_app_testing
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
+      EMAIL_API_TOKEN:
+        from_secret: EMAIL_API_TOKEN
+      EMAIL_CONTACT_ADDRESS: noreply@mail.kranather.eu
+      HAVE_I_BEEN_PWND_URL: https://api.pwnedpasswords.com
+      GOOGLE_CLIENT_ID:
+        from_secret: GOOGLE_CLIENT_ID_TESTING
+      GOOGLE_CLIENT_SECRET:
+        from_secret: GOOGLE_CLIENT_SECRET_TESTING
+      GOOGLE_REDIRECT_URI: https://api.kranather.eu/api/auth/google/callback
+      COOKIE_DOMAIN: .kranather.eu
+      TOKEN_ENCRYPTION_KEY:
+        from_secret: TOKEN_ENCRYPTION_KEY_COLL
+    commands:
+        - apt-get update && apt-get install -y --no-install-recommends bash openssh-client rsync
+        - mkdir -p ~/.ssh
+        - echo "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+        - chmod 600 ~/.ssh/id_rsa
+        - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
+        - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER"
+        - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
+        #DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_MIGRATIONS_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+        - |
+          cat <<EOF > /deploy/.env
+          ENVIRONMENT=testing
+          JWT_SECRET=$JWT_SECRET
+          CORS_ORIGINS=$CORS_ORIGINS
+          BGG_API_TOKEN=$BGG_TOKEN
+          DATABASE_URL_APP=postgresql+asyncpg://$DB_APP_USER:$DB_APP_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
+          
+          COOKIE_DOMAIN=$COOKIE_DOMAIN
+          EMAIL_API_TOKEN=$EMAIL_API_TOKEN
+          APP_URL=https://boardgamehub.kranather.eu
+          API_URL=https://api.kranather.eu
+          SENDER_EMAIL_FROM = $EMAIL_CONTACT_ADDRESS
+          TOKEN_EXPIRY_HOURS = 24
+          LOGIN_REDIRECT_URL = "/login"
+          HAVEIBEENPWNED_URL ="$HAVE_I_BEEN_PWND_URL"
+          GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
+          GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
+          GOOGLE_REDIRECT_URI=$GOOGLE_REDIRECT_URI
+          TOKEN_ENCRYPTION_KEY=$TOKEN_ENCRYPTION_KEY
+
+          DEADLINE_SCHEDULER_DISABLED=0
+          DEADLINE_SCHEDULER_INTERVAL_SECONDS=600
+          EOF
+        - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
+        #- alembic upgrade head
+        - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
+
+---
+
+kind: pipeline
+type: docker
+name: react-cicd
+
+volumes:
+  - name: artifacts
+    temp: {}
+  
+trigger:
+  branch:
+    - development
+  event:
+    - custom
+
+steps:
+  # 1. BUILD
+  - name: build-react
+    image: node:22.22
+
+    volumes:
+      - name: artifacts
+        path: /artifacts
+
+    environment:
+      CI: false
+      DISABLE_ESLINT_PLUGIN: true
+      
+    commands:
+      - cd frontend
+      # .env file
+      - |
+          cat <<EOF > .env
+          REACT_APP_BACKEND_URL=https://api.kranather.eu
+          REACT_APP_IMPORT_POLL_INTERVAL_MS=3000
+          REACT_APP_ENABLE_REGISTRATION=false
+          REACT_APP_ENV=testing
+          EOF
+      - yarn install --frozen-lockfile
+      - yarn build
+
+      # rileva automaticamente build o dist
+      - |
+        if [ -d "build" ]; then
+          cp -r build/. /artifacts/
+        elif [ -d "dist" ]; then
+          cp -r dist/. /artifacts/
+        else
+          echo "Nessuna build trovata"
+          exit 1
+        fi
+
+  # 2. DEPLOY
+  - name: deploy
+    image: debian:12
+
+    depends_on:
+      - build-react
+
+    volumes:
+      - name: artifacts
+        path: /artifacts
+    
+    environment:
+      SERVER: 192.168.1.104
+      USERNAME: boardgame
+      SSH_KEY: 
+        from_secret: SSH_KEY_DEPLOY_STAGING
+      DEPLOY_FOLDER: /opt/boardgame-hub/frontend/
+
+    commands:
+      # tool necessari
+      - apt-get update
+      - apt-get install -y openssh-client rsync ca-certificates
+
+      # ssh setup
+      - mkdir -p ~/.ssh
+      - echo "$SSH_KEY" > ~/.ssh/id_rsa
+      - chmod 600 ~/.ssh/id_rsa
+      - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
+
+      # deploy file statici
+      - rsync -avz --delete /artifacts/ $USERNAME@$SERVER:$DEPLOY_FOLDER
+      - cat cicd/frontend.sh | ssh $USERNAME@$SERVER 'bash -s'

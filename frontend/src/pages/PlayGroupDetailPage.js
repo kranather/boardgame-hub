@@ -6,12 +6,18 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Calendar, Plus } from 'lucide-react';
-import { format } from 'date-fns';
+import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, Palette, UserPlus } from 'lucide-react';
+import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
+
+const PRESET_COLORS = [
+  '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
+  '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
+];
 
 export const PlayGroupDetailPage = () => {
   const { groupId } = useParams();
@@ -25,6 +31,9 @@ export const PlayGroupDetailPage = () => {
   const [newInviteCode, setNewInviteCode] = useState('');
   const [editingName, setEditingName] = useState(false);
   const [newName, setNewName] = useState('');
+  const [colorPickerOpen, setColorPickerOpen] = useState(false);
+  const [directInviteIdentifier, setDirectInviteIdentifier] = useState('');
+  const [directInviteSending, setDirectInviteSending] = useState(false);
 
   const fetchGroup = async () => {
     try {
@@ -35,7 +44,7 @@ export const PlayGroupDetailPage = () => {
       setGroup(groupRes.data);
       setNewName(groupRes.data.name);
       setSessions(sessionsRes.data);
-      
+
       // Fetch member details
       const memberDetails = await Promise.all(
         groupRes.data.members.map(async (m) => {
@@ -58,6 +67,7 @@ export const PlayGroupDetailPage = () => {
 
   useEffect(() => {
     fetchGroup();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, api]);
 
   const isAdmin = members.find(m => m.user_id === user?.id)?.role === 'admin';
@@ -112,6 +122,32 @@ export const PlayGroupDetailPage = () => {
     }
   };
 
+  const handleDirectInvite = async () => {
+    if (!directInviteIdentifier.trim()) return;
+    setDirectInviteSending(true);
+    try {
+      await api().post(`/playgroups/${groupId}/direct-invite`, {
+        identifier: directInviteIdentifier.trim(),
+      });
+      setDirectInviteIdentifier('');
+      toast.success('Invite sent!');
+    } catch (error) {
+      toast.error('Failed to send invite');
+    } finally {
+      setDirectInviteSending(false);
+    }
+  };
+
+  const handleUpdateMyColor = async (color) => {
+    try {
+      await api().patch(`/playgroups/${groupId}/members/me/color`, { preferred_color: color });
+      setColorPickerOpen(false);
+      fetchGroup();
+    } catch (error) {
+      toast.error('Failed to update color');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -122,63 +158,57 @@ export const PlayGroupDetailPage = () => {
 
   if (!group) return null;
 
+  const activeSessions = sessions.filter(s =>
+    s.status === 'proposed' ||
+    s.status === 'voting' ||
+    s.status === 'tie_break' ||
+    (s.status === 'closed' && !isSessionPast(s))
+  );
+  const closedSessions = sessions.filter(s => s.status === 'closed' && isSessionPast(s));
+  const cancelledSessions = sessions.filter(s => s.status === 'cancelled');
+
   return (
-    <div className="space-y-8 animate-fade-in" data-testid="playgroup-detail">
+    <div className="space-y-8 animate-fade-in overflow-x-hidden" data-testid="playgroup-detail">
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-4">
-          <Button 
-            variant="ghost" 
+      <div className="space-y-3">
+        <div className="flex items-center gap-4 min-w-0">
+          <Button
+            variant="ghost"
             size="icon"
             onClick={() => navigate('/groups')}
-            className="rounded-full"
+            className="rounded-full shrink-0"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div>
+          <div className="min-w-0 flex-1">
             {editingName ? (
-              <div className="flex items-center gap-2">
-                <Input
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleUpdateName()}
-                  onBlur={handleUpdateName}
-                  className="text-2xl font-bold h-auto py-1"
-                  autoFocus
-                />
-              </div>
+              <Input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleUpdateName()}
+                onBlur={handleUpdateName}
+                className="text-2xl font-bold h-auto py-1"
+                autoFocus
+              />
             ) : (
-              <h1 
-                className={`text-3xl font-bold text-foreground ${isAdmin ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
+              <h1
+                className={`text-3xl font-bold text-foreground truncate ${isAdmin ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
                 onClick={() => isAdmin && setEditingName(true)}
               >
                 {group.name}
               </h1>
             )}
-            <p className="text-muted-foreground mt-1">
-              Created {format(new Date(group.created_at), 'MMMM d, yyyy')}
-            </p>
           </div>
         </div>
-        {isAdmin && (
-          <div className="flex gap-3">
-            <Button 
-              variant="outline" 
-              className="rounded-full gap-2"
-              onClick={handleCreateInvite}
-              data-testid="create-invite-btn"
-            >
-              <Link2 className="h-4 w-4" /> Invite
-            </Button>
-            <Button 
-              className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
-              onClick={() => navigate(`/sessions/create?group=${groupId}`)}
-              data-testid="create-session-from-group-btn"
-            >
-              <Plus className="h-4 w-4" /> New Session
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
+            onClick={() => navigate(`/sessions/create?group=${groupId}`)}
+            data-testid="create-session-from-group-btn"
+          >
+            <Plus className="h-4 w-4" /> New Session
+          </Button>
+        </div>
       </div>
 
       {/* Invite Dialog */}
@@ -209,142 +239,207 @@ export const PlayGroupDetailPage = () => {
         </DialogContent>
       </Dialog>
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Members Section */}
-        <div className="lg:col-span-2">
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle className="text-xl flex items-center gap-2">
-                <Users className="h-5 w-5" /> Members ({members.length})
-              </CardTitle>
-              <CardDescription>People in this group</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {members.map((member) => (
-                  <div 
-                    key={member.user_id}
-                    className="flex items-center justify-between p-3 rounded-lg bg-secondary/50"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
-                        <span className="text-sm font-medium text-primary">
-                          {(member.display_name || member.nickname || '?')[0].toUpperCase()}
-                        </span>
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-medium text-foreground">
-                            {member.display_name || member.nickname}
-                          </p>
-                          {member.role === 'admin' && (
-                            <Badge variant="secondary" className="gap-1">
-                              <Shield className="h-3 w-3" /> Admin
-                            </Badge>
-                          )}
-                          {member.user_id === user?.id && (
-                            <Badge variant="outline">You</Badge>
-                          )}
-                        </div>
-                        <p className="text-sm text-muted-foreground">@{member.nickname}</p>
-                      </div>
-                    </div>
-                    {isAdmin && member.user_id !== user?.id && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="rounded-full">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {member.role !== 'admin' && (
-                            <DropdownMenuItem onClick={() => handlePromoteMember(member.user_id)}>
-                              <Shield className="h-4 w-4 mr-2" /> Promote to Admin
-                            </DropdownMenuItem>
-                          )}
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive">
-                                <UserMinus className="h-4 w-4 mr-2" /> Remove Member
-                              </DropdownMenuItem>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Remove Member</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to remove {member.display_name || member.nickname} from the group?
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleRemoveMember(member.user_id)}>
-                                  Remove
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      {/* Sessions: tabs by status, each with calendar + list */}
+      <Tabs defaultValue="active">
+        <TabsList>
+          <TabsTrigger value="active" data-testid="group-active-tab">
+            Active ({activeSessions.length})
+          </TabsTrigger>
+          <TabsTrigger value="closed" data-testid="group-closed-tab">
+            Completed ({closedSessions.length})
+          </TabsTrigger>
+          <TabsTrigger value="cancelled" data-testid="group-cancelled-tab">
+            Cancelled ({cancelledSessions.length})
+          </TabsTrigger>
+        </TabsList>
 
-        {/* Sessions Section */}
-        <div>
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Calendar className="h-5 w-5" /> Sessions
-              </CardTitle>
-              <CardDescription>Game sessions in this group</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {sessions.length === 0 ? (
-                <div className="text-center py-6">
-                  <Calendar className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm text-muted-foreground">No sessions yet</p>
-                  <Button 
-                    className="mt-3 rounded-full" 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => navigate(`/sessions/create?group=${groupId}`)}
-                  >
-                    Create Session
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {sessions.slice(0, 10).map((session) => (
+        <TabsContent value="active" className="mt-6">
+          <SessionsCalendarView
+            sessions={activeSessions}
+            groups={[group]}
+            emptyTitle="No Active Sessions"
+            emptyDescription="Create a new session for this group."
+            createHref={`/sessions/create?group=${groupId}`}
+          />
+        </TabsContent>
+
+        <TabsContent value="closed" className="mt-6">
+          <SessionsCalendarView
+            sessions={closedSessions}
+            groups={[group]}
+            emptyTitle="No Completed Sessions"
+            emptyDescription="Past sessions of this group will appear here."
+            createHref={`/sessions/create?group=${groupId}`}
+          />
+        </TabsContent>
+
+        <TabsContent value="cancelled" className="mt-6">
+          <SessionsCalendarView
+            sessions={cancelledSessions}
+            groups={[group]}
+            emptyTitle="No Cancelled Sessions"
+            emptyDescription="Cancelled sessions of this group will appear here."
+            createHref={`/sessions/create?group=${groupId}`}
+          />
+        </TabsContent>
+      </Tabs>
+
+      {/* Members */}
+      <Card className="bg-card border-border">
+        <CardHeader>
+          <CardTitle className="text-xl flex items-center gap-2">
+            <Users className="h-5 w-5" /> Members ({members.length})
+          </CardTitle>
+          <CardDescription>People in this group</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            {members.map((member) => {
+              const isMe = member.user_id === user?.id;
+              const memberColor = member.preferred_color || 'hsl(var(--primary) / 0.2)';
+              return (
+              <div
+                key={member.user_id}
+                className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 min-w-0"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  {member.avatar_url ? (
                     <div
-                      key={session.id}
-                      className="p-3 rounded-lg bg-secondary/50 hover:bg-secondary cursor-pointer transition-colors"
-                      onClick={() => navigate(`/sessions/${session.id}`)}
+                      className="h-10 w-10 rounded-full overflow-hidden shrink-0"
+                      style={{ outline: `2px solid ${memberColor}`, outlineOffset: '2px' }}
                     >
-                      <div className="flex items-center justify-between">
-                        <Badge variant="outline" className={`status-${session.status} border`}>
-                          {session.status}
+                      <img src={member.avatar_url} alt="" className="h-full w-full object-cover" />
+                    </div>
+                  ) : (
+                    <div
+                      className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-medium text-white shrink-0"
+                      style={{ backgroundColor: memberColor }}
+                    >
+                      {(member.display_name || member.nickname || '?')[0].toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-medium text-foreground truncate">
+                        {member.display_name || member.nickname}
+                      </p>
+                      {member.role === 'admin' && (
+                        <Badge variant="secondary" className="gap-1 shrink-0">
+                          <Shield className="h-3 w-3" /> Admin
                         </Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {format(new Date(session.created_at), 'MMM d')}
-                        </span>
-                      </div>
-                      {session.final_date && (
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {format(new Date(session.final_date), 'MMMM d, yyyy')}
-                        </p>
+                      )}
+                      {isMe && (
+                        <Badge variant="outline" className="shrink-0">You</Badge>
                       )}
                     </div>
-                  ))}
+                    <p className="text-sm text-muted-foreground truncate">@{member.nickname}</p>
+                  </div>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+                <div className="flex items-center gap-1">
+                  {isMe && (
+                    <DropdownMenu open={colorPickerOpen} onOpenChange={setColorPickerOpen}>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="rounded-full" title="Change your group color">
+                          <Palette className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="p-3 w-auto">
+                        <p className="text-xs text-muted-foreground mb-2 font-medium">Your group color</p>
+                        <div className="flex gap-2 flex-wrap w-48">
+                          {PRESET_COLORS.map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => handleUpdateMyColor(c)}
+                              className="h-7 w-7 rounded-full transition-transform hover:scale-110 focus:outline-none"
+                              style={{
+                                backgroundColor: c,
+                                boxShadow: memberColor === c
+                                  ? `0 0 0 2px var(--background), 0 0 0 4px ${c}`
+                                  : 'none',
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                  {isAdmin && !isMe && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="rounded-full">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {member.role !== 'admin' && (
+                          <DropdownMenuItem onClick={() => handlePromoteMember(member.user_id)}>
+                            <Shield className="h-4 w-4 mr-2" /> Promote to Admin
+                          </DropdownMenuItem>
+                        )}
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive">
+                              <UserMinus className="h-4 w-4 mr-2" /> Remove Member
+                            </DropdownMenuItem>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Remove Member</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to remove {member.display_name || member.nickname} from the group?
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleRemoveMember(member.user_id)}>
+                                Remove
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </div>
+              </div>
+              );
+            })}
+          </div>
+
+          {/* Invite controls — admin only, bottom of members panel */}
+          {isAdmin && (
+            <div className="mt-6 pt-6 border-t border-border space-y-3">
+              <div className="flex gap-2 items-end">
+                <div className="flex-1 min-w-0">
+                  <Label className="text-sm text-muted-foreground mb-1 block">Invite by nickname or email</Label>
+                  <Input
+                    placeholder="@nickname or email"
+                    value={directInviteIdentifier}
+                    onChange={(e) => setDirectInviteIdentifier(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleDirectInvite()}
+                  />
+                </div>
+                <Button
+                  onClick={handleDirectInvite}
+                  disabled={directInviteSending || !directInviteIdentifier.trim()}
+                  className="rounded-full gap-2 shrink-0"
+                >
+                  <UserPlus className="h-4 w-4" /> Invite
+                </Button>
+              </div>
+              <Button
+                variant="outline"
+                className="rounded-full gap-2"
+                onClick={handleCreateInvite}
+                data-testid="create-invite-btn"
+              >
+                <Link2 className="h-4 w-4" /> Invite via code
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };
