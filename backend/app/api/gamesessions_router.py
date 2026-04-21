@@ -9,6 +9,7 @@ from app.helpers import google_calendar_service
 from app.models.gamesession import (
     AddDateOptionRequest,
     AddGameOptionRequest,
+    ForceCloseRequest,
     GameSessionCreateRequest,
     GameSessionResponse,
     ParticipantResponse,
@@ -115,19 +116,126 @@ async def _schedule_session_reconcile(
             )
 
 
+def _tally_winners(poll) -> set[uuid.UUID]:
+    """Return the set of option ids tied for the highest vote count.
+
+    When no votes have been cast (e.g. a deadline expires before anyone voted)
+    every option is returned, so the caller sees a tie across the full ballot
+    and routes the session to TIE_BREAK.
+    """
+    if not poll:
+        return set()
+    counts: dict[uuid.UUID, int] = {}
+    for v in poll.votes:
+        counts[v.option_id] = counts.get(v.option_id, 0) + 1
+    if not counts:
+        return {o.id for o in poll.options}
+    max_votes = max(counts.values())
+    return {oid for oid, c in counts.items() if c == max_votes}
+
+
+def _resolve_date_option(option_id: uuid.UUID, date_poll) -> datetime | None:
+    opt = next((o for o in date_poll.options if o.id == option_id), None)
+    if not opt:
+        return None
+    # Don't re-combine with time.min: the poll option's `date` is already a
+    # full datetime anchored to the submitter's local midnight (as UTC).
+    # datetime.combine(dt, time.min) would strip the UTC offset and shift the
+    # calendar day backward for clients east of UTC.
+    if opt.time:
+        return datetime.combine(opt.date, opt.time)
+    return opt.date
+
+
+def _resolve_game_option(option_id: uuid.UUID, game_poll) -> uuid.UUID | None:
+    opt = next((o for o in game_poll.options if o.id == option_id), None)
+    return opt.boardgame_id if opt else None
+
+
+def _deadline_expired(session) -> bool:
+    return bool(session.deadline and session.deadline <= now_iso())
+
+
+async def _notify_session_participants(
+    session,
+    notifications_repo: NotificationsRepository,
+    notification_type: NotificationType,
+    title: str,
+    message: str,
+    exclude_user_id: uuid.UUID | None = None,
+) -> None:
+    for p in session.participants:
+        if exclude_user_id is not None and p.user_id == exclude_user_id:
+            continue
+        if p.status == GameSessionParticipantState.DECLINED:
+            continue
+        notification = NewNotificationDb(
+            id=generate_uuid(),
+            user_id=p.user_id,
+            notification_type=notification_type,
+            title=title,
+            message=message,
+            read=False,
+            created_at=now_iso(),
+            data=NotificationDataDb(
+                group_id=session.play_group_id, session_id=session.id
+            ),
+        )
+        await notifications_repo.create_new_notification(notification)
+
+
+async def _notify_group_admins_tie_break(
+    session,
+    group,
+    notifications_repo: NotificationsRepository,
+) -> None:
+    for member in group.members:
+        if member.role != PlayGroupMemberRole.ROLE_ADMIN:
+            continue
+        notification = NewNotificationDb(
+            id=generate_uuid(),
+            user_id=member.user_id,
+            notification_type=NotificationType.SESSION_TIE_BREAK,
+            title="Session needs tie-break",
+            message=f"A session in {group.name} ended with tied votes and needs your decision.",
+            read=False,
+            created_at=now_iso(),
+            data=NotificationDataDb(
+                group_id=session.play_group_id, session_id=session.id
+            ),
+        )
+        await notifications_repo.create_new_notification(notification)
+
+
 async def check_and_close_session(
     session_id: uuid.UUID,
     gamesessions_repo: GameSessionsRepository,
     boardgames_repo: BoardgamesRepository,
     group_name: str,
+    playgroups_repo: PlaygroupRepository | None = None,
+    notifications_repo: NotificationsRepository | None = None,
 ):
-    """Check if session should be closed and finalize if so."""
+    """Evaluate the closure gate and finalize the session if ready.
+
+    Gate is satisfied when either:
+      (a) every accepted participant has voted on every active poll, or
+      (b) the deadline has passed (pending participants are auto-declined
+          and unvoted-but-accepted participants are treated as abstentions).
+
+    When a tie is detected on any poll, the session moves to TIE_BREAK and
+    admins are notified so they can force-close with an explicit pick.
+    """
     session = await gamesessions_repo.get_by_id(session_id)
     if not session or session.status != GameSessionState.VOTING:
         return
 
-    # TODO: Change logic. The session could not finalize if all users have not accepted
-    # TODO: insert automatic rejection when the deadline is reached
+    deadline_fired = _deadline_expired(session)
+    if deadline_fired:
+        await gamesessions_repo.auto_decline_pending(session_id)
+        session = await gamesessions_repo.get_by_id(session_id)
+        if not session:
+            return
+
     accepted_users = [
         p.user_id
         for p in session.participants
@@ -136,75 +244,56 @@ async def check_and_close_session(
     if not accepted_users:
         return
 
-    # Check if all accepted users have voted on all polls
-    all_voted = True
-
-    if session.date_poll:
-        voted_users = {v.user_id for v in session.date_poll.votes}
-        if not all(u in voted_users for u in accepted_users):
-            all_voted = False
-
-    if session.game_poll:
-        voted_users = {v.user_id for v in session.game_poll.votes}
-        if not all(u in voted_users for u in accepted_users):
-            all_voted = False
-
-    if all_voted:
-        # Determine winners and close
-        final_date = session.fixed_date
-        final_game = session.fixed_boardgame_id
-
+    if not deadline_fired:
         if session.date_poll:
-            # Count votes and pick winner
-            date_vote_counts: dict[uuid.UUID, int] = {}
-            for v in session.date_poll.votes:
-                date_vote_counts[v.option_id] = date_vote_counts.get(v.option_id, 0) + 1
-            if date_vote_counts:
-                winner_date_id = max(
-                    date_vote_counts, key=lambda k: date_vote_counts[k]
-                )
-                winner_date_opt = next(
-                    (o for o in session.date_poll.options if o.id == winner_date_id),
-                    None,
-                )
-                if winner_date_opt:
-                    # Don't re-combine with time.min: the poll option's `date`
-                    # is already a full datetime anchored to the submitter's
-                    # local midnight (as UTC). datetime.combine(dt, time.min)
-                    # would strip the UTC offset and shift the calendar day
-                    # backward for clients east of UTC.
-                    if winner_date_opt.time:
-                        final_date = datetime.combine(
-                            winner_date_opt.date, winner_date_opt.time
-                        )
-                    else:
-                        final_date = winner_date_opt.date
-
+            voted_users = {v.user_id for v in session.date_poll.votes}
+            if not all(u in voted_users for u in accepted_users):
+                return
         if session.game_poll:
-            # Count votes and pick winner
-            game_vote_counts: dict[uuid.UUID, int] = {}
-            for v in session.game_poll.votes:
-                game_vote_counts[v.option_id] = game_vote_counts.get(v.option_id, 0) + 1
-            if game_vote_counts:
-                winner_game_id = max(
-                    game_vote_counts, key=lambda k: game_vote_counts[k]
-                )
-                winner_game_opt = next(
-                    (o for o in session.game_poll.options if o.id == winner_game_id),
-                    None,
-                )
-                if winner_game_opt:
-                    final_game = winner_game_opt.boardgame_id
-        if final_date == None:
-            raise Exception("There is not a defined final date")
-        if final_game == None:
-            raise Exception("There is not a defined final game")
-        game_name: str | None = None
-        game_obj = await boardgames_repo.get_by_id(final_game)
-        if game_obj:
-            game_name = game_obj.canonical_name
-        closed_summary = _build_summary(group_name, GameSessionState.CLOSED, game_name)
-        await gamesessions_repo.close_session(session_id, final_date, final_game, summary=closed_summary)
+            voted_users = {v.user_id for v in session.game_poll.votes}
+            if not all(u in voted_users for u in accepted_users):
+                return
+
+    date_winners = _tally_winners(session.date_poll) if session.date_poll else set()
+    game_winners = _tally_winners(session.game_poll) if session.game_poll else set()
+
+    has_tie = len(date_winners) > 1 or len(game_winners) > 1
+    if has_tie:
+        await gamesessions_repo.move_to_tie_break(session_id)
+        if notifications_repo and playgroups_repo:
+            group = await playgroups_repo.get_by_id(session.play_group_id)
+            if group:
+                await _notify_group_admins_tie_break(session, group, notifications_repo)
+        return
+
+    final_date = session.fixed_date
+    final_game = session.fixed_boardgame_id
+    if session.date_poll and date_winners:
+        final_date = _resolve_date_option(next(iter(date_winners)), session.date_poll)
+    if session.game_poll and game_winners:
+        final_game = _resolve_game_option(next(iter(game_winners)), session.game_poll)
+
+    if final_date is None:
+        raise Exception("There is not a defined final date")
+    if final_game is None:
+        raise Exception("There is not a defined final game")
+
+    game_obj = await boardgames_repo.get_by_id(final_game)
+    game_name = game_obj.canonical_name if game_obj else None
+    closed_summary = _build_summary(group_name, GameSessionState.CLOSED, game_name)
+    await gamesessions_repo.close_session(
+        session_id, final_date, final_game, summary=closed_summary
+    )
+    if notifications_repo:
+        closed_session = await gamesessions_repo.get_by_id(session_id)
+        if closed_session:
+            await _notify_session_participants(
+                closed_session,
+                notifications_repo,
+                NotificationType.SESSION_CLOSED,
+                "Game Session Scheduled",
+                f"Session finalized: {game_name or 'TBA'}",
+            )
 
 
 # ==================== GAMESESSION ENDPOINTS ====================
@@ -358,6 +447,28 @@ async def create_gamesession(
     return GameSessionResponse.model_validate(gamesession.model_dump())
 
 
+async def _reconcile_if_deadline_expired(
+    session,
+    gamesessions_repo: GameSessionsRepository,
+    boardgames_repo: BoardgamesRepository,
+    playgroups_repo: PlaygroupRepository,
+    notifications_repo: NotificationsRepository,
+):
+    """If the session is still VOTING but its deadline has passed, drive the
+    closure evaluation now. This is the read-path fallback for deadline
+    enforcement — a background scheduler would eliminate the need to wait for
+    a read."""
+    if session.status != GameSessionState.VOTING or not _deadline_expired(session):
+        return None
+    group = await playgroups_repo.get_by_id(session.play_group_id)
+    group_name = group.name if group else ""
+    await check_and_close_session(
+        session.id, gamesessions_repo, boardgames_repo, group_name,
+        playgroups_repo=playgroups_repo, notifications_repo=notifications_repo,
+    )
+    return await gamesessions_repo.get_by_id(session.id)
+
+
 @gamesessions_router.get("/", response_model=List[GameSessionResponse])
 async def get_gamesessions(
     group_id: uuid.UUID | None = None,
@@ -366,6 +477,8 @@ async def get_gamesessions(
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
 
     filters = GameSessionFilter(
@@ -376,6 +489,14 @@ async def get_gamesessions(
     )
 
     sessions = await gamesessions_repo.find_all(filters, 100)
+
+    reconciled: list = []
+    for s in sessions:
+        updated = await _reconcile_if_deadline_expired(
+            s, gamesessions_repo, boardgames_repo, playgroups_repo, notifications_repo,
+        )
+        reconciled.append(updated or s)
+    sessions = reconciled
 
     # Keep only sessions whose group still exists AND the current user is still a member
     user_id_uuid = uuid.UUID(str(current_user.id))
@@ -396,13 +517,19 @@ async def get_gamesession(
     session_id: str,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
     session = await gamesessions_repo.get_by_id(uuid.UUID(session_id))
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     if not any(p.user_id == current_user.id for p in session.participants):
         raise HTTPException(status_code=403, detail="Not a participant of this session")
-    return GameSessionResponse.model_validate(session)
+    refreshed = await _reconcile_if_deadline_expired(
+        session, gamesessions_repo, boardgames_repo, playgroups_repo, notifications_repo,
+    )
+    return GameSessionResponse.model_validate(refreshed or session)
 
 
 @gamesessions_router.post("/{session_id}/respond")
@@ -414,6 +541,7 @@ async def respond_to_session(
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
     users_repo: UserRepository = Depends(get_user_repository),
     oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
@@ -442,7 +570,10 @@ async def respond_to_session(
     if all_responded and updated.status == GameSessionState.VOTING:
         group = await playgroups_repo.get_by_id(session.play_group_id)
         group_name = group.name if group else ""
-        await check_and_close_session(session_id_uuid, gamesessions_repo, boardgames_repo, group_name)
+        await check_and_close_session(
+            session_id_uuid, gamesessions_repo, boardgames_repo, group_name,
+            playgroups_repo=playgroups_repo, notifications_repo=notifications_repo,
+        )
 
     await _schedule_session_reconcile(
         session_id_uuid, background_tasks,
@@ -462,6 +593,7 @@ async def vote_date(
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
     users_repo: UserRepository = Depends(get_user_repository),
     oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
@@ -485,7 +617,10 @@ async def vote_date(
 
     group = await playgroups_repo.get_by_id(session.play_group_id)
     group_name = group.name if group else ""
-    await check_and_close_session(session_id, gamesessions_repo, boardgames_repo, group_name)
+    await check_and_close_session(
+        session_id, gamesessions_repo, boardgames_repo, group_name,
+        playgroups_repo=playgroups_repo, notifications_repo=notifications_repo,
+    )
 
     await _schedule_session_reconcile(
         session_id, background_tasks,
@@ -504,6 +639,7 @@ async def vote_game(
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
     users_repo: UserRepository = Depends(get_user_repository),
     oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
@@ -528,7 +664,10 @@ async def vote_game(
 
     group = await playgroups_repo.get_by_id(session.play_group_id)
     group_name = group.name if group else ""
-    await check_and_close_session(session_id, gamesessions_repo, boardgames_repo, group_name)
+    await check_and_close_session(
+        session_id, gamesessions_repo, boardgames_repo, group_name,
+        playgroups_repo=playgroups_repo, notifications_repo=notifications_repo,
+    )
 
     await _schedule_session_reconcile(
         session_id, background_tasks,
@@ -557,8 +696,12 @@ async def cancel_session(
     session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
+    if session.status == GameSessionState.CLOSED:
+        raise HTTPException(status_code=409, detail="Closed sessions cannot be cancelled")
     if session.created_by != current_user_id_uuid:
-        raise HTTPException(status_code=403, detail="Only creator can cancel session")
+        group = await playgroups_repo.get_by_id(session.play_group_id)
+        if not group or not _is_group_admin(group, current_user_id_uuid):
+            raise HTTPException(status_code=403, detail="Only creator or group admin can cancel session")
 
     await gamesessions_repo.cancel_session(session_id_uuid)
 
@@ -598,6 +741,11 @@ async def cancel_session(
 # ==================== POLL OPTION MANAGEMENT (admin only) ====================
 
 
+def _is_group_admin(group, user_id: uuid.UUID) -> bool:
+    member = next((m for m in group.members if m.user_id == user_id), None)
+    return bool(member and member.role == PlayGroupMemberRole.ROLE_ADMIN)
+
+
 async def _require_group_admin(
     session_id_uuid: uuid.UUID,
     current_user_id: uuid.UUID,
@@ -613,8 +761,7 @@ async def _require_group_admin(
     group = await playgroups_repo.get_by_id(session.play_group_id)
     if not group:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
-    member = next((m for m in group.members if m.user_id == current_user_id), None)
-    if not member or member.role != PlayGroupMemberRole.ROLE_ADMIN:
+    if not _is_group_admin(group, current_user_id):
         raise HTTPException(status_code=403, detail="Only group admins can manage poll options")
     return session
 
@@ -697,6 +844,79 @@ async def remove_game_poll_option(
         await gamesessions_repo.remove_game_poll_option(session_id, option_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    updated = await gamesessions_repo.get_by_id(session_id)
+    return GameSessionResponse.model_validate(updated)
+
+
+@gamesessions_router.post("/{session_id}/force-close", response_model=GameSessionResponse)
+async def force_close_session(
+    session_id: uuid.UUID,
+    body: ForceCloseRequest,
+    background_tasks: BackgroundTasks,
+    current_user: UserResponse = Depends(get_current_user),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
+    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
+):
+    session = await gamesessions_repo.get_by_id(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="GameSession not found")
+    if session.status not in (GameSessionState.VOTING, GameSessionState.TIE_BREAK):
+        raise HTTPException(
+            status_code=409,
+            detail="Force-close is only available while a session is open for voting",
+        )
+    group = await playgroups_repo.get_by_id(session.play_group_id)
+    if not group:
+        raise HTTPException(status_code=404, detail="PlayGroup not found")
+    if not _is_group_admin(group, current_user.id):
+        raise HTTPException(status_code=403, detail="Only group admins can force-close a session")
+
+    final_date: datetime | None = session.fixed_date
+    if session.date_poll:
+        if body.date_option_id is None:
+            raise HTTPException(status_code=400, detail="date_option_id is required when a date poll is active")
+        final_date = _resolve_date_option(body.date_option_id, session.date_poll)
+        if final_date is None:
+            raise HTTPException(status_code=400, detail="date_option_id does not match any poll option")
+    if final_date is None:
+        raise HTTPException(status_code=400, detail="Session has no date to finalize")
+
+    final_game: uuid.UUID | None = session.fixed_boardgame_id
+    if session.game_poll:
+        if body.boardgame_option_id is None:
+            raise HTTPException(status_code=400, detail="boardgame_option_id is required when a game poll is active")
+        final_game = _resolve_game_option(body.boardgame_option_id, session.game_poll)
+        if final_game is None:
+            raise HTTPException(status_code=400, detail="boardgame_option_id does not match any poll option")
+    if final_game is None:
+        raise HTTPException(status_code=400, detail="Session has no game to finalize")
+
+    game_obj = await boardgames_repo.get_by_id(final_game)
+    game_name = game_obj.canonical_name if game_obj else None
+    closed_summary = _build_summary(group.name, GameSessionState.CLOSED, game_name)
+    await gamesessions_repo.close_session(session_id, final_date, final_game, summary=closed_summary)
+
+    closed_session = await gamesessions_repo.get_by_id(session_id)
+    if closed_session:
+        await _notify_session_participants(
+            closed_session,
+            notifications_repo,
+            NotificationType.SESSION_CLOSED,
+            "Game Session Scheduled",
+            f"An admin finalized the session: {game_name or 'TBA'}",
+            exclude_user_id=current_user.id,
+        )
+
+    await _schedule_session_reconcile(
+        session_id, background_tasks,
+        gamesessions_repo, playgroups_repo, boardgames_repo,
+        users_repo, oauth_tokens_repo,
+    )
+
     updated = await gamesessions_repo.get_by_id(session_id)
     return GameSessionResponse.model_validate(updated)
 

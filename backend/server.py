@@ -1,5 +1,6 @@
 import os
 import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, APIRouter
 from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
@@ -16,10 +17,20 @@ from app.api.gamesessions_router import gamesessions_router
 from app.api.boardgames_router import boardgames_router
 from app.api.bgg_router import  bgg_router
 from app.api.calendar_router import calendar_router
+from app.services.deadline_scheduler import start_scheduler, shutdown_scheduler
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    start_scheduler()
+    try:
+        yield
+    finally:
+        shutdown_scheduler()
 
 
 # Create the main app
-app = FastAPI(title="Board Game Organizer API")
+app = FastAPI(title="Board Game Organizer API", lifespan=lifespan)
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
