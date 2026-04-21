@@ -218,7 +218,8 @@ async def check_and_close_session(
     """Evaluate the closure gate and finalize the session if ready.
 
     Gate is satisfied when either:
-      (a) every accepted participant has voted on every active poll, or
+      (a) every invitee has responded (no pending) AND every accepted
+          participant has voted on every active poll, or
       (b) the deadline has passed (pending participants are auto-declined
           and unvoted-but-accepted participants are treated as abstentions).
 
@@ -235,6 +236,14 @@ async def check_and_close_session(
         session = await gamesessions_repo.get_by_id(session_id)
         if not session:
             return
+
+    # Before the deadline, wait for every invitee to respond — otherwise a
+    # single-creator vote would close the session out from under participants
+    # still deciding whether to join.
+    if not deadline_fired and any(
+        p.status == GameSessionParticipantState.PENDING for p in session.participants
+    ):
+        return
 
     accepted_users = [
         p.user_id
@@ -696,11 +705,15 @@ async def cancel_session(
     session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
-    if session.status == GameSessionState.CLOSED:
-        raise HTTPException(status_code=409, detail="Closed sessions cannot be cancelled")
-    if session.created_by != current_user_id_uuid:
-        group = await playgroups_repo.get_by_id(session.play_group_id)
-        if not group or not _is_group_admin(group, current_user_id_uuid):
+    if session.status == GameSessionState.CANCELLED:
+        raise HTTPException(status_code=409, detail="Session is already cancelled")
+
+    group = await playgroups_repo.get_by_id(session.play_group_id)
+    is_admin = bool(group and _is_group_admin(group, current_user_id_uuid))
+    if not is_admin:
+        if session.status == GameSessionState.CLOSED:
+            raise HTTPException(status_code=409, detail="Closed sessions cannot be cancelled")
+        if session.created_by != current_user_id_uuid:
             raise HTTPException(status_code=403, detail="Only creator or group admin can cancel session")
 
     await gamesessions_repo.cancel_session(session_id_uuid)

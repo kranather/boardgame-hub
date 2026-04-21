@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, String, Text, DateTime
+from sqlalchemy import Boolean, Index, String, Text, DateTime, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,10 +10,16 @@ from app.orm_models.base import Base
 
 class UserTable(Base):
     __tablename__ = "users"
+    # Nickname uniqueness is case-insensitive: a functional index on
+    # lower(nickname) replaces the plain UNIQUE constraint. See migration
+    # 20260421_case_insensitive_nickname.
+    __table_args__ = (
+        Index("ix_users_nickname_lower", func.lower("nickname"), unique=True),
+    )
 
     id:                    Mapped[uuid.UUID]    = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email:                 Mapped[str]          = mapped_column(Text, nullable=False, unique=True)
-    nickname:              Mapped[str]          = mapped_column(Text, nullable=False, unique=True)
+    nickname:              Mapped[str]          = mapped_column(Text, nullable=False)
     password_hash:         Mapped[str]          = mapped_column(Text, nullable=False)
     avatar_url:            Mapped[str | None]   = mapped_column(Text, nullable=True)
     theme_preference:      Mapped[str]          = mapped_column(String, nullable=False, default="light")

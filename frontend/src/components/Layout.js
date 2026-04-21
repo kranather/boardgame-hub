@@ -239,7 +239,9 @@ export const Layout = ({ children }) => {
                         }
                         const isSessionNotif =
                           (notif.notification_type === 'session_invite' ||
-                           notif.notification_type === 'session_cancelled') &&
+                           notif.notification_type === 'session_cancelled' ||
+                           notif.notification_type === 'session_tie_break' ||
+                           notif.notification_type === 'session_closed') &&
                           notif.data?.session_id;
                         if (isSessionNotif) {
                           return (

@@ -69,7 +69,7 @@ async def register(
             raise HTTPException(status_code=400, detail="Password must be at least 12 characters long")
         if len(password) > 60:
             raise HTTPException(status_code=400, detail="Password must not exceed 60 characters")
-        if (password == user_data.nickname or password == user_data.email):
+        if (password.lower() == user_data.nickname.lower() or password.lower() == user_data.email.lower()):
             raise HTTPException(status_code=400, detail="Password must be different from other input data")
         #todo: enable if check to password pwned is needed
         # if await is_password_pwned(password):

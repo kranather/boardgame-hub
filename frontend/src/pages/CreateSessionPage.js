@@ -287,6 +287,20 @@ export const CreateSessionPage = () => {
     return null;
   })();
 
+  // First day the deadline calendar allows to be picked — used as defaultMonth
+  // so the calendar opens on that month instead of "today" when the earliest
+  // selectable day is further in the future. The deadline must be on or after
+  // the latest session date, so that drives where the calendar lands.
+  const deadlineCalendarDefaultMonth = (() => {
+    const today = startOfDay(new Date());
+    if (dateSelectionType === 'fixed' && fixedDate && fixedDate > today) return fixedDate;
+    if (dateSelectionType === 'poll' && selectedDates.length > 0) {
+      const latest = [...selectedDates].sort((a, b) => b - a)[0];
+      if (latest > today) return latest;
+    }
+    return today;
+  })();
+
   // Reset deadline if the user goes back and moves dates forward, making the deadline too early
   useEffect(() => {
     if (deadline && latestSessionDateKey) {
@@ -1181,10 +1195,19 @@ export const CreateSessionPage = () => {
                 selected={deadline}
                 onSelect={setDeadline}
                 weekStartsOn={WEEK_STARTS_ON}
+                defaultMonth={deadlineCalendarDefaultMonth}
                 disabled={(date) => {
                   if (date < startOfDay(new Date())) return true;
                   if (latestSessionDateKey && format(date, 'yyyy-MM-dd') < latestSessionDateKey) return true;
                   return false;
+                }}
+                modifiers={{
+                  proposedSessionDay: dateSelectionType === 'fixed'
+                    ? (fixedDate ? [fixedDate] : [])
+                    : selectedDates,
+                }}
+                modifiersClassNames={{
+                  proposedSessionDay: 'ring-2 ring-inset ring-amber-400/70 text-amber-300 font-semibold rounded-md',
                 }}
                 className="rounded-lg border border-border w-full"
                 classNames={{
@@ -1202,6 +1225,10 @@ export const CreateSessionPage = () => {
                   day_outside: "text-muted-foreground opacity-40",
                 }}
               />
+              <p className="text-xs text-muted-foreground flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-sm ring-2 ring-inset ring-amber-400/70" />
+                {dateSelectionType === 'fixed' ? 'Proposed session day' : 'Proposed poll days'}
+              </p>
             </div>
 
             <div className="flex justify-between pt-4">

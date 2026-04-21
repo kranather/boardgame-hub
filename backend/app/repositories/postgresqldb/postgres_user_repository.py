@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.db import get_db_session
 from app.orm_models.user import UserTable
@@ -33,9 +33,15 @@ class PostgresUserRepository(UserRepository):
         return _orm_to_pydantic(row) if row else None
 
     async def get_by_nickname(self, user_nickname: str) -> UserDb | None:
+        # Case-insensitive lookup: nicknames are unique by lower() at the DB
+        # level (see ix_users_nickname_lower), so matching with lower() keeps
+        # the app behaviour aligned with the uniqueness constraint and lets
+        # users log in with any case variant of their nickname.
         async with get_db_session() as session:
             result = await session.execute(
-                select(UserTable).where(UserTable.nickname == user_nickname)
+                select(UserTable).where(
+                    func.lower(UserTable.nickname) == user_nickname.lower()
+                )
             )
             row = result.scalar_one_or_none()
         return _orm_to_pydantic(row) if row else None
