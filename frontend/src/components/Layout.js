@@ -264,6 +264,10 @@ export const Layout = ({ children }) => {
                       })
                     )}
                   </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild className="cursor-pointer justify-center text-sm text-primary focus:text-primary">
+                    <Link to="/notifications" data-testid="view-all-notifications">View all notifications</Link>
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 
