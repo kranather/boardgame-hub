@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from app.config import (
+    APP_URL,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
     SCOPE_CALENDAR_APP_CREATED,
@@ -347,13 +348,18 @@ def _build_event_body(
     status = session.status
     state_label = status.value.capitalize() if hasattr(status, "value") else str(status)
 
+    session_url = f"{APP_URL}/sessions/{session.id}" if APP_URL else ""
+
     summary = f"{group_name} — {game_name or 'Game Session (TBD)'}"
-    description = "\n".join([
+    description_lines = [
         f"Group: {group_name}",
         f"Game: {game_name}" if game_name else "Game: TBD",
         f"Status: {state_label}",
         f"Players: {participants_accepted}",
-    ])
+    ]
+    if session_url:
+        description_lines.append(f"Open in BoardGameHub: {session_url}")
+    description = "\n".join(description_lines)
 
     ext = {_EXT_SESSION_KEY: str(session.id)}
 
@@ -380,6 +386,9 @@ def _build_event_body(
             "status": ics_status,
             "extendedProperties": {"private": ext},
         }
+
+    if session_url:
+        body["source"] = {"title": "BoardGameHub", "url": session_url}
 
     color = SESSION_STATE_COLOR.get(status)
     if color:

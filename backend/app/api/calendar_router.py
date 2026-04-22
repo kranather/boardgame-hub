@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
+from app.config import APP_URL
 from app.dependencies import (
     get_boardgames_repository,
     get_gamesessions_repository,
@@ -89,6 +90,7 @@ def _build_vevent(
     dtend: datetime,
     description: str = "",
     location: str = "",
+    url: str = "",
     dtstamp: datetime | None = None,
 ) -> str:
     dtstamp = dtstamp or _utc_now()
@@ -105,6 +107,9 @@ def _build_vevent(
         lines.append(_fold(f"DESCRIPTION:{_escape(description)}"))
     if location:
         lines.append(_fold(f"LOCATION:{_escape(location)}"))
+    if url:
+        # RFC 5545 URL property — NOT escaped (it's a URI type, not TEXT)
+        lines.append(_fold(f"URL:{url}"))
     lines.append("END:VEVENT")
     return "\r\n".join(lines)
 
@@ -194,12 +199,16 @@ async def get_user_calendar(
             elif s.status not in (GameSessionState.CLOSED,):
                 summary_text += " — Game Session (TBD)"
 
+            session_url = f"{APP_URL}/sessions/{s.id}" if APP_URL else ""
+
             description_parts = [f"Group: {group.name}"]
             if game_name:
                 description_parts.append(f"Game: {game_name}")
             description_parts.append(f"Status: {s.status.value.capitalize()}")
             accepted = [p for p in s.participants if p.status == GameSessionParticipantState.ACCEPTED]
             description_parts.append(f"Players: {len(accepted)}")
+            if session_url:
+                description_parts.append(f"Open in BoardGameHub: {session_url}")
             description_text = "\n".join(description_parts)
 
             dtend = event_dt + timedelta(hours=3)
@@ -212,6 +221,7 @@ async def get_user_calendar(
                 dtstart=event_dt,
                 dtend=dtend,
                 description=description_text,
+                url=session_url,
                 dtstamp=dtstamp,
             ))
 
