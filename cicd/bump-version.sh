@@ -56,7 +56,7 @@ echo "Nuova versione:    $NEW_VERSION"
 node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('frontend/package.json','utf8')); p.version='$NEW_VERSION'; fs.writeFileSync('frontend/package.json', JSON.stringify(p, null, 2) + '\n');"
 
 git add frontend/package.json
-git commit -m "chore(release): v${NEW_VERSION} [skip ci]"
+git commit -m "chore(release): v${NEW_VERSION}"
 git tag "v${NEW_VERSION}"
 git push origin "HEAD:${BRANCH}"
 git push origin "v${NEW_VERSION}"
