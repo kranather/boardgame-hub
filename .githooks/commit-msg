@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Valida che il messaggio di commit segua Conventional Commits.
+# Attivato dal postinstall di frontend/package.json (git config core.hooksPath .githooks).
+
+msg_file="$1"
+first_line=$(head -n 1 "$msg_file")
+
+# Commit auto-generati: skip
+if echo "$first_line" | grep -qE "^(Merge|Revert|fixup!|squash!)"; then
+  exit 0
+fi
+
+# Commit di release prodotti dalla CI: skip
+if echo "$first_line" | grep -qE "^chore\(release\): v[0-9]+\.[0-9]+\.[0-9]+"; then
+  exit 0
+fi
+
+pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: .+'
+
+if ! echo "$first_line" | grep -qE "$pattern"; then
+  cat >&2 <<EOF
+
+ERRORE: il messaggio di commit non segue Conventional Commits.
+
+Formato atteso:
+  <tipo>[(<scope>)]: <descrizione>
+  <tipo>[(<scope>)]!: <descrizione>         (breaking change, bump major)
+
+Oppure nel body:
+  BREAKING CHANGE: <motivo>                 (bump major)
+
+Tipi validi: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+
+Effetto sulla versione (al release):
+  feat        -> minor
+  fix/perf/refactor -> patch
+  breaking (!: o BREAKING CHANGE:) -> major
+  gli altri   -> nessun impatto (fallback patch alla release)
+
+Esempi validi:
+  feat: aggiunto pulsante logout
+  feat(auth): supporto OAuth Google
+  fix(api)!: rinominato /login in /auth/login
+  chore: aggiornate dipendenze
+
+Messaggio ricevuto:
+  $first_line
+
+EOF
+  exit 1
+fi
+
+exit 0

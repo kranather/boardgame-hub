@@ -1,6 +1,6 @@
 {
   "name": "frontend",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "dependencies": {
     "@capacitor/android": "^8.3.0",
@@ -62,7 +62,11 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
-    "test": "craco test"
+    "test": "craco test",
+    "postinstall": "node -e \"try{require('child_process').execSync('git rev-parse --is-inside-work-tree',{stdio:'ignore'});require('child_process').execSync('git config core.hooksPath .githooks',{cwd:'..',stdio:'inherit'})}catch(e){}\"",
+    "android:sync": "craco build && cap sync android",
+    "android:dev": "yarn android:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "yarn android:sync && cd android && ./gradlew assembleRelease"
   },
   "browserslist": {
     "production": [

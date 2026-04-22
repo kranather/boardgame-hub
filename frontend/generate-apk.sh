@@ -1,16 +1,6 @@
-# 1. costruisci il progetto
-yarn build
-
-# 2. sincronizza la build con la cartella android
-npx cap sync android
-
-# 3. Genera apk
-
-# Vai nella cartella android del progetto
-cd ~/workspace/Bgg.Test.Ai/frontend/android
-
-# APK di debug
-./gradlew assembleDebug
-
-# APK di release (non firmato)
-#./gradlew assembleRelease
+#!/usr/bin/env bash
+# Scorciatoia: equivalente a `yarn android:dev`.
+# Genera un APK di debug in android/app/build/outputs/apk/debug/app-debug.apk
+set -e
+cd "$(dirname "$0")"
+yarn android:dev

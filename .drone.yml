@@ -133,7 +133,7 @@ name: react-cicd
 volumes:
   - name: artifacts
     temp: {}
-  
+
 trigger:
   branch:
     - development
@@ -141,18 +141,32 @@ trigger:
     - custom
 
 steps:
+  # 0. BUMP VERSION — calcola SemVer dai commit Conventional, aggiorna
+  # frontend/package.json, tagga e pusha. Sempre il primo step.
+  - name: bump-version
+    image: node:22.22
+    environment:
+      GITHUB_TOKEN:
+        from_secret: GITHUB_TOKEN_TESTING
+    commands:
+      - git config user.email "drone@kranather.eu"
+      - git config user.name "Drone CI"
+      - git remote set-url origin "https://oauth2:$GITHUB_TOKEN@github.com/$DRONE_REPO.git"
+      # recupera i tag (il clone di drone è shallow senza tag)
+      - git fetch --tags origin
+      - bash cicd/bump-version.sh
+
   # 1. BUILD
   - name: build-react
     image: node:22.22
-
+    depends_on:
+      - bump-version
     volumes:
       - name: artifacts
         path: /artifacts
-
     environment:
       CI: false
       DISABLE_ESLINT_PLUGIN: true
-      
     commands:
       - cd frontend
       # .env file
@@ -177,24 +191,20 @@ steps:
           exit 1
         fi
 
-  # 2. DEPLOY
+  # 2. DEPLOY WEB
   - name: deploy
     image: debian:12
-
     depends_on:
       - build-react
-
     volumes:
       - name: artifacts
         path: /artifacts
-    
     environment:
       SERVER: 192.168.1.104
       USERNAME: boardgame
-      SSH_KEY: 
+      SSH_KEY:
         from_secret: SSH_KEY_DEPLOY_STAGING
       DEPLOY_FOLDER: /opt/boardgame-hub/frontend/
-
     commands:
       # tool necessari
       - apt-get update
@@ -209,3 +219,92 @@ steps:
       # deploy file statici
       - rsync -avz --delete /artifacts/ $USERNAME@$SERVER:$DEPLOY_FOLDER
       - cat cicd/frontend.sh | ssh $USERNAME@$SERVER 'bash -s'
+
+  # 3. BUILD APK — genera l'APK release firmato (Capacitor + gradle).
+  # Ri-fa yarn install/build perché questo step usa un'immagine diversa.
+  - name: build-apk
+    image: mingc/android-build-box:latest
+    depends_on:
+      - bump-version
+    volumes:
+      - name: artifacts
+        path: /artifacts
+    environment:
+      CI: "false"
+      DISABLE_ESLINT_PLUGIN: "true"
+      ANDROID_KEYSTORE_FILE: /tmp/release.keystore
+      ANDROID_KEYSTORE_BASE64:
+        from_secret: ANDROID_KEYSTORE_BASE64_TESTING
+      ANDROID_KEYSTORE_PASSWORD:
+        from_secret: ANDROID_KEYSTORE_PASSWORD_TESTING
+      ANDROID_KEY_ALIAS:
+        from_secret: ANDROID_KEY_ALIAS_TESTING
+      ANDROID_KEY_PASSWORD:
+        from_secret: ANDROID_KEY_PASSWORD_TESTING
+    commands:
+      # sanity-check: tutti i secret di firma devono essere presenti
+      - |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "ERRORE: mancano uno o piu' secret di firma (ANDROID_KEYSTORE_*_TESTING)."
+            exit 1
+          fi
+      # decodifica il keystore dal base64 del secret
+      - echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+      - cd frontend
+      - |
+          cat <<EOF > .env
+          REACT_APP_BACKEND_URL=https://api.kranather.eu
+          REACT_APP_IMPORT_POLL_INTERVAL_MS=3000
+          REACT_APP_ENABLE_REGISTRATION=false
+          REACT_APP_ENV=testing
+          EOF
+      - yarn install --frozen-lockfile
+      - yarn build
+      - npx cap sync android
+      - cd android
+      - chmod +x ./gradlew
+      - ./gradlew assembleRelease
+      - mkdir -p /artifacts/apk
+      - VERSION=$(node -p "require('../package.json').version")
+      - cp app/build/outputs/apk/release/app-release.apk "/artifacts/apk/boardgame-hub-v${VERSION}.apk"
+      - ls -lh /artifacts/apk/
+      # pulizia: rimuovi il keystore dal filesystem
+      - rm -f "$ANDROID_KEYSTORE_FILE"
+
+  # 4. GITHUB RELEASE — crea release sul tag (creato da bump-version) e
+  # carica l'APK come asset.
+  - name: github-release
+    image: debian:12
+    depends_on:
+      - build-apk
+    volumes:
+      - name: artifacts
+        path: /artifacts
+    environment:
+      GITHUB_TOKEN:
+        from_secret: GITHUB_TOKEN_TESTING
+    commands:
+      - apt-get update && apt-get install -y --no-install-recommends curl jq ca-certificates
+      - VERSION=$(cat /drone/src/.release-version)
+      - TAG="v$VERSION"
+      - |
+          response=$(curl -sS -X POST \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$DRONE_REPO/releases" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"draft\":false,\"prerelease\":false}")
+          upload_url=$(echo "$response" | jq -r '.upload_url' | sed 's/{?.*}//')
+          if [ "$upload_url" = "null" ] || [ -z "$upload_url" ]; then
+            echo "Errore creazione release:"
+            echo "$response" | jq '.'
+            exit 1
+          fi
+          for f in /artifacts/apk/*.apk; do
+            name=$(basename "$f")
+            echo "Upload $name..."
+            curl -sS -X POST \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Content-Type: application/vnd.android.package-archive" \
+              "$upload_url?name=$name" \
+              --data-binary @"$f" | jq -r '.browser_download_url'
+          done
