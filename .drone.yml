@@ -11,6 +11,9 @@ trigger:
     - development
   event:
     - custom
+  target:
+    - backend
+    - all
 
 
 steps:
@@ -139,6 +142,9 @@ trigger:
     - development
   event:
     - custom
+  target:
+    - frontend
+    - all
 
 steps:
   # 0. BUMP VERSION — calcola SemVer dai commit Conventional, aggiorna
