@@ -10,7 +10,7 @@ trigger:
   branch:
     - development
   event:
-    - custom
+    - promote
   target:
     - backend
     - all
@@ -141,7 +141,7 @@ trigger:
   branch:
     - development
   event:
-    - custom
+    - promote
   target:
     - frontend
     - all
