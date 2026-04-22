@@ -10,10 +10,7 @@ trigger:
   branch:
     - development
   event:
-    - promote
-  target:
-    - backend
-    - all
+    - custom
 
 
 steps:
@@ -141,10 +138,7 @@ trigger:
   branch:
     - development
   event:
-    - promote
-  target:
-    - frontend
-    - all
+    - custom
 
 steps:
   # 0. BUMP VERSION — calcola SemVer dai commit Conventional, aggiorna
@@ -183,7 +177,7 @@ steps:
           REACT_APP_ENABLE_REGISTRATION=false
           REACT_APP_ENV=testing
           EOF
-      - yarn install --frozen-lockfile
+      - yarn install --frozen-lockfile --network-timeout 600000
       - yarn build
 
       # rileva automaticamente build o dist
@@ -264,7 +258,7 @@ steps:
           REACT_APP_ENABLE_REGISTRATION=false
           REACT_APP_ENV=testing
           EOF
-      - yarn install --frozen-lockfile
+      - yarn install --frozen-lockfile --network-timeout 600000
       - yarn build
       - npx cap sync android
       - cd android
