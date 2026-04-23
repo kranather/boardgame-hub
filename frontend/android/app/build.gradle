@@ -12,15 +12,22 @@ def computedVersionCode = semverMajor * 10000 + semverMinor * 100 + semverPatch
 def keystoreFilePath = System.getenv('ANDROID_KEYSTORE_FILE')
 def hasReleaseSigning = keystoreFilePath != null && !keystoreFilePath.isEmpty()
 
+// Suffisso per distinguere ambienti. In CI testing -> ".testing",
+// in futuro production -> "" (nessuno). Controlla il package installato:
+// com.boardgame.hub.testing vs com.boardgame.hub -> installabili affiancati.
+def appIdSuffix = System.getenv('ANDROID_APP_ID_SUFFIX') ?: ""
+def versionNameEnvSuffix = System.getenv('ANDROID_VERSION_NAME_SUFFIX') ?: ""
+
 android {
     namespace = "com.boardgame.hub"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.boardgame.hub"
+        applicationIdSuffix appIdSuffix
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode computedVersionCode
-        versionName semver
+        versionName semver + versionNameEnvSuffix
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

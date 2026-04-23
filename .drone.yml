@@ -227,17 +227,23 @@ steps:
       - cat cicd/frontend.sh | ssh $USERNAME@$SERVER 'bash -s'
 
   # 3. BUILD APK — genera l'APK release firmato (Capacitor + gradle).
-  # Ri-fa yarn install/build perché questo step usa un'immagine diversa.
+  # In coda a build-react per non saturare il runner e riusare i node_modules
+  # se l'immagine fosse compatibile (ora non lo è, quindi ri-fa yarn install).
   - name: build-apk
     image: mingc/android-build-box:latest
     depends_on:
-      - bump-version
+      - build-react
     volumes:
       - name: artifacts
         path: /artifacts
     environment:
       CI: "false"
+      NODE_ENV: "development"
       DISABLE_ESLINT_PLUGIN: "true"
+      # Ambiente = testing -> package com.boardgame.hub.testing
+      ENV_NAME: testing
+      ANDROID_APP_ID_SUFFIX: .testing
+      ANDROID_VERSION_NAME_SUFFIX: -testing
       ANDROID_KEYSTORE_FILE: /tmp/release.keystore
       ANDROID_KEYSTORE_BASE64:
         from_secret: ANDROID_KEYSTORE_BASE64_TESTING
@@ -264,7 +270,9 @@ steps:
           REACT_APP_ENABLE_REGISTRATION=false
           REACT_APP_ENV=testing
           EOF
-      - yarn install --frozen-lockfile --network-timeout 600000
+      # --production=false: forza l'install delle devDependencies (craco & co.)
+      # anche se l'immagine docker ha NODE_ENV=production
+      - yarn install --frozen-lockfile --network-timeout 600000 --production=false
       - yarn build
       - npx cap sync android
       - cd android
@@ -272,7 +280,7 @@ steps:
       - ./gradlew assembleRelease
       - mkdir -p /artifacts/apk
       - VERSION=$(node -p "require('../package.json').version")
-      - cp app/build/outputs/apk/release/app-release.apk "/artifacts/apk/boardgame-hub-v${VERSION}.apk"
+      - cp app/build/outputs/apk/release/app-release.apk "/artifacts/apk/boardgame-hub-v${VERSION}-${ENV_NAME}.apk"
       - ls -lh /artifacts/apk/
       # pulizia: rimuovi il keystore dal filesystem
       - rm -f "$ANDROID_KEYSTORE_FILE"
