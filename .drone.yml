@@ -238,7 +238,6 @@ steps:
         path: /artifacts
     environment:
       CI: "false"
-      NODE_ENV: "development"
       DISABLE_ESLINT_PLUGIN: "true"
       # Ambiente = testing -> package com.boardgame.hub.testing
       ENV_NAME: testing
@@ -270,9 +269,10 @@ steps:
           REACT_APP_ENABLE_REGISTRATION=false
           REACT_APP_ENV=testing
           EOF
-      # --production=false: forza l'install delle devDependencies (craco & co.)
-      # anche se l'immagine docker ha NODE_ENV=production
-      - yarn install --frozen-lockfile --network-timeout 600000 --production=false
+      # NODE_ENV=development inline + --production=false: forza install delle
+      # devDependencies (craco & co.) senza influenzare lo yarn build successivo,
+      # che ha bisogno di NODE_ENV=production per compilare correttamente React.
+      - NODE_ENV=development yarn install --frozen-lockfile --network-timeout 600000 --production=false
       - yarn build
       - npx cap sync android
       - cd android
