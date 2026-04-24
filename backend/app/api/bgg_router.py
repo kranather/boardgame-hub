@@ -370,18 +370,18 @@ async def _fetch_bgg_search(client: httpx.AsyncClient, query: str) -> ET.Element
                 continue
             if response.status_code == 401:
                 raise HTTPException(
-                    status_code=401, detail="BGG API token non valido o scaduto"
+                    status_code=401, detail="Invalid or expired BGG API token"
                 )
-            logger.warning(f"BGG ha risposto con status {response.status_code}")
+            logger.warning(f"BGG responded with status {response.status_code}")
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"BGG search tentativo {attempt + 1} fallito: {e}")
+            logger.error(f"BGG search attempt {attempt + 1} failed: {e}")
         if attempt < 2:
             await asyncio.sleep(1)
 
     raise HTTPException(
-        status_code=502, detail="BGG API temporaneamente non disponibile"
+        status_code=502, detail="BGG API temporarily unavailable"
     )
 
 
@@ -395,7 +395,7 @@ async def _fetch_bgg_thing(client: httpx.AsyncClient, bgg_id: str) -> ET.Element
     )
     if response.status_code == 401:
         raise HTTPException(
-            status_code=401, detail="BGG API token non valido o scaduto"
+            status_code=401, detail="Invalid or expired BGG API token"
         )
     if response.status_code != 200:
         raise HTTPException(status_code=502, detail="BGG API error")
@@ -403,7 +403,7 @@ async def _fetch_bgg_thing(client: httpx.AsyncClient, bgg_id: str) -> ET.Element
     root = ET.fromstring(response.content)
     item = root.find("item")
     if item is None:
-        raise HTTPException(status_code=404, detail="Gioco non trovato su BGG")
+        raise HTTPException(status_code=404, detail="Game not found on BGG")
     return item
 
 
@@ -417,7 +417,7 @@ async def _fetch_bgg_things_batch(client: httpx.AsyncClient, bgg_ids: list[str])
         headers=headers,
     )
     if response.status_code == 401:
-        raise HTTPException(status_code=401, detail="BGG API token non valido o scaduto")
+        raise HTTPException(status_code=401, detail="Invalid or expired BGG API token")
     if response.status_code != 200:
         raise HTTPException(status_code=502, detail="BGG API error")
     root = ET.fromstring(response.content)
@@ -438,21 +438,21 @@ async def _fetch_bgg_collection(client: httpx.AsyncClient, username: str) -> byt
                 return response.content
             if response.status_code == 401:
                 raise HTTPException(
-                    status_code=401, detail="BGG API token non valido o scaduto"
+                    status_code=401, detail="Invalid or expired BGG API token"
                 )
             if response.status_code == 202:
-                logger.info(f"BGG collection in coda, tentativo {attempt + 1}")
+                logger.info(f"BGG collection queued, attempt {attempt + 1}")
                 await asyncio.sleep(3)
                 continue
             if response.status_code == 404:
                 raise HTTPException(
-                    status_code=404, detail=f"Utente BGG '{username}' non trovato"
+                    status_code=404, detail=f"BGG user '{username}' not found"
                 )
             logger.warning(
                 f"BGG collection ha risposto con status {response.status_code}"
             )
         except httpx.TimeoutException:
-            logger.error(f"BGG collection timeout tentativo {attempt + 1}")
+            logger.error(f"BGG collection timeout on attempt {attempt + 1}")
         except HTTPException:
             raise
         except Exception as e:
@@ -462,7 +462,7 @@ async def _fetch_bgg_collection(client: httpx.AsyncClient, username: str) -> byt
 
     raise HTTPException(
         status_code=502,
-        detail="BGG API temporaneamente non disponibile. Riprova più tardi.",
+        detail="BGG API temporarily unavailable. Please try again later.",
     )
 
 
@@ -548,7 +548,7 @@ async def bgg_status():
         message=(
             "BGG API token configurato"
             if BGG_API_TOKEN
-            else "BGG API token non configurato. Imposta BGG_API_TOKEN nel file .env."
+            else "BGG API token not configured. Set BGG_API_TOKEN in the .env file."
         ),
     )
 
@@ -596,13 +596,13 @@ async def start_import_collection(
     if not current_user.bgg_username:
         raise HTTPException(
             status_code=400,
-            detail="Username BGG non impostato. Configuralo nelle impostazioni.",
+            detail="BGG username not set. Configure it in settings.",
         )
 
     user_id_str = str(current_user.id)
     existing = _import_jobs.get(user_id_str)
     if existing and existing["status"] == "running":
-        raise HTTPException(status_code=409, detail="Import già in corso")
+        raise HTTPException(status_code=409, detail="Import already in progress")
 
     _import_jobs[user_id_str] = {
         "status": "running",
@@ -638,11 +638,11 @@ async def acknowledge_import(
     user_id_str = str(current_user.id)
     job = _import_jobs.pop(user_id_str, None)
     if not job:
-        raise HTTPException(status_code=404, detail="Nessun import da confermare")
+        raise HTTPException(status_code=404, detail="No import to confirm")
     if job["status"] == "running":
         # Put it back — user shouldn't be calling this while still running
         _import_jobs[user_id_str] = job
-        raise HTTPException(status_code=409, detail="Import ancora in corso")
+        raise HTTPException(status_code=409, detail="Import still in progress")
     return ImportJobResponse(**job)
 
 
@@ -660,7 +660,7 @@ async def import_bgg_collection(
     if not bgg_username:
         raise HTTPException(
             status_code=400,
-            detail="Username BGG non impostato. Configuralo nelle impostazioni.",
+            detail="BGG username not set. Configure it in settings.",
         )
 
     async with httpx.AsyncClient(timeout=60.0) as client:
@@ -669,8 +669,8 @@ async def import_bgg_collection(
     try:
         root = ET.fromstring(collection_xml)
     except ET.ParseError as e:
-        logger.error(f"Errore parsing XML collezione BGG: {e}")
-        raise HTTPException(status_code=502, detail="Risposta non valida da BGG API")
+        logger.error(f"Error parsing BGG collection XML: {e}")
+        raise HTTPException(status_code=502, detail="Invalid response from BGG API")
 
     items = root.findall("item")
     if not items:
@@ -698,13 +698,13 @@ async def import_bgg_collection(
                 skipped += 1
         except Exception as e:
             logger.error(
-                f"Errore importazione gioco BGG '{game_data.canonical_name}': {e}"
+                f"Error importing BGG game '{game_data.canonical_name}': {e}"
             )
             errors += 1
 
     logger.info(
-        f"BGG import collezione per {bgg_username}: "
-        f"{len(imported_games)} importati, {skipped} saltati, {errors} errori"
+        f"BGG collection import for {bgg_username}: "
+        f"{len(imported_games)} imported, {skipped} skipped, {errors} errors"
     )
 
     return CollectionImportResponse(
