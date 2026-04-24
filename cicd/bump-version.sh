@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Bump SemVer in frontend/package.json, committa, tagga e pusha su origin.
-# Logica di bump: Conventional Commits sui messaggi dall'ultimo tag v*.
-# Se nessun commit implica un bump, applica un patch di default
-# (ogni trigger manuale di release produce una nuova versione).
+# Bump SemVer in frontend/package.json, commit, tag, and push to origin.
+# Bump logic: Conventional Commits on messages since the last v* tag.
+# If no commit implies a bump, a patch is applied by default
+# (every manual release trigger produces a new version).
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -13,10 +13,10 @@ BRANCH="${DRONE_BRANCH:-development}"
 last_tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "")
 
 if [ -z "$last_tag" ]; then
-  echo "Nessun tag v* trovato: uso tutta la storia come baseline."
+  echo "No v* tag found: using the whole history as baseline."
   range="HEAD"
 else
-  echo "Ultimo tag: $last_tag"
+  echo "Last tag: $last_tag"
   range="${last_tag}..HEAD"
 fi
 
@@ -34,11 +34,11 @@ elif echo "$commits" | grep -qE "^(fix|perf|refactor)(\([a-z0-9._/-]+\))?:"; the
 fi
 
 if [ "$bump" = "none" ]; then
-  echo "Nessun commit feat/fix/perf/refactor/breaking nel range: fallback a patch."
+  echo "No feat/fix/perf/refactor/breaking commit in range: falling back to patch."
   bump="patch"
 fi
 
-echo "Tipo di bump: $bump"
+echo "Bump type: $bump"
 
 current=$(node -p "require('./frontend/package.json').version")
 IFS='.' read -r MAJOR MINOR PATCH <<< "$current"
@@ -50,8 +50,8 @@ case "$bump" in
 esac
 
 NEW_VERSION="${MAJOR}.${MINOR}.${PATCH}"
-echo "Versione corrente: $current"
-echo "Nuova versione:    $NEW_VERSION"
+echo "Current version: $current"
+echo "New version:     $NEW_VERSION"
 
 node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('frontend/package.json','utf8')); p.version='$NEW_VERSION'; fs.writeFileSync('frontend/package.json', JSON.stringify(p, null, 2) + '\n');"
 
@@ -61,6 +61,6 @@ git tag "v${NEW_VERSION}"
 git push origin "HEAD:${BRANCH}"
 git push origin "v${NEW_VERSION}"
 
-# Esporta per gli step successivi (Drone legge /drone/src/.release-version)
+# Export for downstream steps (Drone reads /drone/src/.release-version)
 echo "$NEW_VERSION" > .release-version
-echo "Bump completato: v${NEW_VERSION}"
+echo "Bump complete: v${NEW_VERSION}"

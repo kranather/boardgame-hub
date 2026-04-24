@@ -6,15 +6,16 @@ def semverCore = semver.tokenize('-')[0]
 def (semverMajor, semverMinor, semverPatch) = semverCore.tokenize('.').collect { it.toInteger() }
 def computedVersionCode = semverMajor * 10000 + semverMinor * 100 + semverPatch
 
-// Signing config letta da env vars (iniettate da Drone via secret).
-// Se non presenti, le release build producono un APK non firmato
-// (non installabile) — OK per sviluppo locale se serve solo assembleDebug.
+// Signing config read from env vars (injected by Drone via secrets).
+// If not set, release builds produce an unsigned APK (not installable) —
+// fine for local development when only assembleDebug is needed.
 def keystoreFilePath = System.getenv('ANDROID_KEYSTORE_FILE')
 def hasReleaseSigning = keystoreFilePath != null && !keystoreFilePath.isEmpty()
 
-// Suffisso per distinguere ambienti. In CI testing -> ".testing",
-// in futuro production -> "" (nessuno). Controlla il package installato:
-// com.boardgame.hub.testing vs com.boardgame.hub -> installabili affiancati.
+// Environment suffix. In CI testing -> ".testing", future production -> ""
+// (empty). Controls the installed package name:
+// com.boardgame.hub.testing vs com.boardgame.hub -> can be installed
+// side-by-side on the same device.
 def appIdSuffix = System.getenv('ANDROID_APP_ID_SUFFIX') ?: ""
 def versionNameEnvSuffix = System.getenv('ANDROID_VERSION_NAME_SUFFIX') ?: ""
 

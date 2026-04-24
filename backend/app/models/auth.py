@@ -12,5 +12,20 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     user: UserResponse
 
+
+class GoogleMobileLoginRequest(BaseModel):
+    # id_token: JWT signed by Google returned by the native Capacitor plugin
+    # (@codetrix-studio/capacitor-google-auth). The audience (aud) claim must
+    # match the Web Client ID (GOOGLE_CLIENT_ID) because the plugin is
+    # configured with serverClientId = Web Client ID.
+    id_token: str
+    # server_auth_code: optional authorization code that the backend
+    # exchanges for a Google refresh_token (Calendar offline access).
+    # Present when the plugin has forceCodeForRefreshToken=true and the
+    # user consented to the requested scopes. If None, login still works
+    # (identity only, no offline Google API calls).
+    server_auth_code: str | None = None
+
+
 class BaseResponse(BaseModel):
     message: str

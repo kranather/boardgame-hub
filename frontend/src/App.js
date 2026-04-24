@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Toaster } from './components/ui/sonner';
+import { initializeNativeGoogleAuth } from './helpers/googleAuth';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -73,6 +75,14 @@ function AppRoutes() {
 }
 
 function App() {
+  useEffect(() => {
+    // No-op on the web; on Android initializes the native Google Sign-In plugin.
+    initializeNativeGoogleAuth().catch((err) => {
+      // eslint-disable-next-line no-console
+      console.error('[GoogleAuth] init failed:', err);
+    });
+  }, []);
+
   return (
     <AuthProvider>
       <BrowserRouter>

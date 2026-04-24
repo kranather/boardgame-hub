@@ -51,6 +51,7 @@ from app.dependencies import (
 from app.helpers.google_oauth_verifier import verify_google_id_token
 from app.helpers.helper_service import create_token, generate_uuid, hash_password, now_iso
 from app.helpers.helper_user_service import AUTH_COOKIE_NAME, get_current_user
+from app.models.auth import GoogleMobileLoginRequest, TokenResponse
 from app.models.user import UserResponse
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
@@ -104,12 +105,12 @@ def _verify_flow_state(state_jwt: str, expected_purpose: str) -> dict:
     try:
         claims = pyjwt.decode(state_jwt, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except pyjwt.ExpiredSignatureError:
-        raise HTTPException(status_code=400, detail="Sessione OAuth scaduta")
+        raise HTTPException(status_code=400, detail="OAuth session expired")
     except pyjwt.InvalidTokenError:
-        raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+        raise HTTPException(status_code=400, detail="Invalid OAuth session")
 
     if claims.get("purpose") != expected_purpose:
-        raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+        raise HTTPException(status_code=400, detail="Invalid OAuth session")
 
     return claims
 
@@ -149,7 +150,7 @@ def _set_auth_cookie(response: Response, token: str) -> None:
 @google_auth_router.get("/login")
 async def google_login():
     if not GOOGLE_CLIENT_ID:
-        raise HTTPException(status_code=503, detail="Google OAuth non configurato")
+        raise HTTPException(status_code=503, detail="Google OAuth not configured")
 
     nonce = secrets.token_urlsafe(24)
     code_verifier, code_challenge = _pkce_pair()
@@ -188,7 +189,7 @@ async def google_callback(
         return RedirectResponse(url=f"{APP_URL}/auth?error=google_denied", status_code=302)
 
     if not code or not state:
-        raise HTTPException(status_code=400, detail="Parametri OAuth mancanti")
+        raise HTTPException(status_code=400, detail="Missing OAuth parameters")
 
     flow = _verify_flow_state(state, expected_purpose=_PURPOSE_LOGIN)
     expected_nonce: str = flow["nonce"]
@@ -209,14 +210,14 @@ async def google_callback(
 
     if token_resp.status_code != 200:
         _logger.warning("Google token exchange failed: status=%s", token_resp.status_code)
-        raise HTTPException(status_code=502, detail="Errore di autenticazione Google")
+        raise HTTPException(status_code=502, detail="Google authentication error")
 
     token_data = token_resp.json()
 
     id_token_raw = token_data.get("id_token")
     if not id_token_raw:
         _logger.warning("Google token response missing id_token")
-        raise HTTPException(status_code=502, detail="Errore di autenticazione Google")
+        raise HTTPException(status_code=502, detail="Google authentication error")
 
     user_info = verify_google_id_token(id_token_raw, expected_nonce=expected_nonce)
 
@@ -321,12 +322,141 @@ def has_calendar_app_created(granted_scopes: list[str]) -> bool:
 # Incremental authorization
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Mobile login (Capacitor native Google Sign-In)
+# ---------------------------------------------------------------------------
+
+@google_auth_router.post("/mobile", response_model=TokenResponse)
+async def google_login_mobile(
+    payload: GoogleMobileLoginRequest,
+    users_repo: UserRepository = Depends(get_user_repository),
+    user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository),
+    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
+):
+    """Login from the mobile app (Capacitor APK).
+
+    The native client has obtained from Google Play Services:
+      - id_token: JWT carrying the user identity
+      - server_auth_code (optional): authorization code that the backend
+        exchanges for a refresh_token -> enables backend-side offline access
+        to Google Calendar (same model as the web /callback flow).
+
+    Differences from the web /callback flow:
+      - No state JWT, no PKCE, no nonce (the native plugin doesn't use them).
+      - No HttpOnly cookie: the mobile client stores the JWT in localStorage
+        and sends it as a Bearer token (same pattern as email/password login).
+      - The code exchange uses the serverAuthCode returned by the Capacitor
+        plugin (instead of the redirect-flow code), with an empty
+        redirect_uri as required by Google for native flows.
+    """
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="Google OAuth not configured")
+
+    user_info = verify_google_id_token(payload.id_token, expected_nonce=None)
+
+    email: str = user_info["email"].lower().strip()
+
+    # If the client provided a serverAuthCode, exchange it for
+    # access_token + refresh_token. Login still succeeds if the exchange
+    # fails (e.g. the user denied the calendar scope): in that case we
+    # only persist the identity, without scopes/refresh_token.
+    granted_scopes: list[str] = []
+    token_data: dict | None = None
+    if payload.server_auth_code:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            token_resp = await client.post(
+                _GOOGLE_TOKEN_URL,
+                data={
+                    "code": payload.server_auth_code,
+                    "client_id": GOOGLE_CLIENT_ID,
+                    "client_secret": GOOGLE_CLIENT_SECRET,
+                    "grant_type": "authorization_code",
+                    # For native Google Sign-In flows the redirect_uri in
+                    # the code exchange must be an empty string.
+                    "redirect_uri": "",
+                },
+            )
+        if token_resp.status_code == 200:
+            token_data = token_resp.json()
+            granted_scopes = token_data.get("scope", "").split()
+        else:
+            _logger.warning(
+                "Mobile serverAuthCode exchange failed: status=%s body=%s",
+                token_resp.status_code, token_resp.text,
+            )
+
+    existing_user = await users_repo.get_by_email(email)
+
+    if existing_user:
+        # Merge scopes already granted via other flows (e.g. web) with the
+        # ones obtained now from mobile. We don't want to lose a calendar
+        # grant just because this session didn't request it.
+        previous = next(
+            (a for a in existing_user.oauth_accounts if a.provider.value == OAuthProvider.GOOGLE.value),
+            None,
+        )
+        previous_scopes = previous.granted_scopes if previous else []
+        merged_scopes = list(set(previous_scopes + granted_scopes))
+        oauth_account = OAuthAccountSchemaDb(
+            provider=OAuthProvider.GOOGLE,
+            email=email,
+            granted_scopes=merged_scopes,
+        )
+        await users_repo.upsert_oauth_account(existing_user.id, oauth_account)
+        user_id = existing_user.id
+        user_db = existing_user
+    else:
+        raw_nickname = email.split("@")[0].replace(".", "").replace("_", "").replace("-", "")[:20]
+        nickname = raw_nickname
+        if await users_repo.get_by_nickname(nickname):
+            nickname = f"{raw_nickname[:15]}_{secrets.token_hex(2)}"
+
+        user_id = generate_uuid()
+        oauth_account = OAuthAccountSchemaDb(
+            provider=OAuthProvider.GOOGLE,
+            email=email,
+            granted_scopes=granted_scopes,
+        )
+        new_user = NewUserDb(
+            id=user_id,
+            email=email,
+            password_hash=hash_password(secrets.token_hex(32)),
+            nickname=nickname,
+            avatar_url=user_info.get("picture"),
+            theme_preference="dark",
+            bgg_username=None,
+            created_at=now_iso(),
+            is_email_verified=True,
+            notification_settings=NotificationSettingsSchemaDb(
+                email_enabled=True, in_app_enabled=True
+            ),
+            oauth_accounts=[oauth_account],
+        )
+        await users_repo.create(new_user)
+        await user_libraries_repo.create(UserLibraryDb(user_id=user_id, games=[]))
+        user_db = await users_repo.get_by_email(email)
+
+    if token_data:
+        await _persist_google_tokens(oauth_tokens_repo, user_id, token_data)
+
+    jwt_token = create_token(user_id, email)
+
+    return TokenResponse(
+        access_token=jwt_token,
+        user=UserResponse(**user_db.model_dump(mode="json")),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Incremental authorization
+# ---------------------------------------------------------------------------
+
 @google_auth_router.get("/reauthorize")
 async def google_reauthorize(
     current_user: UserResponse = Depends(get_current_user),
 ):
     if not GOOGLE_CLIENT_ID:
-        raise HTTPException(status_code=503, detail="Google OAuth non configurato")
+        raise HTTPException(status_code=503, detail="Google OAuth not configured")
 
     nonce = secrets.token_urlsafe(24)
     code_verifier, code_challenge = _pkce_pair()
@@ -369,7 +499,7 @@ async def google_reauthorize_callback(
         return RedirectResponse(url=f"{APP_URL}/settings?google_error=denied", status_code=302)
 
     if not code or not state:
-        raise HTTPException(status_code=400, detail="Parametri OAuth mancanti")
+        raise HTTPException(status_code=400, detail="Missing OAuth parameters")
 
     flow = _verify_flow_state(state, expected_purpose=_PURPOSE_REAUTH)
 
@@ -377,7 +507,7 @@ async def google_reauthorize_callback(
         # State signed by us but for a different user than the one currently
         # logged in: someone is trying to have another user complete their flow.
         _logger.warning("Reauthorize state uid mismatch")
-        raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+        raise HTTPException(status_code=400, detail="Invalid OAuth session")
 
     expected_nonce: str = flow["nonce"]
     code_verifier: str = flow["cv"]
@@ -397,7 +527,7 @@ async def google_reauthorize_callback(
 
     if token_resp.status_code != 200:
         _logger.warning("Google reauth token exchange failed: status=%s", token_resp.status_code)
-        raise HTTPException(status_code=502, detail="Errore di autenticazione Google")
+        raise HTTPException(status_code=502, detail="Google authentication error")
 
     token_data = token_resp.json()
 
@@ -408,7 +538,7 @@ async def google_reauthorize_callback(
         user_info = verify_google_id_token(id_token_raw, expected_nonce=expected_nonce)
         if user_info["email"].lower().strip() != current_user.email.lower().strip():
             _logger.warning("Reauthorize id_token email mismatch")
-            raise HTTPException(status_code=400, detail="Sessione OAuth non valida")
+            raise HTTPException(status_code=400, detail="Invalid OAuth session")
 
     granted_scopes: list[str] = token_data.get("scope", "").split()
 

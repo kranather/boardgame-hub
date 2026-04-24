@@ -67,6 +67,24 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   };
 
+  // Used by the native Android flow (Capacitor Google Sign-In). The native
+  // plugin returned an id_token (identity) and optionally a serverAuthCode
+  // (that the backend will exchange for a refresh_token to enable Google
+  // Calendar offline access). We post both to the backend which verifies the
+  // id_token, optionally swaps the code, and returns a bearer token in the
+  // response body (same pattern as email/password login). No cookie involved.
+  const loginViaGoogleMobile = async ({ idToken, serverAuthCode }) => {
+    const response = await axios.post(`${API_URL}/auth/google/mobile`, {
+      id_token: idToken,
+      server_auth_code: serverAuthCode || null,
+    });
+    const { access_token, user: userData } = response.data;
+    localStorage.setItem('token', access_token);
+    setToken(access_token);
+    setUser(userData);
+    return userData;
+  };
+
   const register = async (email, password, nickname, displayName) => {
     const response = await api().post('/auth/register', {
       email,
@@ -99,7 +117,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, register, logout, updateUser, api }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, logout, updateUser, api }}>
       {children}
     </AuthContext.Provider>
   );

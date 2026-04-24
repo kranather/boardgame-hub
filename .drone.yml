@@ -147,8 +147,8 @@ trigger:
   #   - all
 
 steps:
-  # 0. BUMP VERSION — calcola SemVer dai commit Conventional, aggiorna
-  # frontend/package.json, tagga e pusha. Sempre il primo step.
+  # 0. BUMP VERSION — compute SemVer bump from Conventional Commits,
+  # update frontend/package.json, tag, and push. Always the first step.
   - name: bump-version
     image: node:22.22
     environment:
@@ -158,7 +158,7 @@ steps:
       - git config user.email "drone@kranather.eu"
       - git config user.name "Drone CI"
       - git remote set-url origin "https://oauth2:$GITHUB_TOKEN@github.com/$DRONE_REPO.git"
-      # recupera i tag (il clone di drone è shallow senza tag)
+      # fetch tags (Drone's clone is shallow and tag-less by default)
       - git fetch --tags origin
       - bash cicd/bump-version.sh
 
@@ -173,6 +173,8 @@ steps:
     environment:
       CI: false
       DISABLE_ESLINT_PLUGIN: true
+      REACT_APP_GOOGLE_CLIENT_ID_WEB:
+        from_secret: GOOGLE_CLIENT_ID_TESTING
     commands:
       - cd frontend
       # .env file
@@ -182,6 +184,7 @@ steps:
           REACT_APP_IMPORT_POLL_INTERVAL_MS=3000
           REACT_APP_ENABLE_REGISTRATION=false
           REACT_APP_ENV=testing
+          REACT_APP_GOOGLE_CLIENT_ID_WEB=$REACT_APP_GOOGLE_CLIENT_ID_WEB
           EOF
       - yarn install --frozen-lockfile --network-timeout 600000
       - yarn build
@@ -226,9 +229,10 @@ steps:
       - rsync -avz --delete /artifacts/ $USERNAME@$SERVER:$DEPLOY_FOLDER
       - cat cicd/frontend.sh | ssh $USERNAME@$SERVER 'bash -s'
 
-  # 3. BUILD APK — genera l'APK release firmato (Capacitor + gradle).
-  # In coda a build-react per non saturare il runner e riusare i node_modules
-  # se l'immagine fosse compatibile (ora non lo è, quindi ri-fa yarn install).
+  # 3. BUILD APK — build the signed release APK (Capacitor + gradle).
+  # Runs after build-react so the runner isn't saturated, and so we could
+  # reuse node_modules if the docker image were compatible (it isn't, so
+  # we re-run yarn install here).
   - name: build-apk
     image: mingc/android-build-box:latest
     depends_on:
@@ -239,10 +243,16 @@ steps:
     environment:
       CI: "false"
       DISABLE_ESLINT_PLUGIN: "true"
-      # Ambiente = testing -> package com.boardgame.hub.testing
+      # Environment = testing -> package com.boardgame.hub.testing
       ENV_NAME: testing
       ANDROID_APP_ID_SUFFIX: .testing
       ANDROID_VERSION_NAME_SUFFIX: -testing
+      # Google OAuth Web Client ID: used by capacitor.config.js to
+      # configure the native Google Sign-In plugin. Not strictly a secret
+      # (the client id is a public identifier), but we store it as a Drone
+      # secret for centralized management.
+      REACT_APP_GOOGLE_CLIENT_ID_WEB:
+        from_secret: GOOGLE_CLIENT_ID_TESTING
       ANDROID_KEYSTORE_FILE: /tmp/release.keystore
       ANDROID_KEYSTORE_BASE64:
         from_secret: ANDROID_KEYSTORE_BASE64_TESTING
@@ -253,13 +263,13 @@ steps:
       ANDROID_KEY_PASSWORD:
         from_secret: ANDROID_KEY_PASSWORD_TESTING
     commands:
-      # sanity-check: tutti i secret di firma devono essere presenti
+      # sanity-check: all signing secrets must be present
       - |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "ERRORE: mancano uno o piu' secret di firma (ANDROID_KEYSTORE_*_TESTING)."
+            echo "ERROR: missing one or more signing secrets (ANDROID_KEYSTORE_*_TESTING)."
             exit 1
           fi
-      # decodifica il keystore dal base64 del secret
+      # decode the keystore from the base64-encoded secret
       - echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
       - cd frontend
       - |
@@ -268,10 +278,12 @@ steps:
           REACT_APP_IMPORT_POLL_INTERVAL_MS=3000
           REACT_APP_ENABLE_REGISTRATION=false
           REACT_APP_ENV=testing
+          REACT_APP_GOOGLE_CLIENT_ID_WEB=$REACT_APP_GOOGLE_CLIENT_ID_WEB
           EOF
-      # NODE_ENV=development inline + --production=false: forza install delle
-      # devDependencies (craco & co.) senza influenzare lo yarn build successivo,
-      # che ha bisogno di NODE_ENV=production per compilare correttamente React.
+      # Inline NODE_ENV=development + --production=false: forces install
+      # of devDependencies (craco & co.) without affecting the subsequent
+      # yarn build, which needs NODE_ENV=production to compile React
+      # correctly.
       - NODE_ENV=development yarn install --frozen-lockfile --network-timeout 600000 --production=false
       - yarn build
       - npx cap sync android
@@ -282,11 +294,11 @@ steps:
       - VERSION=$(node -p "require('../package.json').version")
       - cp app/build/outputs/apk/release/app-release.apk "/artifacts/apk/boardgame-hub-v${VERSION}-${ENV_NAME}.apk"
       - ls -lh /artifacts/apk/
-      # pulizia: rimuovi il keystore dal filesystem
+      # cleanup: remove the keystore from the filesystem
       - rm -f "$ANDROID_KEYSTORE_FILE"
 
-  # 4. GITHUB RELEASE — crea release sul tag (creato da bump-version) e
-  # carica l'APK come asset.
+  # 4. GITHUB RELEASE — create a GitHub release on the tag produced by
+  # bump-version and upload the APK as an asset.
   - name: github-release
     image: debian:12
     depends_on:
