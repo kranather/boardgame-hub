@@ -252,7 +252,7 @@ steps:
       # (the client id is a public identifier), but we store it as a Drone
       # secret for centralized management.
       REACT_APP_GOOGLE_CLIENT_ID_WEB:
-        from_secret: GOOGLE_CLIENT_ID_TESTING
+        from_secret: GOOGLE_CLIENT_ID_ANDROID_TESTING
       ANDROID_KEYSTORE_FILE: /tmp/release.keystore
       ANDROID_KEYSTORE_BASE64:
         from_secret: ANDROID_KEYSTORE_BASE64_TESTING
