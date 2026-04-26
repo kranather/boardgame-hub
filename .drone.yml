@@ -61,7 +61,9 @@ steps:
     environment:
       SERVER: 192.168.1.104
       USERNAME: boardgame
-      CORS_ORIGINS: http://192.168.1.104:3001,https://boardgamehub.kranather.eu
+      # https://localhost = Capacitor Android WebView (androidScheme: 'https')
+      # capacitor://localhost = Capacitor iOS WebView (default scheme, future-proofing)
+      CORS_ORIGINS: http://192.168.1.104:3001,https://boardgamehub.kranather.eu,https://localhost,capacitor://localhost
       DEPLOY_FOLDER: /opt/boardgame-hub/backend/
       SSH_KEY: 
         from_secret: SSH_KEY_DEPLOY_STAGING
@@ -252,7 +254,7 @@ steps:
       # (the client id is a public identifier), but we store it as a Drone
       # secret for centralized management.
       REACT_APP_GOOGLE_CLIENT_ID_WEB:
-        from_secret: GOOGLE_CLIENT_ID_ANDROID_TESTING
+        from_secret: GOOGLE_CLIENT_ID_TESTING
       ANDROID_KEYSTORE_FILE: /tmp/release.keystore
       ANDROID_KEYSTORE_BASE64:
         from_secret: ANDROID_KEYSTORE_BASE64_TESTING

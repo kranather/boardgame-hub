@@ -5,14 +5,26 @@ import { Capacitor } from '@capacitor/core';
 // (/api/auth/google/login). A static import would cause runtime errors
 // when the plugin tries to reach native code that isn't available in the
 // browser.
+//
+// IMPORTANT: the GoogleAuth object returned by Capacitor's registerPlugin
+// is a Proxy that intercepts EVERY property access (including .then) and
+// turns it into a native bridge call. If we resolve a Promise with this
+// object directly, the JS Promise machinery sees ".then" as a thenable
+// and tries to chain, calling the non-existent native method "then" ->
+// runtime error: "GoogleAuth.then() is not implemented on android".
+// We work around it by wrapping the plugin in a plain object: { plugin: ... }
+// is NOT thenable, so the Promise resolves cleanly.
 
 let googleAuthPluginPromise = null;
 
-const loadPlugin = async () => {
+const loadPlugin = () => {
   if (!googleAuthPluginPromise) {
-    googleAuthPluginPromise = import('@codetrix-studio/capacitor-google-auth').then(
-      (mod) => mod.GoogleAuth,
-    );
+    googleAuthPluginPromise = import('@codetrix-studio/capacitor-google-auth')
+      .then((mod) => ({ plugin: mod.GoogleAuth }))
+      .catch((err) => {
+        googleAuthPluginPromise = null;
+        throw err;
+      });
   }
   return googleAuthPluginPromise;
 };
@@ -35,7 +47,7 @@ export const initializeNativeGoogleAuth = async () => {
     console.warn('[GoogleAuth] REACT_APP_GOOGLE_CLIENT_ID_WEB not set: mobile Google Sign-In will not work.');
     return;
   }
-  const GoogleAuth = await loadPlugin();
+  const { plugin: GoogleAuth } = await loadPlugin();
   await GoogleAuth.initialize({
     clientId: serverClientId,
     scopes: NATIVE_SCOPES,
@@ -53,7 +65,7 @@ export const initializeNativeGoogleAuth = async () => {
 //                   when forceCodeForRefreshToken + grantOfflineAccess
 //                   are enabled.
 export const signInWithGoogleNative = async () => {
-  const GoogleAuth = await loadPlugin();
+  const { plugin: GoogleAuth } = await loadPlugin();
   const result = await GoogleAuth.signIn();
   const idToken = result?.authentication?.idToken;
   if (!idToken) {
@@ -68,7 +80,7 @@ export const signInWithGoogleNative = async () => {
 export const signOutGoogleNative = async () => {
   if (!isNativeApp()) return;
   try {
-    const GoogleAuth = await loadPlugin();
+    const { plugin: GoogleAuth } = await loadPlugin();
     await GoogleAuth.signOut();
   } catch {
     // non-blocking

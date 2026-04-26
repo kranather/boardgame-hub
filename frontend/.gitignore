@@ -18,6 +18,11 @@
 .env.test.local
 .env.production.local
 
+# local APK build (scripts/build-apk-local.sh)
+.env.local-build
+.env.local-build.bak.*
+boardgame-hub-v*-local.apk
+
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

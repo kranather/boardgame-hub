@@ -67,7 +67,8 @@
     "postinstall": "node -e \"try{require('child_process').execSync('git rev-parse --is-inside-work-tree',{stdio:'ignore'});require('child_process').execSync('git config core.hooksPath .githooks',{cwd:'..',stdio:'inherit'})}catch(e){}\"",
     "android:sync": "craco build && cap sync android",
     "android:dev": "yarn android:sync && cd android && ./gradlew assembleDebug",
-    "android:release": "yarn android:sync && cd android && ./gradlew assembleRelease"
+    "android:release": "yarn android:sync && cd android && ./gradlew assembleRelease",
+    "android:local": "bash ./scripts/build-apk-local.sh"
   },
   "browserslist": {
     "production": [

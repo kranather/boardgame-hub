@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { signOutGoogleNative } from '../helpers/googleAuth';
 
 const API_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -110,6 +111,11 @@ export const AuthProvider = ({ children }) => {
     } catch (_) {
       // ignore
     }
+    // On Android, also revoke the cached Google Sign-In session so that the
+    // next "Continue with Google" tap shows the account chooser again
+    // instead of silently signing in with the previously chosen account.
+    // No-op on the web (the helper checks Capacitor.isNativePlatform()).
+    await signOutGoogleNative();
   };
 
   const updateUser = (userData) => {
