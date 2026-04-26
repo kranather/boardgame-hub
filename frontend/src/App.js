@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Toaster } from './components/ui/sonner';
 import { initializeNativeGoogleAuth } from './helpers/googleAuth';
+import { registerDeepLinkHandler } from './helpers/deepLinks';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -55,6 +56,12 @@ const PublicRoute = ({ children }) => {
 };
 
 function AppRoutes() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    return registerDeepLinkHandler(navigate);
+  }, [navigate]);
+
   return (
     <Routes>
       <Route path="/" element={<PublicRoute><LandingPage /></PublicRoute>} />

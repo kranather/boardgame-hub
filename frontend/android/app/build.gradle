@@ -19,6 +19,17 @@ def hasReleaseSigning = keystoreFilePath != null && !keystoreFilePath.isEmpty()
 def appIdSuffix = System.getenv('ANDROID_APP_ID_SUFFIX') ?: ""
 def versionNameEnvSuffix = System.getenv('ANDROID_VERSION_NAME_SUFFIX') ?: ""
 
+// Host used by the App Links intent-filter. Resolves in this order:
+//   1. ANDROID_APPLINKS_HOST env var (per-build override, set in CI)
+//   2. APPLINKS_HOST_TESTING / APPLINKS_HOST_PRODUCTION in variables.gradle
+//      (selected by appIdSuffix). Edit variables.gradle to change the default.
+// The matching assetlinks.json must be served at
+// https://<host>/.well-known/assetlinks.json with this app's signing SHA256.
+def defaultApplinksHost = appIdSuffix == ".testing" ?
+        rootProject.ext.applinksHostTesting :
+        rootProject.ext.applinksHostProduction
+def applinksHost = System.getenv('ANDROID_APPLINKS_HOST') ?: defaultApplinksHost
+
 android {
     namespace = "com.boardgame.hub"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -30,6 +41,7 @@ android {
         versionCode computedVersionCode
         versionName semver + versionNameEnvSuffix
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders = [applinksHost: applinksHost]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
