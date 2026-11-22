@@ -1,4 +1,6 @@
-FROM python:3.11-slim
+# Same Python minor version as the Drone CI image (python:3.12.3), which also
+# compiles the .pyc files that are deployed.
+FROM python:3.12-slim
 
 WORKDIR /app
 
