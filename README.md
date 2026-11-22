@@ -53,9 +53,11 @@ docs/       documentazione (indice in docs/README.md)
 ## Documentazione
 
 - [`docs/README.md`](docs/README.md) — indice dei documenti
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architettura
+- [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — modello dati
 - [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — setup locale
 - [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md) — tutte le variabili d'ambiente
 - [`docs/plans/IMPROVEMENT_PLAN.md`](docs/plans/IMPROVEMENT_PLAN.md) — piano di lavoro in corso e convenzioni (un task = un branch, Conventional Commits imposti da `.githooks/commit-msg`)
 - API: Swagger su `http://localhost:8001/docs` con il backend avviato
 
-Architettura, modello dati, deploy e Android sono in preparazione (fase F3 del piano).
+Sessioni, autenticazione, integrazioni, deploy e Android sono in preparazione (fase F3 del piano).
