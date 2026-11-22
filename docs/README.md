@@ -4,6 +4,8 @@ Indice dei documenti attuali. La documentazione completa è in corso di riscritt
 
 | Documento | Contenuto | Stato |
 |---|---|---|
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Componenti, livelli del backend, sessioni DB, autenticazione, lavoro in background, frontend | aggiornato (D2) |
+| [`DATA_MODEL.md`](DATA_MODEL.md) | Tabelle, colonne JSONB, diagramma ER, note per le query | aggiornato (D2) |
 | [`LOCAL_SETUP.md`](LOCAL_SETUP.md) | Avvio di backend, database e frontend in locale; test; problemi comuni | aggiornato (D1) |
 | [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md) | Tutte le variabili d'ambiente di backend, frontend e test | aggiornato (D1) |
 | [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md) | Piano di miglioramento, protocollo di lavoro, registro avanzamento | aggiornato |
