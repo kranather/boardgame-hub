@@ -102,6 +102,14 @@ class UpdateBoardGameDb(BaseModel):
     parent_bgg_id: str | None = None
 
 
+class BoardGameNameEntry(BaseModel):
+    """Lightweight projection used for name-based deduplication."""
+    id: uuid.UUID
+    canonical_name: str
+    bgg_id: str | None = None
+    year_released: int | None = None
+
+
 class BoardGameFilter(BaseModel):
     game_ids: List[uuid.UUID] | None = None
     canonical_name: str | None = None

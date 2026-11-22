@@ -8,6 +8,7 @@ from app.db import get_db_session
 from app.orm_models.boardgame import BoardGameTable
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.models.boardgame_repo import (
+    BoardGameNameEntry,
     BoardGameDb,
     BoardGameFilter,
     NewBoardGameDb,
@@ -57,6 +58,19 @@ class PostgresBoardGameRepository(BoardgamesRepository):
             )
             rows = result.scalars().all()
         return [_orm_to_pydantic(row) for row in rows]
+
+    async def list_name_entries(self) -> List[BoardGameNameEntry]:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(
+                    BoardGameTable.id,
+                    BoardGameTable.canonical_name,
+                    BoardGameTable.bgg_id,
+                    BoardGameTable.year_released,
+                )
+            )
+            rows = result.all()
+        return [BoardGameNameEntry.model_validate(row._asdict()) for row in rows]
 
     # ------------------------------------------------------------------
     # Write

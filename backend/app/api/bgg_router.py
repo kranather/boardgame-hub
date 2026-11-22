@@ -480,6 +480,7 @@ async def _upsert_game(
     existing = await find_matching_game(
         game_data.canonical_name,
         game_data.bgg_id,
+        game_data.year_released,
         boardgames_repo=boardgames_repo,
     )
 

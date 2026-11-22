@@ -49,7 +49,9 @@ async def create_boardgame(
 ):
     # Check for existing game with similar name (deduplication)
     existing = await find_matching_game(
-        data.canonical_name, boardgames_repo=boardgames_repo
+        data.canonical_name,
+        year_released=data.year_released,
+        boardgames_repo=boardgames_repo,
     )
 
     if existing:

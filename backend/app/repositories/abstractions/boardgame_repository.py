@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import List
 import uuid
 
-from app.repositories.models.boardgame_repo import BoardGameDb, BoardGameFilter, NewBoardGameDb, UpdateBoardGameDb
+from app.repositories.models.boardgame_repo import BoardGameDb, BoardGameFilter, BoardGameNameEntry, NewBoardGameDb, UpdateBoardGameDb
 
 
 class BoardgamesRepository(ABC):
@@ -17,6 +17,12 @@ class BoardgamesRepository(ABC):
 
     @abstractmethod
     async def get_all(self, limit: int) -> List[BoardGameDb] | None:
+        pass
+
+    @abstractmethod
+    async def list_name_entries(self) -> List[BoardGameNameEntry]:
+        """Every game's id, name, bgg_id and year (no limit): the input of
+        name-based deduplication."""
         pass
 
     @abstractmethod
