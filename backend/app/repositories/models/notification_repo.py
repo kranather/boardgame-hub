@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 import uuid
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.helpers.helper_service import now_iso
 
@@ -47,7 +47,7 @@ class NewNotificationDb(BaseModel):
     message: str
     data: NotificationDataDb | None
     read: bool = False
-    created_at: datetime = now_iso()
+    created_at: datetime = Field(default_factory=now_iso)
 
 class NotificationFilter(BaseModel):
     model_config = ConfigDict(extra="ignore")

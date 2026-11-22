@@ -2,7 +2,7 @@
 from datetime import datetime
 from enum import Enum
 import uuid
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.helpers.helper_service import now_iso
 
@@ -74,7 +74,7 @@ class NewUserDb(BaseModel):
     is_email_verified: bool| None  = None
     notification_settings: NotificationSettingsSchemaDb| None
     oauth_accounts: list[OAuthAccountSchemaDb]
-    created_at: datetime = now_iso()
+    created_at: datetime = Field(default_factory=now_iso)
 
 
 # --- User ---

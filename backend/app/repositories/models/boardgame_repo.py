@@ -2,8 +2,8 @@ from datetime import datetime
 from typing import Any, Dict, List
 import uuid
 
-from litellm import BaseModel, Enum
-from pydantic import ConfigDict, field_validator
+from enum import Enum
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.helpers.helper_service import now_iso
 
@@ -77,7 +77,7 @@ class NewBoardGameDb(BaseModel):
     bgg_id: str | None = None
     subtype: str | None = None
     parent_bgg_id: str | None = None
-    created_at: datetime = now_iso()
+    created_at: datetime = Field(default_factory=now_iso)
 
 
 class UpdateBoardGameDb(BaseModel):
