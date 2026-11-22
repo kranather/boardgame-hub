@@ -1,70 +1,57 @@
-# Getting Started with Create React App
+# BoardGame Hub — Frontend
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Single-page app React 19 (Create React App + [craco](https://craco.js.org/)), Tailwind CSS e componenti shadcn/ui. Lo stesso build viene impacchettato come app Android con Capacitor.
 
-## Available Scripts
+## Avvio in locale
 
-In the project directory, you can run:
+Requisiti: Node.js 22 e Yarn 1. Il backend deve essere in esecuzione (di default su `http://localhost:8001`).
 
-### `npm start`
+```bash
+yarn install
+yarn start          # http://localhost:3000
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+Le variabili si leggono **solo all'avvio**: dopo averle cambiate, riavviare `yarn start`. In locale vanno in `frontend/.env.development.local` (ignorato da git):
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+| Variabile | Obbligatoria | Uso |
+|---|---|---|
+| `REACT_APP_BACKEND_URL` | sì | URL del backend senza `/api`, es. `http://localhost:8001`. Se manca, tutte le chiamate falliscono. |
+| `REACT_APP_ENABLE_REGISTRATION` | no | `true` mostra il modulo di registrazione; qualsiasi altro valore mostra "registrazione chiusa". |
+| `REACT_APP_ENV` | no | Etichetta d'ambiente mostrata nell'header (es. `testing`). |
+| `REACT_APP_IMPORT_POLL_INTERVAL_MS` | no | Intervallo di polling dell'import da BGG (default 5000). |
+| `REACT_APP_GOOGLE_CLIENT_ID_WEB` | solo Android | Client ID web di Google per il Sign-In nativo (anche per `npx cap sync`). |
 
-### `npm test`
+Esempio minimo:
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```
+REACT_APP_BACKEND_URL=http://localhost:8001
+REACT_APP_ENABLE_REGISTRATION=true
+```
 
-### `npm run build`
+## Comandi
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+| Comando | Cosa fa |
+|---|---|
+| `yarn start` | Server di sviluppo con ricaricamento automatico |
+| `CI=true yarn test --watchAll=false` | Test Jest una volta sola (in Drone gira prima del build) |
+| `yarn build` | Build di produzione in `build/` |
+| `yarn android:dev` / `yarn android:release` | Build + `cap sync` + APK debug / release |
+| `yarn android:local` | APK firmato in locale (`scripts/build-apk-local.sh`) |
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Struttura
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+```
+src/
+  pages/        una pagina per route (sessioni, gruppi, libreria, notifiche, impostazioni, ...)
+  components/   Layout e componenti condivisi; ui/ = componenti shadcn
+  contexts/     AuthContext (token, utente, istanza axios)
+  lib/          helper puri e testati (giochi disponibili, notifiche, utils)
+  helpers/      Google Sign-In nativo, deep link Android
+  hooks/
+```
 
-### `npm run eject`
+I test Jest stanno accanto al codice (`*.test.js`).
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Deploy
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Gestito dalla pipeline Drone (`.drone.yml`, pipeline `react-cicd`): bump di versione, test, build, deploy dei file statici e APK. Dettagli in `docs/DEPLOYMENT.md` (in preparazione, task D4).

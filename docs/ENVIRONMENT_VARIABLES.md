@@ -1,3 +1,5 @@
+> **ATTENZIONE — documento obsoleto** (descrive la configurazione MongoDB della prima versione). Sarà riscritto dal codice nel task D1; nel frattempo la fonte di verità è il codice: `backend/app/config.py`, `backend/app/db.py` (`DATABASE_URL_APP`), `backend/server.py` (`CORS_ORIGINS`), `backend/alembic/env.py` (`DATABASE_URL_MIGRATIONS`).
+
 # Configurazione Variabili d'Ambiente
 
 ## Overview

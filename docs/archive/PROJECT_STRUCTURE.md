@@ -1,3 +1,6 @@
+> **OBSOLETO — archiviato il 2026-11-23 (task D0).** Basato sulla prima versione del progetto (MongoDB, Docker Compose, Supervisor), non sul codice attuale (PostgreSQL, Drone, systemd).
+> La struttura reale sarà in `docs/ARCHITECTURE.md` e `docs/DATA_MODEL.md` (task D2).
+
 # Struttura Progetto e File Necessari
 
 ## Struttura Entità BoardGame
