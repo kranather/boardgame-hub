@@ -445,11 +445,12 @@ Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a
   - Email: non loggare in chiaro (usare `UserId`); eventuale eccezione solo a livello `DEBUG`.
   - Test: nessun log emesso durante il flusso di registrazione/login contiene la password, il JWT o l'email.
 - [ ] **F7-05 — Infrastruttura Seq** *(AZIONE UTENTE: l'utente prepara l'infrastruttura; l'agente fornisce comandi e configurazione in un blocco ⚠️ AZIONE RICHIESTA)*
-  - Proxmox: LXC Debian 12 dedicato con `nesting=1` (e `keyctl=1`) + Docker, oppure Docker su un host esistente. Seq su Linux è distribuito solo come immagine Docker (`datalust/seq`).
-  - Risorse indicative da confermare sulla documentazione Datalust al momento dell'installazione: 2 GB RAM, 2 vCPU, disco dedicato 10-20 GB; limitare la cache di Seq e impostare una retention (es. 14 giorni).
-  - Sicurezza: interfaccia accessibile solo dalla LAN, autenticazione attivata, API key dedicata al backend con permesso di sola ingestione.
-  - Deploy: aggiungere `SEQ_URL` e `SEQ_API_KEY` come secret Drone e nel `.env` generato in `.drone.yml`.
-  - Prerequisito utente: verificare la RAM effettivamente assegnata a container/VM in Proxmox (comandi nel messaggio del 2026-11-22).
+  - **Guida passo-passo: [`docs/infra/SEQ_SETUP.md`](../infra/SEQ_SETUP.md)** (verificata sulla documentazione Datalust il 2026-11-22).
+  - Scelte: LXC Debian 12 dedicato (`nesting=1,keyctl=1`) + Docker (`docker.io`); LXC 4096 MB / 2 vCPU / 32 GB; container Seq `--memory=3g --memory-swap=3g` (Seq si dimensiona sul limite del container — la documentazione non espone un'opzione di cache separata); immagine fissata `datalust/seq:2026.1.17526`; licenza Individual gratuita; retention 14 giorni; porta 80 UI, 5341 sola ingestione; API key con solo permesso `Ingest`.
+  - Requisiti documentati Datalust per "light workloads": 2 core, 3.5 GB RAM, 50 GB SSD (30 giorni di retention) — qui il volume è molto inferiore.
+  - Sicurezza: accessibile solo dalla LAN, autenticazione attiva (impostando `SEQ_FIRSTRUN_ADMINPASSWORD`: senza password Seq parte **senza** autenticazione).
+  - Deploy (parte agente, durante F7): `SEQ_URL` e `SEQ_API_KEY` come secret Drone e nel `.env` generato in `.drone.yml`.
+  - Prerequisito verificato: RAM Proxmox sufficiente (vedi registro).
 - [ ] **F7-06 — Documentazione**: `docs/LOGGING.md` (variabili, livelli, proprietà disponibili, query Seq utili, policy dati personali) e voce in `docs/ENVIRONMENT_VARIABLES.md`.
 
 ---
