@@ -35,6 +35,16 @@ class UserUpdateRequest(BaseModel):
     google_calendar_integration_enabled: bool| None = None
 
 
+class PublicUserResponse(BaseModel):
+    """Profile of *another* user: only what is needed to render them in a
+    group or session. Never add email, tokens or settings here."""
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID
+    nickname: str
+    avatar_url: str | None = None
+    preferred_color: str | None = None
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID

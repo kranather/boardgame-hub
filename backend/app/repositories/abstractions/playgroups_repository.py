@@ -28,6 +28,11 @@ class PlaygroupRepository(ABC):
         pass
 
     @abstractmethod
+    async def users_share_a_group(self, user_a: uuid.UUID, user_b: uuid.UUID) -> bool:
+        """True if at least one playgroup has both users as members."""
+        pass
+
+    @abstractmethod
     async def create(self, user: NewPlayGroupDb) -> None:
         pass
 

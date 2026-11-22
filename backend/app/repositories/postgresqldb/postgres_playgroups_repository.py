@@ -68,6 +68,16 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
             rows = result.scalars().all()
         return [_orm_to_pydantic(row) for row in rows]
 
+    async def users_share_a_group(self, user_a: uuid.UUID, user_b: uuid.UUID) -> bool:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(PlayGroupTable.id)
+                .where(PlayGroupTable.members.contains([{"user_id": str(user_a)}]))
+                .where(PlayGroupTable.members.contains([{"user_id": str(user_b)}]))
+                .limit(1)
+            )
+            return result.first() is not None
+
     # ------------------------------------------------------------------
     # Write
     # ------------------------------------------------------------------
