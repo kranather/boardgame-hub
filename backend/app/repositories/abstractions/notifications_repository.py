@@ -1,10 +1,31 @@
 from abc import ABC, abstractmethod
 from typing import List
 import uuid
-from app.repositories.models.notification_repo import NewNotificationDb, NotificationDb, NotificationFilter
+from app.repositories.models.notification_repo import (
+    InviteResponse,
+    NewNotificationDb,
+    NotificationDb,
+    NotificationFilter,
+)
 
 
 class NotificationsRepository(ABC):
+
+    @abstractmethod
+    async def get_by_id(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID
+    ) -> NotificationDb | None:
+        """Return the notification only if it belongs to `user_id`."""
+        pass
+
+    @abstractmethod
+    async def record_invite_response(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID, response: InviteResponse
+    ) -> bool:
+        """Atomically record the answer to a GROUP_INVITE notification owned by
+        `user_id` and mark it read. Returns False if the notification does not
+        exist, is not a group invite, or was already answered."""
+        pass
 
     @abstractmethod
     async def find_all(self, filter: NotificationFilter, limit: int) -> List[NotificationDb] | None:

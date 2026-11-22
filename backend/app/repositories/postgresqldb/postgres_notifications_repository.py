@@ -2,15 +2,18 @@ import logging
 import uuid
 from typing import List
 
-from sqlalchemy import select, update
+from sqlalchemy import cast, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.db import get_db_session
 from app.orm_models.notification import NotificationTable
 from app.repositories.abstractions.notifications_repository import NotificationsRepository
 from app.repositories.models.notification_repo import (
+    InviteResponse,
     NewNotificationDb,
     NotificationDb,
     NotificationFilter,
+    NotificationType,
 )
 
 logger = logging.getLogger(__name__)
@@ -22,6 +25,43 @@ def _orm_to_pydantic(row: NotificationTable) -> NotificationDb:
 
 
 class PostgresNotificationsRepository(NotificationsRepository):
+
+    async def get_by_id(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID
+    ) -> NotificationDb | None:
+        async with get_db_session() as session:
+            result = await session.execute(
+                select(NotificationTable)
+                .where(NotificationTable.id == notification_id)
+                .where(NotificationTable.user_id == user_id)
+            )
+            row = result.scalar_one_or_none()
+        return _orm_to_pydantic(row) if row else None
+
+    async def record_invite_response(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID, response: InviteResponse
+    ) -> bool:
+        # Single conditional UPDATE: the "not yet answered" check and the write
+        # happen atomically, so a double submit cannot consume an invite twice.
+        current_data = func.coalesce(NotificationTable.data, cast({}, JSONB))
+        async with get_db_session() as session:
+            result = await session.execute(
+                update(NotificationTable)
+                .where(NotificationTable.id == notification_id)
+                .where(NotificationTable.user_id == user_id)
+                .where(NotificationTable.notification_type == NotificationType.GROUP_INVITE)
+                # ->> returns NULL both when the key is missing (older rows)
+                # and when it is JSON null (rows serialized with the field).
+                .where(current_data["invite_response"].astext.is_(None))
+                .values(
+                    read=True,
+                    data=current_data.op("||")(
+                        func.jsonb_build_object("invite_response", response)
+                    ),
+                )
+                .returning(NotificationTable.id)
+            )
+            return result.scalar_one_or_none() is not None
 
     async def find_all(self, filter: NotificationFilter, limit: int) -> List[NotificationDb]:
         async with get_db_session() as session:

@@ -352,7 +352,7 @@ class DirectInviteRequest(BaseModel):
 
 
 class InviteResponseRequest(BaseModel):
-    notification_id: str
+    notification_id: uuid.UUID
     accepted: bool
 
 
@@ -413,60 +413,70 @@ async def direct_invite(
 
 @playgroups_router.post("/{group_id}/invite-response")
 async def invite_response(
-    group_id: str,
+    group_id: uuid.UUID,
     body: InviteResponseRequest,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
     users_repo: UserRepository = Depends(get_user_repository),
 ):
-    playgroup_id = uuid.UUID(group_id)
-    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    playgroup = await playgroups_repo.get_by_id(group_id)
     if not playgroup:
         raise HTTPException(status_code=404, detail="Group not found")
 
-    if body.accepted:
-        if not any(m.user_id == current_user.id for m in playgroup.members):
-            await playgroups_repo.add_member_direct(
-                playgroup_id,
-                PlayGroupMemberDb(
-                    user_id=current_user.id,
-                    role=PlayGroupMemberRole.ROLE_MEMBER,
-                    joined_at=now_iso(),
-                    preferred_color=current_user.preferred_color,
-                ),
-            )
+    # The caller must own a GROUP_INVITE notification for *this* group:
+    # without this check anyone knowing a group id could join it.
+    invite = await notifications_repo.get_by_id(body.notification_id, current_user.id)
+    if (
+        not invite
+        or invite.notification_type != NotificationType.GROUP_INVITE
+        or not invite.data
+        or invite.data.group_id != group_id
+    ):
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    if invite.data.invite_response is not None:
+        raise HTTPException(status_code=409, detail="Invitation already answered")
 
-    # Mark the original invite notification as read
-    await notifications_repo.mark_notification_read(
-        uuid.UUID(body.notification_id), current_user.id
-    )
-
-    # Notify the admin who sent the invite
-    # Fetch the updated group to find invited_by from the notification data
-    # We resolve the inviter from the notification — look it up via the notifications list
-    # For simplicity, the inviter user_id was stored in the notification data;
-    # we re-read the notification to get it. Since mark_notification_read already updated it,
-    # we rely on the group creator/admin list to find the right person.
-    # Best approach: re-query the stored notification before marking read — but since we
-    # don't have a get_by_id on notifications, we pass invited_by_user_id via body.
-    # Instead, we'll find the admin who sent the invite from playgroup members (all admins get notified).
     action = "accepted" if body.accepted else "declined"
-    action_title = "Invite Accepted" if body.accepted else "Invite Declined"
+    # Atomic claim: a concurrent duplicate request loses here.
+    if not await notifications_repo.record_invite_response(
+        body.notification_id, current_user.id, action
+    ):
+        raise HTTPException(status_code=409, detail="Invitation already answered")
 
-    admins = [m for m in playgroup.members if m.role == PlayGroupMemberRole.ROLE_ADMIN]
-    for admin in admins:
+    if body.accepted and not any(m.user_id == current_user.id for m in playgroup.members):
+        await playgroups_repo.add_member_direct(
+            group_id,
+            PlayGroupMemberDb(
+                user_id=current_user.id,
+                role=PlayGroupMemberRole.ROLE_MEMBER,
+                joined_at=now_iso(),
+                preferred_color=current_user.preferred_color,
+            ),
+        )
+
+    # Notify the admin who sent the invite; fall back to every admin when the
+    # inviter is unknown (older notifications) or no longer a member.
+    action_title = "Invite Accepted" if body.accepted else "Invite Declined"
+    inviter_id = invite.data.invited_by_user_id
+    recipients = [
+        m for m in playgroup.members
+        if inviter_id is not None and m.user_id == inviter_id
+    ] or [m for m in playgroup.members if m.role == PlayGroupMemberRole.ROLE_ADMIN]
+
+    for recipient in recipients:
         await notifications_repo.create_new_notification(NewNotificationDb(
             id=generate_uuid(),
-            user_id=admin.user_id,
+            user_id=recipient.user_id,
             notification_type=NotificationType.GROUP_INVITE_RESPONSE,
             title=action_title,
             message=f"{current_user.nickname} {action} the invitation to join {playgroup.name}",
-            data=NotificationDataDb(group_id=playgroup_id),
+            data=NotificationDataDb(group_id=group_id),
+            created_at=now_iso(),
         ))
 
-        # Send email to admin if enabled
-        admin_user = await users_repo.get_by_id(admin.user_id)
+        # Send email to the recipient if enabled
+        admin_user = await users_repo.get_by_id(recipient.user_id)
         if admin_user and admin_user.notification_settings and admin_user.notification_settings.email_enabled:
             try:
                 EmailService().send_group_invite_response_email(

@@ -15,6 +15,7 @@ class NotificationDataResponse(BaseModel):
     session_id: uuid.UUID | None = None
     group_id: uuid.UUID | None = None
     invited_by_user_id: uuid.UUID | None = None
+    invite_response: str | None = None
 
 
 # Notification Models
