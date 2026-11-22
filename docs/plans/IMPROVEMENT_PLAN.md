@@ -180,7 +180,9 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: aggiungere `get_by_id(notification_id, user_id)` al repository notifiche (abstraction + postgres); richiedere che la notifica sia dell'utente, di tipo `GROUP_INVITE`, con `data.group_id == group_id` e non già letta. Altrimenti 403/404. Notificare solo `data.invited_by_user_id` (non tutti gli admin), eliminando il commento lungo obsoleto.
   - Test: utente senza invito → 403 e non diventa membro; con invito valido → membro; riuso della stessa notifica → rifiutato.
 
-- [ ] **F1-03 — Voti: nessun controllo partecipante, voti duplicati, opzioni non validate**
+- [x] **F1-03 — Voti: nessun controllo partecipante, voti duplicati, opzioni non validate**
+  - **Fatto:** helper `_require_accepted_participant` (403 per estranei, `pending` e `declined` — coerente con `canVote` del frontend, quindi Q1 chiusa), `_validated_option_ids` (dedup + 400 su id sconosciuti), `_validated_game_votes` (espansioni solo per opzioni votate e offerte dall'opzione, dedup). Repository: le coppie `remove_*_vote`/`add_*_vote` (una transazione per opzione) sostituite da `replace_session_date_votes` / `replace_session_game_votes`, una sola transazione con `SELECT ... FOR UPDATE` sulla sessione. Lista vuota = ritiro dei propri voti.
+  - Test: `tests/test_gamesession_votes.py` (12; 9 falliscono sul codice precedente, 3 verificano comportamenti preservati inclusa la chiusura).
   - File: `backend/app/api/gamesessions_router.py` `vote_date` / `vote_game` (~r. 596-687)
   - Fix: richiedere partecipante con stato `ACCEPTED` (decidere se `PENDING` vota implicitamente accettando: **default = 403 se non ACCEPTED**); deduplicare `option_ids`; 400 se un id non appartiene al poll; validare che le chiavi di `expansion_votes` siano opzioni votate.
   - Test: non partecipante → 403; `[A, A, A]` → un solo voto; opzione inesistente → 400 (non 500).
@@ -388,7 +390,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 
 | ID | Domanda | Default proposto |
 |---|---|---|
-| Q1 | Un partecipante `PENDING` può votare (accettando implicitamente)? | No, 403 |
+| Q1 | ~~Un partecipante `PENDING` può votare (accettando implicitamente)?~~ | **Chiusa (F1-03):** no, 403 — l'UI già lo impedisce |
 | Q2 | L'endpoint visibilità libreria va collegato alla UI o rimosso? | Collegare |
 | Q3 | Autenticazione web: solo cookie HttpOnly? | Sì (F5-10) |
 | Q4 | In produzione c'è nginx davanti? Quale configurazione? | Da documentare in D4 |
@@ -410,3 +412,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-01 | fatto | `fix/F1-01-remove-member-target` | 20 passed. Prossimo task: F1-02 |
 | 2026-11-22 | — | protocollo | `fix/F1-02-invite-response-authorization` | Aggiunta sezione "Azioni a carico dell'utente" (blocco ⚠️ AZIONE RICHIESTA) |
 | 2026-11-22 | F1-02 | fatto | `fix/F1-02-invite-response-authorization` | 28 passed. Nessuna azione richiesta su DB o server. Aggiunti F1-17 (timestamp default) e F5-12 (UX inviti). Prossimo task: F1-03 |
+| 2026-11-22 | F1-03 | fatto | `fix/F1-03-vote-validation` | 40 passed. Nessuna azione richiesta su DB o server. Q1 chiusa. Prossimo task: F1-04 |
