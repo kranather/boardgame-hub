@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from app.helpers.helper_user_service import get_current_user
 from app.helpers import google_calendar_service
 
-from app.models.boardgame import AvailableGamesResponse
+from app.models.boardgame import AvailableGameResponse, AvailableGamesResponse
 from app.models.gamesession import (
     AddDateOptionRequest,
     AddGameOptionRequest,
@@ -704,7 +704,7 @@ async def respond_to_session(
 
     # Check if all have responded
     updated = await gamesessions_repo.get_by_id(session_id_uuid)
-    if updated == None:
+    if updated is None:
         raise HTTPException(404, "GameSession not found")
 
     all_responded = all(p.status != "pending" for p in updated.participants)
@@ -1130,4 +1130,7 @@ async def get_available_games(
         key=lambda x: (x["incompatible"], not x["is_best"], x["canonical_name"])
     )
 
-    return AvailableGamesResponse(group_size=group_size, games=result)
+    return AvailableGamesResponse(
+        group_size=group_size,
+        games=[AvailableGameResponse.model_validate(game) for game in result],
+    )

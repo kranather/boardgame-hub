@@ -35,7 +35,7 @@ async def update_user(
         await users_repo.update(user_id=current_user_id, update_data=user_update_db)
 
     updated_user = await users_repo.get_by_id(current_user_id)
-    if updated_user == None:
+    if updated_user is None:
         raise HTTPException(404, "User not found")
 
     # Side-effect: propagate a calendar rename to Google when the user

@@ -1,0 +1,9 @@
+# Ruff configuration for the backend (F2-06). Default rule set (E4, E7, E9, F).
+target-version = "py312"
+extend-exclude = ["venv"]
+
+[lint.per-file-ignores]
+# load_dotenv() must run before the app modules read os.environ.
+"alembic/env.py" = ["E402"]
+# Column-aligned "if field in explicitly_set: row.field = ..." block.
+"app/repositories/postgresqldb/postgres_boardgames_repository.py" = ["E701"]

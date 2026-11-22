@@ -6,8 +6,8 @@ pytest-asyncio==1.5.0
 # Embedded PostgreSQL used by tests/conftest.py when TEST_DATABASE_URL is not set
 pgserver==0.1.4
 
-# Linters and type checking (moved from requirements.txt in F2-05)
+# Linters and type checking (ruff replaces flake8 since F2-06; config in ruff.toml)
 mypy==1.19.1
 black==25.12.0
-flake8==7.3.0
+ruff==0.8.6
 isort==7.0.0

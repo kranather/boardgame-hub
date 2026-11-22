@@ -364,7 +364,7 @@ def _build_event_body(
     ext = {_EXT_SESSION_KEY: str(session.id)}
 
     start_dt, is_placeholder = _session_start(session)
-    if is_placeholder:
+    if is_placeholder or start_dt is None:
         placeholder_date = (datetime.now(timezone.utc) + _PLACEHOLDER_OFFSET).date()
         body: dict = {
             "summary": summary,

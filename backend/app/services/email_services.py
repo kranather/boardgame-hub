@@ -79,7 +79,7 @@ class EmailService:
         retry logic, logging, or error handling in one place later.
         """
         
-        if SENDER_EMAIL_FROM == None:
+        if SENDER_EMAIL_FROM is None:
             raise Exception("sender email address None in configuration!")
         
         resend.Emails.send(
