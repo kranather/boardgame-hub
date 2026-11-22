@@ -203,7 +203,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: `user_id=p.user_id`, `group_id=session.play_group_id`, escludere i `DECLINED`; meglio riusare `_notify_session_participants(..., exclude_user_id=current_user.id)`. Rimuovere il codice commentato.
   - Test: 3 partecipanti, uno cancella → gli altri 2 ricevono la notifica.
 
-- [ ] **F1-06 — `PATCH /notifications/{id}/read` restituisce sempre 500**
+- [x] **F1-06 — `PATCH /notifications/{id}/read` restituisce sempre 500**
+  - **Fatto:** il repository restituisce `bool` (`UPDATE ... RETURNING id`), il router risponde 404 se `False`; `notification_id` UUID (422). Idempotente (una notifica già letta → 200). Test: `tests/test_notifications.py` (6; 5 falliscono sul codice precedente, `read-all` già funzionante e coperto).
   - File: `backend/app/api/notifications_router.py` (~r. 52), `postgres_notifications_repository.py` `mark_notification_read`
   - Fix: il repository restituisce `bool` (`result.rowcount > 0`); aggiornare l'abstraction; router 404 se `False`. `notification_id: uuid.UUID`.
   - Test: notifica propria → 200 e `read=True`; notifica altrui → 404.
@@ -422,3 +423,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-03 | fatto | `fix/F1-03-vote-validation` | 40 passed. Nessuna azione richiesta su DB o server. Q1 chiusa. Prossimo task: F1-04 |
 | 2026-11-22 | F1-04 | fatto | `fix/F1-04-public-user-profile` | 47 passed. Aggiunti F5-13 e Q6. AZIONE UTENTE (opzionale): rotazione `calendar_token` — fatto: non eseguita per decisione utente (app chiusa, nessun indizio di esfiltrazione). Prossimo task: F1-05 |
 | 2026-11-22 | F1-05 | fatto | `fix/F1-05-cancel-notification-recipients` | 50 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-06 |
+| 2026-11-22 | F1-06 | fatto | `fix/F1-06-mark-notification-read` | 56 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-07 |
