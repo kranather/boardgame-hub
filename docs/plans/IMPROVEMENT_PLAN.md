@@ -243,8 +243,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Test: `test_smoke.py`, `test_auth.py` (flusso completo register/verify/login, token monouso, nickname case-insensitive, password errata/corta, `/me` senza auth), `test_fixtures.py`.
   - Esito: 9 passed, 1 xfailed (bug F1-16). `tests/__init__.py` spostato in `backend/tests/`.
   - Nota: Docker non disponibile sulla macchina di sviluppo → scelto `pgserver` invece di `testcontainers`.
-- [ ] **F2-02 — Rimuovere i residui di test Emergent**
-  - Eliminare `backend_test.py`, `backend_test_results.json`, `test_result.md`, `test_reports/` (controllare con `git log` che non servano; sono generati dalla piattaforma Emergent).
+- [x] **F2-02 — Rimuovere i residui di test Emergent**
+  - Eliminati `backend_test.py` (interamente commentato, puntava a un URL preview Emergent), `backend_test_results.json`, `test_result.md`, `test_reports/iteration_1.json`. Nessun riferimento da CI/script; recuperabili dalla history git (ultimo commit che li contiene: `4f940a5`).
 - [ ] **F2-03 — Test macchina a stati sessioni** (`check_and_close_session`): tutti hanno risposto e votato → CLOSED; pareggio → TIE_BREAK + notifica admin; deadline scaduta → pending auto-declinati; force-close admin; cancel creatore vs admin vs membro.
 - [ ] **F2-04 — Test autorizzazioni**: tabella endpoint × ruolo (estraneo, membro, admin) per playgroups e gamesessions.
 - [ ] **F2-05 — Pulizia `requirements.txt`**
@@ -352,3 +352,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 |---|---|---|---|---|
 | 2026-11-22 | — | creato | `docs/plan-improvement-plan` | Piano creato dopo l'ispezione iniziale. Prossimo task: F2-01 |
 | 2026-11-22 | F2-01 | fatto | `test/F2-01-pytest-infra` | 9 passed, 1 xfailed. Scoperto bug F1-16 (ON CONFLICT vs indice parziale), aggiunto al piano. Prossimo task: F2-02 |
+| 2026-11-22 | F2-02 | fatto | `chore/F2-02-remove-emergent-test-leftovers` | 4 file rimossi, test invariati (9 passed, 1 xfailed). Prossimo task: F1-16 |
