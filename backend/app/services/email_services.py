@@ -1,6 +1,21 @@
+import html as html_lib
+
 import resend
 from app.templates.emails.welcome import WELCOME_EMAIL_BODY, WELCOME_EMAIL_SUBJECT
 from app.config import EMAIL_API_TOKEN, SENDER_EMAIL_FROM
+
+def _e(value: str) -> str:
+    """Escape user-provided text (nicknames, group names) before putting it
+    into an HTML email: without this, a nickname like
+    `<a href="https://evil">click</a>` became a live link in emails sent to
+    other users (F1-13)."""
+    return html_lib.escape(value, quote=True)
+
+
+def _subject(value: str) -> str:
+    """Subjects are a single header line: drop CR/LF from user-provided text."""
+    return " ".join(value.splitlines())
+
 
 class EmailService:
     """
@@ -23,7 +38,9 @@ class EmailService:
             to:   Recipient email address.
             name: Display name used to personalise the email body.
         """
-        html = WELCOME_EMAIL_BODY.format(nickname=nickname, verification_url=verification_url)
+        html = WELCOME_EMAIL_BODY.format(
+            nickname=_e(nickname), verification_url=_e(verification_url)
+        )
 
         self._send(
             to=to,
@@ -35,21 +52,21 @@ class EmailService:
         """Notify an existing user that they've been invited to a group."""
         html = (
             f"<p>Hi,</p>"
-            f"<p><strong>{invited_by}</strong> has invited you to join the group <strong>{group_name}</strong> on BoardGame Hub.</p>"
+            f"<p><strong>{_e(invited_by)}</strong> has invited you to join the group <strong>{_e(group_name)}</strong> on BoardGame Hub.</p>"
             f"<p>Open the app and check your notifications to accept or decline.</p>"
             f"<p>— BoardGame Hub</p>"
         )
-        self._send(to=to, subject=f"You've been invited to join {group_name}", html=html)
+        self._send(to=to, subject=_subject(f"You've been invited to join {group_name}"), html=html)
 
     def send_group_invite_response_email(self, *, to: str, invitee_nickname: str, group_name: str, accepted: bool) -> None:
         """Notify the admin of the invitee's response."""
         action = "accepted" if accepted else "declined"
         html = (
             f"<p>Hi,</p>"
-            f"<p><strong>{invitee_nickname}</strong> has <strong>{action}</strong> your invitation to join <strong>{group_name}</strong>.</p>"
+            f"<p><strong>{_e(invitee_nickname)}</strong> has <strong>{action}</strong> your invitation to join <strong>{_e(group_name)}</strong>.</p>"
             f"<p>— BoardGame Hub</p>"
         )
-        self._send(to=to, subject=f"{invitee_nickname} {action} your group invitation", html=html)
+        self._send(to=to, subject=_subject(f"{invitee_nickname} {action} your group invitation"), html=html)
 
     # ------------------------------------------------------------------
     # Private helpers

@@ -4,7 +4,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from app.helpers.helper_user_service import get_current_user
-from app.helpers.helper_service import generate_uuid, now_iso
+from app.helpers.helper_service import GROUP_NAME_MAX_LENGTH, clean_group_name, generate_uuid, now_iso
 from app.models.playgroup import (
     PlayGroupCreateRequest,
     PlayGroupInvitationResponse,
@@ -40,6 +40,16 @@ from app.services.email_services import EmailService
 
 playgroups_router = APIRouter(prefix="/playgroups", tags=["playgroups"])
 
+
+def _validated_group_name(name: str) -> str:
+    cleaned = clean_group_name(name)
+    if cleaned is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Group name must be 1-{GROUP_NAME_MAX_LENGTH} characters, without line breaks",
+        )
+    return cleaned
+
 # ==================== PLAYGROUP ENDPOINTS ====================
 
 
@@ -49,6 +59,7 @@ async def create_playgroup(
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
+    name = _validated_group_name(data.name)
     playgroup_id = generate_uuid()
     current_user_id = current_user.id
 
@@ -61,7 +72,7 @@ async def create_playgroup(
 
     new_group = NewPlayGroupDb(
         id=playgroup_id,
-        name=data.name,
+        name=name,
         members=[current_user_member],
         created_by=current_user_id,
         created_at=now_iso(),
@@ -122,7 +133,7 @@ async def update_playgroup(
     if not member or member.role != PlayGroupMemberRole.ROLE_ADMIN:
         raise HTTPException(status_code=403, detail="Only admins can update the group")
 
-    update_data = data.model_dump()
+    update_data = {**data.model_dump(), "name": _validated_group_name(data.name)}
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update")
 

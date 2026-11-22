@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
+import re
 import uuid
 import bcrypt
 import httpx
@@ -10,6 +11,29 @@ from ..config import HAVEIBEENPWNED_URL, JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_A
 
 def generate_uuid() -> uuid.UUID:
     return uuid.uuid4()
+
+# Nicknames: 3-30 letters (any alphabet), digits, "_", "." or "-". No "@":
+# login treats an identifier containing "@" as an email. No spaces or
+# markup characters (F1-13).
+NICKNAME_PATTERN = re.compile(r"^[\w.\-]{3,30}$")
+NICKNAME_RULES = (
+    "Nickname must be 3-30 characters: letters, digits, '_', '.' or '-'"
+)
+GROUP_NAME_MAX_LENGTH = 60
+
+
+def is_valid_nickname(nickname: str) -> bool:
+    return bool(NICKNAME_PATTERN.fullmatch(nickname))
+
+
+def clean_group_name(name: str) -> str | None:
+    """Return the trimmed group name, or None if it is empty, too long or
+    contains control characters (e.g. newlines)."""
+    name = name.strip()
+    if not name or len(name) > GROUP_NAME_MAX_LENGTH or not name.isprintable():
+        return None
+    return name
+
 
 def normalize_email(email: str) -> str:
     """Canonical form used to store and compare emails (F1-09).

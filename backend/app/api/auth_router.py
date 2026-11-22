@@ -21,6 +21,8 @@ from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_libraries_repo import UserLibraryDb
 from app.repositories.models.user_repo import NewUserDb, NotificationSettingsSchemaDb
 from app.helpers.helper_service import (
+    NICKNAME_RULES,
+    is_valid_nickname,
     create_token,
     generate_uuid,
     hash_password,
@@ -108,6 +110,10 @@ async def register(
                 ),
             )
         raise HTTPException(status_code=400, detail="Email already registered")
+
+    user_data.nickname = user_data.nickname.strip()
+    if not is_valid_nickname(user_data.nickname):
+        raise HTTPException(status_code=400, detail=NICKNAME_RULES)
 
     # Check if nickname already exists
     existing_nickname = await users_repo.get_by_nickname(user_data.nickname)
