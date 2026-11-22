@@ -266,7 +266,13 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: `html.escape()` su nickname, group_name, invited_by; anche nel subject rimuovere i newline. Valutare validazione del nickname (charset e lunghezza 3-30) in `UserCreate`.
   - Test unitario: nickname `<a href=x>` → escapato.
 
-- [ ] **F1-14 — Hardening configurazione e auth**
+- [x] **F1-14 — Hardening configurazione e auth**
+  - **Fatto:**
+    - `config.py`: `JWT_SECRET` senza default; vuoto o segnaposto (`...`, `changeme`, `secret`) → `RuntimeError` all'avvio se `ENVIRONMENT != development`; in development fallback a un segreto locale.
+    - Login: `401 "Invalid credentials"` identico per utente inesistente e password errata, con verifica bcrypt contro un hash fittizio per uniformare i tempi; `403 "Email not verified..."` solo con password corretta (scelta del piano).
+    - UUID tipizzati in tutti i path param rimasti (`boardgames`, `library` add/remove, `gamesessions` get/respond/cancel, `playgroups` invitations/direct-invite) e nei campi del body di creazione sessione (`game_options[].boardgame_id`, `expansion_ids`, `fixed_expansion_ids`, `invited_user_ids`) → 422 invece di 500. Rotta `check-duplicate/{name}` spostata prima di `/{game_id}/...`.
+    - `promote_member`: 404 se il target non è membro. `respond`: 409 su sessioni `closed`/`cancelled`, 400 su `pending`.
+  - Test: `tests/test_auth_hardening.py` (19; 16 falliscono sul codice precedente); `test_auth.py` aggiornato (login non verificato con password corretta → 403).
   - `config.py`: se `JWT_SECRET` manca o vale `"..."` e `ENVIRONMENT != development` → errore all'avvio.
   - `auth_router.login`: messaggio unico `"Invalid credentials"` per utente inesistente, password errata o email non verificata (per l'email non verificata si può usare un codice distinto solo dopo una password corretta: decidere; **default = 403 "Email not verified" solo se la password è corretta**).
   - Path param: usare `uuid.UUID` ovunque al posto di `str` + `uuid.UUID(...)` (evita i 500): `users`, `library`, `boardgames`, `gamesessions` (`respond`, `cancel`, `get`), `playgroups` (`invitations`, `members`, `direct-invite`, `invite-response`).
@@ -499,3 +505,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-12 | fatto | `feat/F1-12-resend-verification` | 96 passed. Nessuna azione richiesta su DB o server. Aggiunto F5-16 (UI resend). Prossimo task: F1-13 |
 | 2026-11-22 | — | piano | `docs/plan-F7-logging` | Aggiunta fase F7 (logging strutturato + Seq via `seqlog`, niente OpenTelemetry) in coda al piano. AZIONE UTENTE: verificare RAM assegnata in Proxmox — fatto: host 15 GiB, 4.4 GiB usati, 11 GiB disponibili, swap 1.1 GiB usato; LXC accesi ~14.8 GB assegnati + VM 104 ~4 GB (overcommit normale per LXC). Proposta: LXC Seq dedicato 2048 MB / 2 vCPU / 16-20 GB. Nota: LXC `db` (106) 512 MB — verificato: used 117 MB, available 394 MB, swap 2 MB → sano; aumento a 1024 MB facoltativo (`pct set 106 --memory 1024`). AZIONE UTENTE: preparare infrastruttura Seq — in corso (guida `docs/infra/SEQ_SETUP.md`, branch `docs/F7-05-seq-setup-guide`). Prossimo task: F1-13 |
 | 2026-11-22 | F1-13 | fatto | `fix/F1-13-escape-email-html` | 118 passed. Nessuna azione richiesta su DB o server. Nota: il branch `fix/F1-13-email-html-escaping` (già mergiato) conteneva solo note del registro; la correzione è in questo branch. Prossimo task: F1-14 |
+| 2026-11-22 | F1-14 | fatto | `fix/F1-14-auth-hardening` | 137 passed. AZIONE UTENTE: verificare che `JWT_SECRET` sia valorizzato nel `.env` del server di test prima del deploy — in attesa. Prossimo task: F1-15 (frontend) |
