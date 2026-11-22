@@ -434,7 +434,10 @@ async def google_login_mobile(
         )
         await users_repo.create(new_user)
         await user_libraries_repo.create(UserLibraryDb(user_id=user_id, games=[]))
-        user_db = await users_repo.get_by_email(email)
+        created = await users_repo.get_by_email(email)
+        if created is None:
+            raise HTTPException(status_code=500, detail="internal error during user creation")
+        user_db = created
 
     if token_data:
         await _persist_google_tokens(oauth_tokens_repo, user_id, token_data)

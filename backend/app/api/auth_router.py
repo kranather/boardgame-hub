@@ -28,7 +28,6 @@ from app.helpers.helper_service import (
     hash_password,
     now_iso,
     verify_password,
-    is_password_pwned,
 )
 from app.helpers.helper_user_service import get_current_user
 from app.services.email_services import EmailService

@@ -8,7 +8,7 @@ from app.db import get_db_session
 from app.helpers.helper_service import now_iso_str
 from app.orm_models.user_library import UserLibraryTable
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
-from app.repositories.models.user_libraries_repo import UserLibraryDb, UserLibraryGameDb
+from app.repositories.models.user_libraries_repo import UserLibraryDb
 
 
 def _orm_to_pydantic(row: UserLibraryTable) -> UserLibraryDb:

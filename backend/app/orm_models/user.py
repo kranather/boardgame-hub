@@ -17,6 +17,9 @@ class UserTable(Base):
     __table_args__ = (
         Index("ix_users_nickname_lower", func.lower("nickname"), unique=True),
         Index("ix_users_email_lower", func.lower("email"), unique=True),
+        # The migrations create a unique *index*, not a unique constraint:
+        # declaring it the same way keeps `alembic check` clean (F2-06).
+        Index("ix_users_calendar_token", "calendar_token", unique=True),
     )
 
     id:                    Mapped[uuid.UUID]    = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -39,7 +42,7 @@ class UserTable(Base):
     notification_settings: Mapped[dict | None]  = mapped_column(JSONB, nullable=True)
 
     # Stable token used by calendar clients (no session cookie support)
-    calendar_token:        Mapped[str | None]   = mapped_column(Text, nullable=True, unique=True)
+    calendar_token:        Mapped[str | None]   = mapped_column(Text, nullable=True)
 
     # Google Calendar push integration — app creates ONE dedicated calendar
     # per user, populated lazily on the first session reconcile.

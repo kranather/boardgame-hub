@@ -3,7 +3,7 @@ import re
 from typing import Any
 import unicodedata
 
-from app.helpers.helper_service import generate_uuid, now_iso
+from app.helpers.helper_service import now_iso
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.models.boardgame_repo import (
     BoardGameDb,

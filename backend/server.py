@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, APIRouter
 from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
-import xml.etree.ElementTree as ET
 
 #from app.db import db
 from app.api.auth_router import auth_router

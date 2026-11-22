@@ -37,6 +37,7 @@ from app.repositories.models.playgroup_repo import (
     PlayGroupMemberRole,
 )
 from app.repositories.models.notification_repo import (
+    InviteResponse,
     NewNotificationDb,
     NotificationDataDb,
     NotificationType,
@@ -491,7 +492,7 @@ async def invite_response(
     if invite.data.invite_response is not None:
         raise HTTPException(status_code=409, detail="Invitation already answered")
 
-    action = "accepted" if body.accepted else "declined"
+    action: InviteResponse = "accepted" if body.accepted else "declined"
     # Atomic claim: a concurrent duplicate request loses here.
     if not await notifications_repo.record_invite_response(
         body.notification_id, current_user.id, action

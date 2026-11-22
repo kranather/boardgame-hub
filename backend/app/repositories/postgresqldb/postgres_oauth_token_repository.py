@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 
 from app.db import get_db_session
 from app.helpers.token_crypto import decrypt_token, encrypt_token
