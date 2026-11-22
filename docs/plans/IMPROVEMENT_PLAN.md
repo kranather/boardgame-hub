@@ -52,6 +52,23 @@
 7. Comunica all'utente: ID del task, nome del branch, sintesi delle modifiche, esito dei test. Poi **fermati e attendi** la conferma del merge.
 8. Quando l'utente conferma il merge: `git checkout development`, verifica con `git log --oneline -5` che i commit del branch siano presenti, poi passa al task successivo (dal punto 1).
 
+### Azioni a carico dell'utente
+
+L'agente **non** esegue mai di propria iniziativa operazioni sui database `dev`/`test`, sui server o sul deploy (query, migrazioni, modifiche dati, restart). Quando un task ne richiede una, o quando l'utente deve verificare qualcosa a mano (prova nell'app, test su dispositivo, rilascio):
+
+1. Nel messaggio di fine task l'agente inserisce un blocco ben visibile, **separato dal riepilogo**:
+
+   > ### ⚠️ AZIONE RICHIESTA
+   > **Dove:** DB `dev` e `test` / server / app web / Android
+   > **Quando:** prima del merge / dopo il merge / prima del deploy
+   > **Cosa:** comandi o query pronti da copiare (solo lettura salvo diversa indicazione esplicita)
+   > **Risultato atteso:** cosa deve uscire e cosa comunicare all'agente
+
+2. Se non serve nessuna azione, l'agente lo scrive esplicitamente: **"Nessuna azione richiesta su DB o server."**
+3. Ogni query che modifica dati o schema è marcata **MODIFICA** e preceduta da un backup consigliato (`pg_dump`).
+4. L'azione viene annotata anche nella colonna "Note" del [Registro avanzamento](#registro-avanzamento) con il prefisso `AZIONE UTENTE:` e il suo stato (`in attesa` / `fatto: <esito>`), così chi riprende il lavoro sa se è stata eseguita.
+5. Le migrazioni Alembic introdotte da un task vengono applicate ai server dalla pipeline Drone (`alembic upgrade head` nello step CI): l'agente lo ricorda nel blocco azione, indicando eventuali pre-check da fare prima del deploy.
+
 ### Casi particolari
 
 - Un task già risolto, non più valido o che richiede una decisione dell'utente → nel branch del task segnalo `[!]` con una nota nel registro, committa, avvisa l'utente e attendi come per un task completato.
@@ -123,7 +140,7 @@ I file `.env` **non vanno letti né committati** (`.claude/settings.json` ne neg
 ## Ordine di esecuzione
 
 1. **F2-01, F2-02** — infrastruttura test minima (serve per i test di regressione di F1)
-2. **F1-16**, poi **F1-01 → F1-15** — hotfix sicurezza e bug, ognuno con test (F1-16 per primo: blocca la factory `make_session` usata dai test successivi)
+2. **F1-16**, poi **F1-01 → F1-08**, **F1-17**, **F1-09 → F1-15** — hotfix sicurezza e bug, ognuno con test (F1-16 per primo: blocca la factory `make_session` usata dai test successivi)
 3. **F2-03 → F2-06** — completamento rete di sicurezza e CI
 4. **F3 (D0 → D5)** — documentazione (può procedere in parallelo da F1 in poi)
 5. **F4** — refactor backend
@@ -154,7 +171,10 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: tipizzare `group_id`/`user_id` come `uuid.UUID` nel path, passare `user_id`, verificare che il target sia membro (404 altrimenti), mantenere il divieto di auto-rimozione.
   - Test: admin rimuove membro → il membro sparisce, l'admin resta; admin rimuove sé stesso → 400.
 
-- [ ] **F1-02 — `invite-response` permette di entrare in qualunque gruppo**
+- [x] **F1-02 — `invite-response` permette di entrare in qualunque gruppo**
+  - **Fatto:** nuovi metodi repository `get_by_id(notification_id, user_id)` e `record_invite_response(...)` (UPDATE condizionale atomico: imposta `data.invite_response` = `accepted`/`declined` e `read=true` solo se non già risposto). Il router richiede una notifica `GROUP_INVITE` dell'utente per quel gruppo (404 altrimenti), 409 se già risposta; notifica solo l'admin che ha invitato (fallback: tutti gli admin se l'invitante non è più membro). `group_id` e `notification_id` tipizzati UUID (422 se malformati). Campo `invite_response` esposto anche in `NotificationResponse.data`. Nessuna migrazione: è una chiave nel JSONB `notifications.data`.
+  - Scelta: **non** si usa `read` come "invito consumato", perché "segna tutte come lette" lo renderebbe inaccettabile (vedi F5-12).
+  - Test: 8 nuovi in `tests/test_playgroups.py` (7 falliscono senza il fix).
   - File: `backend/app/api/playgroups_router.py` (~r. 410-477), repository notifiche
   - Problema: nessuna verifica che esista un invito per l'utente; un ex membro può rientrare con `accepted=true`.
   - Fix: aggiungere `get_by_id(notification_id, user_id)` al repository notifiche (abstraction + postgres); richiedere che la notifica sia dell'utente, di tipo `GROUP_INVITE`, con `data.group_id == group_id` e non già letta. Altrimenti 403/404. Notificare solo `data.invited_by_user_id` (non tutti gli admin), eliminando il commento lungo obsoleto.
@@ -226,6 +246,12 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Path param: usare `uuid.UUID` ovunque al posto di `str` + `uuid.UUID(...)` (evita i 500): `users`, `library`, `boardgames`, `gamesessions` (`respond`, `cancel`, `get`), `playgroups` (`invitations`, `members`, `direct-invite`, `invite-response`).
   - `promote_member`: 404 se il target non è membro (oggi è un `ValueError` → 500).
   - `respond_to_session`: 409 se la sessione è `CLOSED`/`CANCELLED`; non permettere il ritorno a `pending`.
+
+- [ ] **F1-17 — Timestamp di default valutati all'import** *(scoperto in F1-02)*
+  - Problema: `created_at: datetime = now_iso()` nei modelli Pydantic viene calcolato **una volta all'avvio del processo**. Ogni notifica creata senza `created_at` esplicito (es. `direct_invite` in `playgroups_router.py`) ha come data l'avvio del backend → ordine e orari errati nell'UI.
+  - File: `app/repositories/models/notification_repo.py` (`NewNotificationDb`), `user_repo.py` (`NewUserDb`), `boardgame_repo.py` (`NewBoardGameDb`); cercare altri casi con `grep -rn "= now_iso()" app/`.
+  - Fix: `Field(default_factory=now_iso)`.
+  - Test: due notifiche create a distanza di tempo senza `created_at` → timestamp diversi e crescenti.
 
 ### Frontend
 
@@ -343,6 +369,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 - [ ] **F5-08 — Rimuovere i residui Emergent**: `plugins/visual-edits`, `plugins/health-check` e il relativo codice in `craco.config.js`; la dipendenza `cra-template`.
 - [ ] **F5-09 — Rimuovere i componenti shadcn inutilizzati** (verificare gli import con grep prima di cancellare).
 - [ ] **F5-10 — Unificare lo storage dell'autenticazione**: decidere tra cookie HttpOnly ovunque sul web e bearer solo su mobile (**decisione utente**).
+- [ ] **F5-12 — Inviti a gruppi persi dopo "segna tutte come lette"**: i pulsanti accetta/rifiuta compaiono solo nel dropdown delle notifiche non lette (`Layout.js`); dopo "mark all read" l'invito non è più raggiungibile. Mostrare gli inviti con `data.invite_response == null` (anche se letti) nel dropdown e in `NotificationsHistoryPage.js`, con lo stato della risposta per quelli già risposti. Mostrare all'utente gli errori 404/409 di `invite-response` (oggi solo `console.error`).
 - [ ] **F5-11 — Test frontend minimi**: React Testing Library su AuthContext e sul wizard di creazione sessione.
 
 ---
@@ -381,3 +408,5 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-16 | fatto | `fix/F1-16-boardgame-insert-on-conflict` | 14 passed. Corretto anche l'id restituito in caso di conflitto. `alembic check`: boardgames allineato; drift preesistente su `users.calendar_token` annotato in F2-06. Prossimo task: F1-01 |
 | 2026-11-22 | — | piano | `fix/F1-01-remove-member-target` | Revisione schema server: aggiunti task F4-14..F4-18 (FK, indici GIN/sessioni, tipi colonna, colonna legacy) |
 | 2026-11-22 | F1-01 | fatto | `fix/F1-01-remove-member-target` | 20 passed. Prossimo task: F1-02 |
+| 2026-11-22 | — | protocollo | `fix/F1-02-invite-response-authorization` | Aggiunta sezione "Azioni a carico dell'utente" (blocco ⚠️ AZIONE RICHIESTA) |
+| 2026-11-22 | F1-02 | fatto | `fix/F1-02-invite-response-authorization` | 28 passed. Nessuna azione richiesta su DB o server. Aggiunti F1-17 (timestamp default) e F5-12 (UX inviti). Prossimo task: F1-03 |
