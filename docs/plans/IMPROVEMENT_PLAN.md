@@ -224,7 +224,11 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
 
 ### Medi (backend)
 
-- [ ] **F1-09 — Email case-sensitive (account duplicati Google vs password)**
+- [x] **F1-09 — Email case-sensitive (account duplicati Google vs password)**
+  - **Fatto:** `helper_service.normalize_email` (strip + lower) applicato in `UserCreate` (validator), `PostgresUserRepository` (`create`, `get_by_email`, `set_email_verified` con `func.lower`) e `PostgresEmailVerificationRepository.save_token`; login, direct-invite e Google passano da `get_by_email`. ORM: `Index("ix_users_email_lower", lower(email), unique=True)` al posto di `unique=True`.
+  - **Migrazione `0a1b2c3d4e5f` (`20261122_case_insensitive_email.py`):** si rifiuta di girare (senza modificare nulla, solo user id nel messaggio, niente email nei log) se esistono email duplicate case-insensitive; poi lowercase di `users.email` e `email_verification_tokens.email` (token duplicati: tiene quello che scade dopo), sostituisce `users_email_key` con indice unico su `lower(email)`. Downgrade ripristina il constraint (le email restano minuscole). Verificati upgrade, `alembic check` (pulito per users.email) e round-trip downgrade/upgrade.
+  - Test: `tests/test_email_case.py` (4; tutti falliscono sul codice precedente), `tests/test_migration_email_case.py` (2: migrazione reale su DB di test, incluso il rifiuto sui duplicati). Fixture `make_user` ora normalizza l'email.
+  - Nota: `save_token` sovrascriveva già il token esistente per la stessa email → la nota per F1-12 sotto "Schema database" è già soddisfatta.
   - File: `auth_router.py` (register/login), `postgres_user_repository.get_by_email`, `google_auth_router.py`
   - Fix: normalizzare `email.strip().lower()` in scrittura e lettura; lookup con `func.lower(UserTable.email)`. Migrazione Alembic: lowercase delle email esistenti (verificare prima collisioni con una query; se ci sono → `[!]` e chiedere all'utente) + indice unico su `lower(email)`.
   - Test: registra `Mario@X.com`, login con `mario@x.com` ok; registrazione `MARIO@x.com` → 400.
@@ -366,7 +370,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 - [ ] **F4-16 — Indici sessioni**: `gamesessions(play_group_id)`, `gamesessions(status, deadline)` (query dello scheduler), `notifications(user_id, created_at DESC)` al posto di `ix_notifications_user_id`.
 - [ ] **F4-17 — Tipi colonna**: `email_verification_tokens.expires_at` da `varchar` a `timestamptz` (`USING expires_at::timestamptz`; aggiornare ORM, repo e `verify_email`); `users.preferred_group_id` da `text` a `uuid` con FK `→ playgroups.id ON DELETE SET NULL`.
 - [ ] **F4-18 — Colonna legacy `gamesessions.date_options`**: scritta da `postgres_gamesessions_repository.create` ma mai letta (si usa `date_poll`). Verificare che sia vuota/ridondante sui server, rimuovere scrittura, ORM e colonna.
-- Nota per **F1-12**: `email_verification_tokens.email` è UNIQUE → il resend deve sostituire il token esistente (delete + insert o upsert), non aggiungerne un secondo.
+- Nota per **F1-12**: `email_verification_tokens.email` è UNIQUE → il resend deve sostituire il token esistente (delete + insert o upsert), non aggiungerne un secondo. *(Verificato in F1-09: `save_token` lo fa già.)*
 
 - [ ] **F4-13 — Pulizie minori**: `ORDER BY` in `find_all` (sessioni per data, notifiche già ok); escape di `%`/`_` negli `ilike`; `NewUserDb.created_at` con `default_factory`; import e codice commentato in `server.py`; default `GOOGLE_REDIRECT_URI` sulla porta 8001; `get_by_invite_code` resiliente a duplicati.
 
@@ -435,3 +439,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-07 | fatto | `fix/F1-07-library-visibility-user` | 62 passed. Nessuna azione richiesta su DB o server. Q2 chiusa; aggiunti F5-14 (UI) e F2-07 (velocità suite). Prossimo task: F1-08 |
 | 2026-11-22 | F1-08 | fatto | `fix/F1-08-available-games-membership` | 67 passed. Nessuna azione richiesta su DB o server. Bug critici backend (F1-01…F1-08, F1-16) completati. Prossimo task: F1-17 |
 | 2026-11-22 | F1-17 | fatto | `fix/F1-17-default-timestamps` | 71 passed. Nessuna azione richiesta su DB o server. Rimossi import da `litellm` (prerequisito per F2-05). Prossimo task: F1-09 |
+| 2026-11-22 | F1-09 | fatto | `fix/F1-09-email-case-insensitive` | 77 passed. Nuova migrazione `0a1b2c3d4e5f`. AZIONE UTENTE: pre-check duplicati email su `dev` e `test` prima del merge — in attesa. Prossimo task: F1-10 |
