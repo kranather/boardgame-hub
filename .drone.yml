@@ -15,10 +15,45 @@ trigger:
   #   - backend
   #   - all
 
+# Throwaway PostgreSQL for the test-suite (same major version as the servers).
+# The credentials only exist inside this pipeline run: not a secret.
+services:
+  - name: postgres-test
+    image: postgres:15
+    environment:
+      POSTGRES_USER: bgh
+      POSTGRES_PASSWORD: bgh-ci-only
+      POSTGRES_DB: boardgame_hub_test
+
 
 steps:
+  # Quality gate (F2-06): if lint, type check or tests fail, backend-ci does
+  # not run, so no migration is applied to the testing DB and nothing is
+  # deployed. alembic check (ORM vs migrations drift) runs inside pytest.
+  - name: backend-checks
+    image: python:3.12.3
+    environment:
+      TEST_DATABASE_URL: postgresql://bgh:bgh-ci-only@postgres-test:5432/boardgame_hub_test
+    commands:
+      - cd backend
+      # venv outside the workspace: backend-ci copies every *.pyc it finds
+      - python -m venv /tmp/venv-checks
+      - /tmp/venv-checks/bin/pip install --upgrade pip
+      - /tmp/venv-checks/bin/pip install -r requirements-dev.txt
+      - /tmp/venv-checks/bin/ruff check .
+      - /tmp/venv-checks/bin/mypy app
+      - |
+          for i in $(seq 1 30); do
+            python -c "import socket; socket.create_connection(('postgres-test', 5432), 1)" && break
+            echo "waiting for postgres-test..."; sleep 2
+          done
+      - /tmp/venv-checks/bin/python -m pytest -q
+
   - name: backend-ci
     image: python:3.12.3
+
+    depends_on:
+      - backend-checks
 
     volumes:
       - name: deploy_artifacts
@@ -189,6 +224,8 @@ steps:
           REACT_APP_GOOGLE_CLIENT_ID_WEB=$REACT_APP_GOOGLE_CLIENT_ID_WEB
           EOF
       - yarn install --frozen-lockfile --network-timeout 600000
+      # Jest tests (F2-06): a failure stops the build, so nothing is deployed
+      - CI=true yarn test --watchAll=false
       - yarn build
 
       # rileva automaticamente build o dist

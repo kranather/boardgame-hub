@@ -361,7 +361,18 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Rimuovere se non importati (verificare con grep): `litellm`, `openai`, `huggingface_hub`, `hf-xet`, `tiktoken`, `tokenizers`, `s5cmd`, `jq`, `google-api-python-client`, `google-auth-httplib2`, `fsspec`, `Jinja2`, `boto`-like ecc.
   - Verifica: `pip install -r requirements.txt` in venv pulito + `pytest` verde + avvio uvicorn.
   - Allineare Python 3.12 nel `backend/Dockerfile`.
-- [ ] **F2-06 — CI Drone**: nello step `backend-ci` aggiungere `ruff check`, `mypy app`, `pytest` (Postgres come servizio Drone, oppure `pgserver` incorporato), `alembic check` (rileva drift ORM ↔ migrazioni). Prima risolvere il drift già noto: `users.calendar_token` ha un indice unico `ix_users_calendar_token` nella migrazione ma `unique=True` (constraint) nell'ORM → allineare l'ORM (`Index(..., unique=True)` in `__table_args__`, rimuovere `unique=True` dalla colonna) e verificare che `alembic check` sia pulito. Frontend: `yarn build` già presente; aggiungere `eslint`. Non modificare segreti né step di deploy senza conferma.
+- [x] **F2-06 — CI Drone** — **Fatto** (branch `build/F2-06-drone-checks`: `ci/...` non creabile perché esiste un branch `ci`):
+  - Codice: `users.calendar_token` dichiarato nell'ORM come `Index("ix_users_calendar_token", unique=True)` → `alembic check` pulito, verificato da `tests/test_schema_drift.py` (fallisce sul codice precedente); risolti i 5 errori di `mypy app` (narrowing di `Optional`, `InviteResponse` tipizzato, `AvailableGameResponse` costruiti esplicitamente, `[mypy-apscheduler.*] ignore_missing_imports`); `ruff` (sostituisce flake8 in `requirements-dev.txt`, config minima in `backend/ruff.toml` con 2 eccezioni motivate) e rimossi import inutilizzati e `== None`. Rimosso anche l'import di `is_password_pwned` (inutilizzato finché il controllo è commentato: F6-05 dovrà reimportarlo).
+  - `.drone.yml` (confermato dall'utente): servizio `postgres-test` (`postgres:15`, credenziali usa-e-getta); nuovo step `backend-checks` (venv in `/tmp`, `ruff check .`, `mypy app`, attesa della porta, `pytest -q` con `TEST_DATABASE_URL`); `backend-ci` ora `depends_on: backend-checks` → se un controllo fallisce niente `alembic upgrade` sul DB testing e niente deploy. `build-react`: `CI=true yarn test --watchAll=false` prima di `yarn build`. Segreti e step di deploy invariati.
+  - Verifica locale: suite completa (251) anche con `TEST_DATABASE_URL` verso un PostgreSQL esterno (percorso usato in CI, prima mai esercitato).
+  - ESLint frontend non incluso → F2-08.
+  - Testo originale: nello step `backend-ci` aggiungere `ruff check`, `mypy app`, `pytest` (Postgres come servizio Drone, oppure `pgserver` incorporato), `alembic check` (rileva drift ORM ↔ migrazioni). Prima risolvere il drift già noto: `users.calendar_token` ha un indice unico `ix_users_calendar_token` nella migrazione ma `unique=True` (constraint) nell'ORM → allineare l'ORM (`Index(..., unique=True)` in `__table_args__`, rimuovere `unique=True` dalla colonna) e verificare che `alembic check` sia pulito. Frontend: `yarn build` già presente; aggiungere `eslint`. Non modificare segreti né step di deploy senza conferma.
+
+---
+
+- [ ] **F2-08 — ESLint frontend in CI** *(rimandato da F2-06)*
+  - Stato: è installato ESLint 9 (flat config) ma non esiste alcuna configurazione; `eslint-config-react-app` (usato dal plugin di CRA durante la build) è pensato per ESLint 8. In Drone la build gira con `DISABLE_ESLINT_PLUGIN=true`; riattivarlo con `CI=true` farebbe fallire la build per i warning preesistenti delle source map di `@codetrix-studio/capacitor-google-auth`.
+  - Da decidere: `eslint.config.js` (flat) con `eslint-plugin-react` / `react-hooks` e script `yarn lint` in `build-react`, oppure attendere F6-02 (Vite), che cambia comunque la toolchain.
 
 ---
 
@@ -468,7 +479,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 - [ ] **F6-02** Migrare CRA → Vite.
 - [ ] **F6-03** TypeScript sul frontend (incrementale).
 - [ ] **F6-04** i18n (italiano/inglese).
-- [ ] **F6-05** Abilitare il controllo HaveIBeenPwned in registrazione (già predisposto e commentato in `auth_router.py`).
+- [ ] **F6-05** Abilitare il controllo HaveIBeenPwned in registrazione (già predisposto e commentato in `auth_router.py`; da F2-06 va reimportato `is_password_pwned` da `app.helpers.helper_service`).
 
 ---
 
@@ -560,3 +571,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-20 | fatto | `fix/F1-20-declined-votes` | 247 passed (suite ~6 min). Nessuna modifica a DB o server richiesta. AZIONE UTENTE (facoltativa): query di sola lettura per contare sessioni aperte con voti di partecipanti `declined` — in attesa. Prossimo task: F2-07 (velocità suite) |
 | 2026-11-22 | F2-07 | fatto | `test/F2-07-faster-suite` | 250 passed in 84 s (prima ~6 min). Nessuna azione richiesta su DB o server. Prossimo task: F2-05 (pulizia `requirements.txt`) |
 | 2026-11-22 | F2-05 | fatto | `chore/F2-05-requirements` | Runtime 113 → 43 pacchetti, versioni invariate; 250 passed in venv pulito. AZIONE UTENTE: dopo il deploy, controllare che la pipeline Drone (step `backend-ci`, Python 3.12) installi senza errori e che il backend risponda — in attesa. Facoltativo: `python3 --version` sui server (deve essere 3.12 per i `.pyc`), ricreare il venv per liberare spazio. Prossimo task: F2-06 (CI Drone) |
+| 2026-11-22 | F2-06 | fatto | `build/F2-06-drone-checks` | 251 passed (anche con `TEST_DATABASE_URL` esterno); `ruff`, `mypy app`, `alembic check` puliti. Branch `build/...` perché `ci/...` collide con il branch esistente `ci`. `.drone.yml` modificato su conferma utente (gate `backend-checks` + Jest in `build-react`). AZIONE UTENTE: al primo run Drone dopo il merge verificare che `backend-checks` passi e che `backend-ci`/deploy partano dopo — in attesa. Aggiunto F2-08 (ESLint). Prossimo task: F3/D0 (documentazione) |
