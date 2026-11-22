@@ -288,6 +288,12 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: `Field(default_factory=now_iso)`.
   - Test: due notifiche create a distanza di tempo senza `created_at` → timestamp diversi e crescenti.
 
+- [!] **F1-18 — Sessione in cui nessuno ha accettato resta VOTING per sempre** *(scoperto in F2-03; richiede decisione utente, Q8)*
+  - Problema: in `check_and_close_session`, se dopo l'auto-decline non c'è nessun partecipante `accepted` (tutti hanno rifiutato, creatore incluso, o sono scaduti), la funzione esce senza cambiare stato. Dopo la deadline la sessione resta `voting` in UI e `find_expired_voting_sessions` la ripesca a ogni tick dello scheduler (lavoro inutile che cresce nel tempo).
+  - Fix proposto (default): stato `CANCELLED` + summary aggiornato, nessuna notifica (non c'è nessuno di non-declined da avvisare) + sync calendario come per le altre transizioni. Alternativa: `CLOSED` senza data/gioco (sconsigliata: il resto del codice assume `final_date`/`final_boardgame_id` valorizzati).
+  - Da verificare anche prima della deadline: se tutti rispondono e nessuno accetta, oggi la sessione resta `voting` fino alla deadline (o per sempre se non ne ha una).
+  - Test: rimuovere `xfail` da `tests/test_gamesession_state_machine.py::test_expired_session_where_nobody_accepted_leaves_voting` e assertare lo stato scelto.
+
 ### Frontend
 
 - [x] **F1-15 — Bug frontend**
@@ -315,7 +321,11 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Nota: Docker non disponibile sulla macchina di sviluppo → scelto `pgserver` invece di `testcontainers`.
 - [x] **F2-02 — Rimuovere i residui di test Emergent**
   - Eliminati `backend_test.py` (interamente commentato, puntava a un URL preview Emergent), `backend_test_results.json`, `test_result.md`, `test_reports/iteration_1.json`. Nessun riferimento da CI/script; recuperabili dalla history git (ultimo commit che li contiene: `4f940a5`).
-- [ ] **F2-03 — Test macchina a stati sessioni** (`check_and_close_session`): tutti hanno risposto e votato → CLOSED; pareggio → TIE_BREAK + notifica admin; deadline scaduta → pending auto-declinati; force-close admin; cancel creatore vs admin vs membro.
+- [x] **F2-03 — Test macchina a stati sessioni** (`check_and_close_session`): tutti hanno risposto e votato → CLOSED; pareggio → TIE_BREAK + notifica admin; deadline scaduta → pending auto-declinati; force-close admin; cancel creatore vs admin vs membro.
+  - **Fatto:** `tests/test_gamesession_state_machine.py` (25 test + 1 `xfail` strict). Coperti: PROPOSED (data e gioco fissi, già finali); VOTING → CLOSED con entrambi i poll, notifiche `session_closed` ai non-declined, attesa dei pending e dei voti mancanti, chiusura scatenata dall'ultima risposta; TIE_BREAK con notifica solo agli admin e voti rifiutati (400); deadline via read-path (pending → declined, astensioni ignorate) e via tick dello scheduler (`reconcile_expired_sessions` chiamato direttamente), scadenza senza voti → TIE_BREAK; force-close (da TIE_BREAK e da VOTING, 403 membro, 400 scelte mancanti o di un altro poll, 409 su CLOSED, admin non notificato); cancel (creatore, admin su sessione altrui, 403 membro, 409 creatore su CLOSED mentre l'admin può, 409 doppio cancel).
+  - Helper `_expire_deadline`: sposta la deadline nel passato con un UPDATE diretto sul DB di test (l'API accetta deadline passate solo alla creazione).
+  - Verifica dei test (task di soli test, nessun codice da far fallire): tre mutazioni di `check_and_close_session` (niente attesa dei pending / pareggio ignorato / niente auto-decline) fanno fallire 3-4 test ciascuna.
+  - **Scoperto:** bug F1-18 (sessione in cui nessuno ha accettato), documentato con il test `xfail`.
 - [ ] **F2-04 — Test autorizzazioni**: tabella endpoint × ruolo (estraneo, membro, admin) per playgroups e gamesessions.
 - [ ] **F2-07 — Velocità suite**: con 62 test la suite impiega ~2 min, dominati da `bcrypt` (`hash_password`/`verify_password`) in ogni `make_user`. Opzioni: fixture session-scoped che monkeypatcha `bcrypt.gensalt` a `rounds=4` nei test; oppure `make_user` che crea l'utente via repository (con hash pre-calcolato) invece del flusso HTTP completo, lasciando il flusso completo solo in `test_auth.py`.
 - [ ] **F2-05 — Pulizia `requirements.txt`**
@@ -479,6 +489,7 @@ Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a
 | Q3 | Autenticazione web: solo cookie HttpOnly? | Sì (F5-10) |
 | Q4 | In produzione c'è nginx davanti? Quale configurazione? | Da documentare in D4 |
 | Q5 | Lingua della UI: solo inglese o anche italiano? | Valutare in F6-04 |
+| Q8 | F1-18: una sessione in cui nessuno ha accettato (alla deadline, o quando tutti hanno risposto) in che stato deve finire? Vale anche senza deadline? | `CANCELLED`, senza notifiche; stessa regola anche quando tutti hanno risposto prima della deadline |
 | Q7 | Inserimento manuale dei giochi: il dialog "Add Game Manually" è commentato in `LibraryPage.js` (~r. 361) per scelta; l'unica fonte è l'import BGG (che richiede `BGG_API_TOKEN`). Va ripensato? | Da analizzare in un secondo momento (decisione utente, emersa in F1-15) |
 | Q6 | La registrazione è disattivata solo nel frontend (`REACT_APP_ENABLE_REGISTRATION=false` in Drone) ma `POST /api/auth/register` resta aperto: va bloccato anche nel backend (es. `REGISTRATION_ENABLED` / invite-only)? | Sì, flag backend con default chiuso in produzione |
 
@@ -514,3 +525,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-13 | fatto | `fix/F1-13-escape-email-html` | 118 passed. Nessuna azione richiesta su DB o server. Nota: il branch `fix/F1-13-email-html-escaping` (già mergiato) conteneva solo note del registro; la correzione è in questo branch. Prossimo task: F1-14 |
 | 2026-11-22 | F1-14 | fatto | `fix/F1-14-auth-hardening` | 137 passed. AZIONE UTENTE: verificare che `JWT_SECRET` sia valorizzato nel `.env` del server di test prima del deploy — fatto: grep = 1 (valorizzato, ≥ 32 caratteri). Prossimo task: F1-15 (frontend) |
 | 2026-11-22 | F1-15 | fatto | `fix/F1-15-frontend-bugs` | Frontend: 20 test Jest (nuovi), `yarn build` ok; backend invariato (137 passed in F1-14). AZIONE UTENTE: prova manuale nell'app web (registrazione, giochi disponibili, notifiche lette) — fatto: ok, con frontend + backend locali sul DB `test` (`ENVIRONMENT=development`, scheduler disabilitato); durante la prova trovato e corretto il dropdown notifiche (vedi F1-15). Dati di prova creati sul DB `test` (2 utenti `@example.com`, 1 gruppo, notifiche). Aggiunta Q7 (inserimento manuale giochi). Prossimo task: F2-03 |
+| 2026-11-22 | F2-03 | fatto | `test/F2-03-session-state-machine` | 162 passed, 1 xfailed (nuovi: 25 + 1 xfail). Nessuna azione richiesta su DB o server. Scoperto F1-18 (`[!]`, sessione senza accettati resta VOTING), aperta Q8. Prossimo task: F2-04 (oppure F1-18 se l'utente decide Q8) |
