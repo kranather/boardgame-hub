@@ -216,7 +216,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Test: toggle → `is_visible` cambia per l'utente corrente.
   - Nota: il frontend oggi non chiama questo endpoint; segnalarlo nel registro (feature da collegare o endpoint da rimuovere → decisione utente).
 
-- [ ] **F1-08 — `available-games`: nessun controllo membership, forma risposta incoerente**
+- [x] **F1-08 — `available-games`: nessun controllo membership, forma risposta incoerente**
+  - **Fatto:** 403 per i non membri; risposta sempre `AvailableGamesResponse {group_size, games}` (anche vuota) con modelli tipizzati `AvailableGameResponse` / `GameOwnerResponse` in `app/models/boardgame.py`. Il crash del frontend su gruppo senza giochi è risolto lato backend (il fallback `?? []` di F1-15 resta come difesa). N+1 sugli utenti rimandato a F4-08. Test: `tests/test_available_games.py` (5; i 2 di regressione falliscono sul codice precedente).
   - File: `backend/app/api/gamesessions_router.py` (~r. 938-1015)
   - Fix: 403 se l'utente non è membro; restituire sempre `{"group_size": n, "games": []}`; definire un response model.
   - Test: non membro → 403; gruppo senza giochi → `games == []`.
@@ -428,3 +429,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-05 | fatto | `fix/F1-05-cancel-notification-recipients` | 50 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-06 |
 | 2026-11-22 | F1-06 | fatto | `fix/F1-06-mark-notification-read` | 56 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-07 |
 | 2026-11-22 | F1-07 | fatto | `fix/F1-07-library-visibility-user` | 62 passed. Nessuna azione richiesta su DB o server. Q2 chiusa; aggiunti F5-14 (UI) e F2-07 (velocità suite). Prossimo task: F1-08 |
+| 2026-11-22 | F1-08 | fatto | `fix/F1-08-available-games-membership` | 67 passed. Nessuna azione richiesta su DB o server. Bug critici backend (F1-01…F1-08, F1-16) completati. Prossimo task: F1-17 |
