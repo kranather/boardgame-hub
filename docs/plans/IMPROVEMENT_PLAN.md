@@ -380,7 +380,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
 
 Path di destinazione: `docs/`. Lingua: italiano (coerente con i documenti esistenti). Ogni documento va derivato **dal codice**, non dai documenti vecchi.
 
-- [ ] **D0 — Pulizia**
+- [x] **D0 — Pulizia** — **Fatto:** con `git mv` in `docs/archive/` (intestazione "OBSOLETO" con rimando al documento che li sostituirà; indice in `docs/archive/README.md`): `memory/PRD.md` → `PRD.md`, `design_guidelines.json`, `LINUX_DEPLOYMENT.md`, `WINDOWS_DEPLOYMENT.md`, `PROJECT_STRUCTURE.md`, e in più `docs/README.md` → `DEPLOYMENT_GUIDE_README.md` (MongoDB/Docker Compose, linkava i file archiviati e un `DOCKER_DEPLOYMENT.md` mai esistito). `docs/README.md` ora è un indice dei documenti validi. `ADD_CALENDAR_EVENT_FROM_GET.md` (un solo URL d'esempio "aggiungi evento" di Google Calendar, non usato dal codice) archiviato invece che integrato: `INTEGRATIONS.md` nasce in D3, che lo valuterà. `docs/ENVIRONMENT_VARIABLES.md` resta al suo posto con un avviso "obsoleto" (riscrittura in D1). `frontend/README.md` riscritto dal codice (avvio, variabili `REACT_APP_*` reali, comandi, struttura, deploy). Nessun riferimento ai file spostati fuori da `docs/`.
+  - Testo originale:
   - Spostare in `docs/archive/`: `memory/PRD.md`, `design_guidelines.json`, `docs/LINUX_DEPLOYMENT.md`, `docs/WINDOWS_DEPLOYMENT.md`, `docs/PROJECT_STRUCTURE.md` (con un header "OBSOLETO — basato su MongoDB").
   - `docs/ADD_CALENDAR_EVENT_FROM_GET.md` → integrare in INTEGRATIONS.md ed eliminare.
   - `frontend/README.md` (template CRA) → sostituire con un README breve del frontend.
@@ -395,7 +396,7 @@ Path di destinazione: `docs/`. Lingua: italiano (coerente con i documenti esiste
 - [ ] **D3 — Dominio e integrazioni**
   - `docs/GAME_SESSIONS.md`: stati (PROPOSED, VOTING, TIE_BREAK, CLOSED, CANCELLED) con diagramma, regole di chiusura, deadline (scheduler + fallback in lettura), tie-break, force-close, permessi, notifiche generate.
   - `docs/AUTH.md`: email/password + verifica, Google web (state JWT, PKCE, cookie, `COOKIE_DOMAIN`, SameSite), Google mobile (id_token + server_auth_code), reauthorize per Calendar, logout.
-  - `docs/INTEGRATIONS.md`: BGG (token, endpoint, import asincrono, deduplica), Google Calendar (calendario dedicato, upsert/delete eventi), feed ICS (`/api/calendars/feed.ics?token=`), Resend.
+  - `docs/INTEGRATIONS.md`: BGG (token, endpoint, import asincrono, deduplica), Google Calendar (calendario dedicato, upsert/delete eventi), feed ICS (`/api/calendars/feed.ics?token=`), Resend. Valutare se citare il link "aggiungi evento" via GET (`docs/archive/ADD_CALENDAR_EVENT_FROM_GET.md`, oggi non usato dal codice).
   - `docs/API.md`: indice degli endpoint per router con permessi richiesti; rimando a `/docs` (Swagger).
 - [ ] **D4 — Operatività**
   - `docs/DEPLOYMENT.md`: pipeline Drone reale (step, segreti richiesti per nome, deploy di soli `.pyc`, migrazioni in CI), unit systemd (`cicd/backend-cd.sh`), frontend, nginx se usato (chiedere all'utente).
@@ -572,3 +573,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F2-07 | fatto | `test/F2-07-faster-suite` | 250 passed in 84 s (prima ~6 min). Nessuna azione richiesta su DB o server. Prossimo task: F2-05 (pulizia `requirements.txt`) |
 | 2026-11-22 | F2-05 | fatto | `chore/F2-05-requirements` | Runtime 113 → 43 pacchetti, versioni invariate; 250 passed in venv pulito. AZIONE UTENTE: dopo il deploy, controllare che la pipeline Drone (step `backend-ci`, Python 3.12) installi senza errori e che il backend risponda — in attesa. Facoltativo: `python3 --version` sui server (deve essere 3.12 per i `.pyc`), ricreare il venv per liberare spazio. Prossimo task: F2-06 (CI Drone) |
 | 2026-11-22 | F2-06 | fatto | `build/F2-06-drone-checks` | 251 passed (anche con `TEST_DATABASE_URL` esterno); `ruff`, `mypy app`, `alembic check` puliti. Branch `build/...` perché `ci/...` collide con il branch esistente `ci`. `.drone.yml` modificato su conferma utente (gate `backend-checks` + Jest in `build-react`). AZIONE UTENTE: al primo run Drone dopo il merge verificare che `backend-checks` passi e che `backend-ci`/deploy partano dopo — in attesa. Aggiunto F2-08 (ESLint). Prossimo task: F3/D0 (documentazione) |
+| 2026-11-23 | D0 | fatto | `docs/D0-docs-cleanup` | 7 documenti archiviati in `docs/archive/` (incluso il vecchio `docs/README.md`), nuovo indice `docs/README.md`, `frontend/README.md` riscritto. Solo documentazione: nessuna azione richiesta su DB o server. Prossimo task: D1 (README, variabili d'ambiente, `.env.example`, setup locale) |
