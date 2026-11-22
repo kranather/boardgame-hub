@@ -197,7 +197,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Frontend: verificare che `CreateSessionPage`, `GameSessionDetailPage`, `PlayGroupDetailPage` usino solo i campi pubblici.
   - Test: risposta senza `email`/`calendar_token`; utente estraneo → 404.
 
-- [ ] **F1-05 — Notifiche di cancellazione inviate a chi cancella**
+- [x] **F1-05 — Notifiche di cancellazione inviate a chi cancella**
+  - **Fatto:** il ciclo manuale è sostituito da `_notify_session_participants(..., exclude_user_id=canceller)`: destinatari = partecipanti non `declined` escluso chi cancella; `data.group_id` valorizzato; messaggio con il nome del gruppo; rimosso codice commentato. Test: `tests/test_gamesession_cancel.py` (3; tutti falliscono sul codice precedente).
   - File: `backend/app/api/gamesessions_router.py` `cancel_session` (~r. 721-742)
   - Fix: `user_id=p.user_id`, `group_id=session.play_group_id`, escludere i `DECLINED`; meglio riusare `_notify_session_participants(..., exclude_user_id=current_user.id)`. Rimuovere il codice commentato.
   - Test: 3 partecipanti, uno cancella → gli altri 2 ricevono la notifica.
@@ -420,3 +421,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-02 | fatto | `fix/F1-02-invite-response-authorization` | 28 passed. Nessuna azione richiesta su DB o server. Aggiunti F1-17 (timestamp default) e F5-12 (UX inviti). Prossimo task: F1-03 |
 | 2026-11-22 | F1-03 | fatto | `fix/F1-03-vote-validation` | 40 passed. Nessuna azione richiesta su DB o server. Q1 chiusa. Prossimo task: F1-04 |
 | 2026-11-22 | F1-04 | fatto | `fix/F1-04-public-user-profile` | 47 passed. Aggiunti F5-13 e Q6. AZIONE UTENTE (opzionale): rotazione `calendar_token` — fatto: non eseguita per decisione utente (app chiusa, nessun indizio di esfiltrazione). Prossimo task: F1-05 |
+| 2026-11-22 | F1-05 | fatto | `fix/F1-05-cancel-notification-recipients` | 50 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-06 |
