@@ -319,12 +319,9 @@ async def test_scheduler_tick_closes_expired_sessions_without_a_read(
     assert _status_of(session, s["alice"]) == "declined"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="F1-18: nobody accepted -> the session stays VOTING forever after the "
-    "deadline and the scheduler picks it up on every tick (target state to decide)",
-)
-async def test_expired_session_where_nobody_accepted_leaves_voting(client, poll_session):
+async def test_expired_session_where_nobody_accepted_is_cancelled(client, poll_session):
+    """F1-18: it used to stay VOTING forever and the scheduler re-picked it on
+    every tick."""
     from app.dependencies import get_gamesessions_repository
     from app.services.deadline_scheduler import reconcile_expired_sessions
 
@@ -337,9 +334,46 @@ async def test_expired_session_where_nobody_accepted_leaves_voting(client, poll_
 
     session = await _get(client, s["alice"], s["id"])
     assert all(p["status"] == "declined" for p in session["participants"])
-    assert session["status"] != "voting"
+    assert session["status"] == "cancelled"
     expired = await get_gamesessions_repository().find_expired_voting_sessions()
     assert all(str(e.id) != s["id"] for e in expired)
+    for user in (s["admin"], s["alice"], s["bob"]):
+        assert await _notifications(client, user, "session_cancelled") == []
+
+
+async def test_expired_session_where_nobody_accepted_is_cancelled_on_read(
+    client, poll_session
+):
+    s = await poll_session(deadline=_day(1))
+    await _respond(client, s["admin"], s["id"], "declined")
+    await _expire_deadline(s["id"])
+
+    assert (await _get(client, s["alice"], s["id"]))["status"] == "cancelled"
+
+
+async def test_session_is_cancelled_when_everyone_declines_before_the_deadline(
+    client, poll_session
+):
+    s = await poll_session()  # no deadline at all
+    await _respond(client, s["admin"], s["id"], "declined")
+    await _respond(client, s["alice"], s["id"], "declined")
+    assert (await _get(client, s["admin"], s["id"]))["status"] == "voting"  # bob pending
+
+    await _respond(client, s["bob"], s["id"], "declined")
+
+    assert (await _get(client, s["admin"], s["id"]))["status"] == "cancelled"
+
+
+async def test_creator_declining_does_not_cancel_while_others_may_still_join(
+    client, poll_session
+):
+    s = await poll_session(deadline=_day(1))
+    await _respond(client, s["admin"], s["id"], "declined")
+    await _respond(client, s["alice"], s["id"])
+
+    session = await _get(client, s["admin"], s["id"])
+    assert session["status"] == "voting"
+    assert _status_of(session, s["bob"]) == "pending"
 
 
 async def test_scheduler_tick_ignores_sessions_before_their_deadline(client, poll_session):
