@@ -138,7 +138,9 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
 
 ### Critici (backend)
 
-- [ ] **F1-16 — Inserimento giochi fallisce su DB creato dalle migrazioni** *(scoperto in F2-01)*
+- [x] **F1-16 — Inserimento giochi fallisce su DB creato dalle migrazioni** *(scoperto in F2-01)*
+  - **Fatto:** `on_conflict_do_nothing(index_elements=[bgg_id], index_where=bgg_id IS NOT NULL)`; `create()` ora restituisce l'id effettivamente salvato (in caso di conflitto quello della riga esistente) — prima `_upsert_game` restituiva un UUID mai inserito, che finiva nella libreria. Chiamanti aggiornati (`bgg_router._upsert_game`, `boardgames_router.create_boardgame`). Indice parziale dichiarato anche nell'ORM (`BoardGameTable.__table_args__`) per allineare Alembic autogenerate. Test in `tests/test_boardgames.py`; `xfail` rimosso.
+  - Domanda all'utente ancora aperta: in produzione l'inserimento funzionava? (vedi sotto)
   - File: `backend/app/repositories/postgresqldb/postgres_boardgames_repository.py` (~r. 90), migrazione `20260413_add_unique_index_bgg_id_boardgames.py`
   - Problema: `on_conflict_do_nothing(index_elements=["bgg_id"])` senza predicato; la migrazione crea un indice unico **parziale** (`WHERE bgg_id IS NOT NULL`), quindi Postgres risponde "no unique or exclusion constraint matching the ON CONFLICT specification" su **ogni** insert (manuale e import BGG).
   - Da verificare con l'utente: in produzione creazione manuale / import BGG funzionano? Se sì, il DB di produzione ha un vincolo diverso da quello delle migrazioni (schema drift da documentare).
@@ -252,7 +254,7 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Rimuovere se non importati (verificare con grep): `litellm`, `openai`, `huggingface_hub`, `hf-xet`, `tiktoken`, `tokenizers`, `s5cmd`, `jq`, `google-api-python-client`, `google-auth-httplib2`, `fsspec`, `Jinja2`, `boto`-like ecc.
   - Verifica: `pip install -r requirements.txt` in venv pulito + `pytest` verde + avvio uvicorn.
   - Allineare Python 3.12 nel `backend/Dockerfile`.
-- [ ] **F2-06 — CI Drone**: nello step `backend-ci` aggiungere `ruff check`, `mypy app`, `pytest` (Postgres come servizio Drone). Frontend: `yarn build` già presente; aggiungere `eslint`. Non modificare segreti né step di deploy senza conferma.
+- [ ] **F2-06 — CI Drone**: nello step `backend-ci` aggiungere `ruff check`, `mypy app`, `pytest` (Postgres come servizio Drone, oppure `pgserver` incorporato), `alembic check` (rileva drift ORM ↔ migrazioni). Prima risolvere il drift già noto: `users.calendar_token` ha un indice unico `ix_users_calendar_token` nella migrazione ma `unique=True` (constraint) nell'ORM → allineare l'ORM (`Index(..., unique=True)` in `__table_args__`, rimuovere `unique=True` dalla colonna) e verificare che `alembic check` sia pulito. Frontend: `yarn build` già presente; aggiungere `eslint`. Non modificare segreti né step di deploy senza conferma.
 
 ---
 
@@ -353,3 +355,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | — | creato | `docs/plan-improvement-plan` | Piano creato dopo l'ispezione iniziale. Prossimo task: F2-01 |
 | 2026-11-22 | F2-01 | fatto | `test/F2-01-pytest-infra` | 9 passed, 1 xfailed. Scoperto bug F1-16 (ON CONFLICT vs indice parziale), aggiunto al piano. Prossimo task: F2-02 |
 | 2026-11-22 | F2-02 | fatto | `chore/F2-02-remove-emergent-test-leftovers` | 4 file rimossi, test invariati (9 passed, 1 xfailed). Prossimo task: F1-16 |
+| 2026-11-22 | F1-16 | fatto | `fix/F1-16-boardgame-insert-on-conflict` | 14 passed. Corretto anche l'id restituito in caso di conflitto. `alembic check`: boardgames allineato; drift preesistente su `users.calendar_token` annotato in F2-06. Prossimo task: F1-01 |
