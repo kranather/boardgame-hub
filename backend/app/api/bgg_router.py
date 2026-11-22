@@ -521,8 +521,9 @@ async def _upsert_game(
             )
         ],
     )
-    await boardgames_repo.create(new_game)
-    return game_id
+    # create() returns the id of the row actually stored: if a concurrent
+    # import inserted the same bgg_id first, that existing id is returned.
+    return await boardgames_repo.create(new_game)
 
 
 async def _add_to_library_if_missing(

@@ -62,11 +62,14 @@ class PostgresBoardGameRepository(BoardgamesRepository):
     # Write
     # ------------------------------------------------------------------
 
-    async def create(self, boardgame: NewBoardGameDb) -> None:
-        # INSERT ... ON CONFLICT (bgg_id) DO NOTHING prevents duplicate rows when two
-        # users concurrently import the same BGG game (check-then-insert race condition).
-        # If bgg_id is NULL the unique index is partial and does not apply, so plain
-        # rows without a bgg_id are always inserted.
+    async def create(self, boardgame: NewBoardGameDb) -> uuid.UUID:
+        # INSERT ... ON CONFLICT (bgg_id) WHERE bgg_id IS NOT NULL DO NOTHING prevents
+        # duplicate rows when two users concurrently import the same BGG game
+        # (check-then-insert race condition).
+        # The WHERE predicate is required: the unique index boardgames_bgg_id_unique
+        # is *partial* (migration 20260413), and Postgres only infers a partial index
+        # as the conflict arbiter when the ON CONFLICT clause repeats its predicate.
+        # Rows with bgg_id = NULL (manual games) never conflict and are always inserted.
         async with get_db_session() as session:
             stmt = pg_insert(BoardGameTable).values(
                 id=boardgame.id,
@@ -87,8 +90,21 @@ class PostgresBoardGameRepository(BoardgamesRepository):
                 subtype=boardgame.subtype,
                 parent_bgg_id=boardgame.parent_bgg_id,
                 created_at=boardgame.created_at,
-            ).on_conflict_do_nothing(index_elements=["bgg_id"])
-            await session.execute(stmt)
+            ).on_conflict_do_nothing(
+                index_elements=[BoardGameTable.bgg_id],
+                index_where=BoardGameTable.bgg_id.isnot(None),
+            ).returning(BoardGameTable.id)
+            inserted_id = (await session.execute(stmt)).scalar_one_or_none()
+            if inserted_id is not None:
+                return inserted_id
+
+            # Conflict: another row already owns this bgg_id — return its id.
+            existing_id = (
+                await session.execute(
+                    select(BoardGameTable.id).where(BoardGameTable.bgg_id == boardgame.bgg_id)
+                )
+            ).scalar_one()
+            return existing_id
 
     async def update(self, boardgame_id: uuid.UUID, update_data: UpdateBoardGameDb) -> None:
         async with get_db_session() as session:

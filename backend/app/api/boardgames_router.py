@@ -95,7 +95,7 @@ async def create_boardgame(
         created_at=now_iso(),
     )
 
-    await boardgames_repo.create(new_game)
+    game_id = await boardgames_repo.create(new_game)
 
     # Add to user's library
     await user_libraries_repo.add_boardgame(current_user.id, game_id, True)

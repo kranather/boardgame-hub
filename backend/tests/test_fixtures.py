@@ -3,7 +3,6 @@
 Later test modules rely on these factories: if one of these tests fails, fix
 the factory (or the app regression it exposes) before anything else.
 """
-import pytest
 
 
 async def test_make_group_adds_members_via_invite(make_user, make_group):
@@ -16,14 +15,6 @@ async def test_make_group_adds_members_via_invite(make_user, make_group):
     assert roles == {admin.id: "admin", member.id: "member"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "F1-16: boardgame insert uses ON CONFLICT (bgg_id) but the migration "
-        "creates a *partial* unique index, so every insert fails on a "
-        "migrated database. Remove this marker when F1-16 is fixed."
-    ),
-)
 async def test_make_session_invites_group_members(make_user, make_group, make_session):
     admin = await make_user()
     member = await make_user()

@@ -28,5 +28,11 @@ class BoardgamesRepository(ABC):
         pass
 
     @abstractmethod
-    async def create(self, boardgame: NewBoardGameDb) -> None:
+    async def create(self, boardgame: NewBoardGameDb) -> uuid.UUID:
+        """Insert a boardgame and return the id of the stored row.
+
+        If a game with the same non-null `bgg_id` already exists (e.g. a
+        concurrent import won the race), nothing is inserted and the id of
+        the existing row is returned instead of `boardgame.id`.
+        """
         pass
