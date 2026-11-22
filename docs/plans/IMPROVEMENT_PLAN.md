@@ -1,0 +1,341 @@
+# Piano di lavoro — Miglioramento BoardGame Hub
+
+> **Documento vivo.** È il punto di ripartenza per chiunque (persona o agente AI) riprenda il lavoro.
+> Va aggiornato **dopo ogni task completato** (checkbox + riga nel [Registro avanzamento](#registro-avanzamento)).
+
+- **Creato:** 2026-11-22
+- **Baseline:** branch `development`, commit `c0957ff` (v1.2.0)
+- **Origine:** ispezione completa di codice e documentazione (vedi sezione [Contesto](#contesto))
+
+---
+
+## Protocollo di ripresa (leggere per primo)
+
+### Regole fisse
+
+- **Un task = un branch.** Ogni branch parte da `development` aggiornato.
+- **Il merge lo fa l'utente, in locale.** L'agente non fa mai `git merge`, `git push`, PR, rebase di `development` o modifiche a `main`.
+- **Il piano si aggiorna nel branch del task**, nello stesso commit (o in un commit finale) del lavoro: ciò che è mergiato in `development` corrisponde esattamente a ciò che è segnato `[x]`.
+- **Dopo ogni task l'agente si ferma** e attende che l'utente confermi il merge. Non inizia mai il task successivo di propria iniziativa.
+
+### Nome del branch
+
+`<tipo>/<ID>-<descrizione-breve-kebab>`, dove `<tipo>` è un tipo dei Conventional Commits coerente con il task:
+
+| Tipo | Uso | Esempio |
+|---|---|---|
+| `fix` | bug | `fix/F1-01-remove-member-target` |
+| `test` | infrastruttura o test | `test/F2-01-pytest-infra` |
+| `docs` | documentazione | `docs/D1-readme-env` |
+| `refactor` | refactor | `refactor/F4-03-game-session-service` |
+| `chore` / `ci` / `build` | pulizie, CI, dipendenze | `ci/F2-06-drone-checks`, `chore/F2-05-requirements` |
+| `feat` | nuove funzionalità | `feat/F1-12-resend-verification` |
+
+### Procedura all'inizio di una sessione (ripresa)
+
+1. `git checkout development` (se ci sono modifiche non committate su un altro branch: **fermati e chiedi**).
+2. Leggi questo file **dalla versione su `development`**: il [Registro avanzamento](#registro-avanzamento) indica l'ultimo task mergiato.
+3. Controlla i branch dei task: `git branch --list "*/F*" "*/D*"` e `git branch --no-merged development`.
+   - **Esiste un branch di task non mergiato con il task segnato `[x]` al suo interno** → il lavoro è finito e in attesa di merge: comunica all'utente il nome del branch e **fermati**.
+   - **Esiste un branch di task non mergiato con il task incompleto** → fai checkout di quel branch e riprendi il lavoro da lì.
+   - **Nessun branch pendente** → prosegui al punto 4.
+4. Prendi il **primo task non completato** seguendo l'[Ordine di esecuzione](#ordine-di-esecuzione) (non l'ordine delle sezioni). Salta i task `[!]`.
+
+### Procedura per ogni task
+
+1. `git checkout development` e verifica che il branch del task precedente sia mergiato (`git branch --merged development` lo elenca). Se non lo è: **fermati** e avvisa l'utente.
+2. `git checkout -b <tipo>/<ID>-<descrizione>`.
+3. Prima di toccare un file, **rileggilo**: i numeri di riga in questo piano si riferiscono al commit `c0957ff` e possono essere spostati.
+4. Implementa il fix + il test di regressione indicato; esegui i test (vedi [Comandi](#comandi)).
+5. Commit con [Conventional Commits](https://www.conventionalcommits.org/) (l'hook `.githooks/commit-msg` lo impone), es. `fix(playgroups): remove target member instead of admin`. Più commit nel branch sono ammessi.
+6. In questo file: segna il task `[x]` e aggiungi una riga al registro (data, ID, branch, note). Commit: `docs(plan): mark <ID> as done`.
+7. Comunica all'utente: ID del task, nome del branch, sintesi delle modifiche, esito dei test. Poi **fermati e attendi** la conferma del merge.
+8. Quando l'utente conferma il merge: `git checkout development`, verifica con `git log --oneline -5` che i commit del branch siano presenti, poi passa al task successivo (dal punto 1).
+
+### Casi particolari
+
+- Un task già risolto, non più valido o che richiede una decisione dell'utente → nel branch del task segnalo `[!]` con una nota nel registro, committa, avvisa l'utente e attendi come per un task completato.
+- Test che falliscono e che non riesci a far passare → non segnare `[x]`; committa il lavoro parziale con una nota nel registro (`[~]`) e chiedi all'utente.
+- L'utente può raggruppare più task in un branch solo se lo chiede esplicitamente.
+
+Legenda: `[ ]` da fare · `[~]` in corso · `[x]` fatto · `[!]` bloccato / richiede decisione
+
+---
+
+## Contesto
+
+### Stack reale (la documentazione esistente è obsoleta e parla di MongoDB: ignorarla)
+
+| Area | Tecnologia |
+|---|---|
+| Backend | Python 3.12, FastAPI 0.110, SQLAlchemy 2 async + asyncpg, Alembic, APScheduler |
+| DB | PostgreSQL (molte relazioni salvate come colonne JSONB) |
+| Frontend | React 19, CRA + craco, Tailwind, shadcn/ui, axios |
+| Mobile | Capacitor 8 (Android), Google Sign-In nativo |
+| Integrazioni | BoardGameGeek XML API2, Google OAuth + Calendar, Resend (email), feed ICS |
+| CI/CD | Drone (`.drone.yml`), systemd sul server, script in `cicd/` |
+
+### Struttura backend
+
+```
+backend/
+  server.py                     # app FastAPI, router, CORS, lifespan scheduler
+  app/config.py                 # variabili d'ambiente
+  app/db.py                     # engine + get_db_session() (una sessione per chiamata repo)
+  app/dependencies.py           # factory dei repository
+  app/api/*_router.py           # endpoint (contengono anche logica di dominio)
+  app/helpers/                  # auth, dedup giochi, google calendar, crypto
+  app/services/                 # email, deadline_scheduler
+  app/models/                   # DTO API (Pydantic)
+  app/orm_models/               # tabelle SQLAlchemy
+  app/repositories/abstractions # interfacce repository
+  app/repositories/models       # DTO livello DB
+  app/repositories/postgresqldb # implementazioni Postgres
+  alembic/versions/             # migrazioni
+```
+
+### Comandi
+
+```bash
+# Backend (da backend/)
+python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn server:app --reload --port 8001
+pytest                      # disponibile dopo il task F2-01
+
+# Frontend (da frontend/)
+yarn install
+yarn start
+yarn build
+```
+
+Variabili minime backend per sviluppo: `DATABASE_URL_APP`, `JWT_SECRET`, `CORS_ORIGINS`, `ENVIRONMENT=development`, `APP_URL`, `API_URL`.
+Frontend: `REACT_APP_BACKEND_URL`, `REACT_APP_ENABLE_REGISTRATION`.
+I file `.env` **non vanno letti né committati** (`.claude/settings.json` ne nega la lettura).
+
+---
+
+## Ordine di esecuzione
+
+1. **F2-01, F2-02** — infrastruttura test minima (serve per i test di regressione di F1)
+2. **F1-01 → F1-15** — hotfix sicurezza e bug, ognuno con test
+3. **F2-03 → F2-06** — completamento rete di sicurezza e CI
+4. **F3 (D0 → D5)** — documentazione (può procedere in parallelo da F1 in poi)
+5. **F4** — refactor backend
+6. **F5** — refactor frontend
+7. **F6** — evoluzioni: richiedono decisione dell'utente prima di iniziare
+
+---
+
+## F1 — Hotfix sicurezza e bug
+
+Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica manuale per il frontend).
+
+### Critici (backend)
+
+- [ ] **F1-01 — `remove_member` rimuove l'admin invece del target**
+  - File: `backend/app/api/playgroups_router.py` (~r. 207-231)
+  - Problema: chiama `remove_playgroups_member(playgroup_id, current_user_id)`; il guard `user_id == current_user_id` confronta `str` con `UUID` e non scatta mai.
+  - Fix: tipizzare `group_id`/`user_id` come `uuid.UUID` nel path, passare `user_id`, verificare che il target sia membro (404 altrimenti), mantenere il divieto di auto-rimozione.
+  - Test: admin rimuove membro → il membro sparisce, l'admin resta; admin rimuove sé stesso → 400.
+
+- [ ] **F1-02 — `invite-response` permette di entrare in qualunque gruppo**
+  - File: `backend/app/api/playgroups_router.py` (~r. 410-477), repository notifiche
+  - Problema: nessuna verifica che esista un invito per l'utente; un ex membro può rientrare con `accepted=true`.
+  - Fix: aggiungere `get_by_id(notification_id, user_id)` al repository notifiche (abstraction + postgres); richiedere che la notifica sia dell'utente, di tipo `GROUP_INVITE`, con `data.group_id == group_id` e non già letta. Altrimenti 403/404. Notificare solo `data.invited_by_user_id` (non tutti gli admin), eliminando il commento lungo obsoleto.
+  - Test: utente senza invito → 403 e non diventa membro; con invito valido → membro; riuso della stessa notifica → rifiutato.
+
+- [ ] **F1-03 — Voti: nessun controllo partecipante, voti duplicati, opzioni non validate**
+  - File: `backend/app/api/gamesessions_router.py` `vote_date` / `vote_game` (~r. 596-687)
+  - Fix: richiedere partecipante con stato `ACCEPTED` (decidere se `PENDING` vota implicitamente accettando: **default = 403 se non ACCEPTED**); deduplicare `option_ids`; 400 se un id non appartiene al poll; validare che le chiavi di `expansion_votes` siano opzioni votate.
+  - Test: non partecipante → 403; `[A, A, A]` → un solo voto; opzione inesistente → 400 (non 500).
+
+- [ ] **F1-04 — `GET /users/{id}` espone email e `calendar_token` di chiunque**
+  - File: `backend/app/api/users_router.py` (~r. 100-111), `backend/app/models/user.py`
+  - Fix: creare `PublicUserResponse` (id, nickname, avatar_url, preferred_color); usarlo in questo endpoint; restituire dati solo se l'utente richiedente condivide almeno un gruppo con il target (altrimenti 404). `path user_id: uuid.UUID`.
+  - Frontend: verificare che `CreateSessionPage`, `GameSessionDetailPage`, `PlayGroupDetailPage` usino solo i campi pubblici.
+  - Test: risposta senza `email`/`calendar_token`; utente estraneo → 404.
+
+- [ ] **F1-05 — Notifiche di cancellazione inviate a chi cancella**
+  - File: `backend/app/api/gamesessions_router.py` `cancel_session` (~r. 721-742)
+  - Fix: `user_id=p.user_id`, `group_id=session.play_group_id`, escludere i `DECLINED`; meglio riusare `_notify_session_participants(..., exclude_user_id=current_user.id)`. Rimuovere il codice commentato.
+  - Test: 3 partecipanti, uno cancella → gli altri 2 ricevono la notifica.
+
+- [ ] **F1-06 — `PATCH /notifications/{id}/read` restituisce sempre 500**
+  - File: `backend/app/api/notifications_router.py` (~r. 52), `postgres_notifications_repository.py` `mark_notification_read`
+  - Fix: il repository restituisce `bool` (`result.rowcount > 0`); aggiornare l'abstraction; router 404 se `False`. `notification_id: uuid.UUID`.
+  - Test: notifica propria → 200 e `read=True`; notifica altrui → 404.
+
+- [ ] **F1-07 — Toggle visibilità libreria usa `game_id` come `user_id`**
+  - File: `backend/app/api/library_router.py` (~r. 301)
+  - Fix: `current_user_id = current_user.id`.
+  - Test: toggle → `is_visible` cambia per l'utente corrente.
+  - Nota: il frontend oggi non chiama questo endpoint; segnalarlo nel registro (feature da collegare o endpoint da rimuovere → decisione utente).
+
+- [ ] **F1-08 — `available-games`: nessun controllo membership, forma risposta incoerente**
+  - File: `backend/app/api/gamesessions_router.py` (~r. 938-1015)
+  - Fix: 403 se l'utente non è membro; restituire sempre `{"group_size": n, "games": []}`; definire un response model.
+  - Test: non membro → 403; gruppo senza giochi → `games == []`.
+
+### Medi (backend)
+
+- [ ] **F1-09 — Email case-sensitive (account duplicati Google vs password)**
+  - File: `auth_router.py` (register/login), `postgres_user_repository.get_by_email`, `google_auth_router.py`
+  - Fix: normalizzare `email.strip().lower()` in scrittura e lettura; lookup con `func.lower(UserTable.email)`. Migrazione Alembic: lowercase delle email esistenti (verificare prima collisioni con una query; se ci sono → `[!]` e chiedere all'utente) + indice unico su `lower(email)`.
+  - Test: registra `Mario@X.com`, login con `mario@x.com` ok; registrazione `MARIO@x.com` → 400.
+
+- [ ] **F1-10 — Merge metadati giochi perde la nuova fonte**
+  - File: `backend/app/helpers/helper_game_service.py` `merge_game_metadata` (~r. 69-87)
+  - Problema: `update.metadata_sources.append(...)` non entra in `model_fields_set`, quindi il repository lo ignora; inoltre, se salvato, sostituirebbe la lista con la sola nuova fonte.
+  - Fix: `update.metadata_sources = [*existing_sources, new_metadata]` (assegnazione esplicita).
+  - Test unitario: gioco con fonte MANUAL + merge BGG → entrambe le fonti presenti.
+
+- [ ] **F1-11 — Deduplica giochi per nome unisce giochi diversi e non scala**
+  - File: `helper_game_service.find_matching_game`, repository boardgames
+  - Fix: se `bgg_id` è fornito e non trovato, fare match per nome **solo** con giochi senza `bgg_id`; sostituire `get_all(1000)` + loop Python con una query mirata (prima: filtro `ilike` sul nome grezzo + confronto normalizzato sui candidati; in F4-05 colonna `normalized_name` indicizzata).
+  - Test: due giochi "Dune" con `bgg_id` diversi → due record distinti.
+
+- [ ] **F1-12 — Registrazione non atomica / email non inviata**
+  - File: `backend/app/api/auth_router.py` `register`
+  - Fix: invio email in `try/except` con log; nuovo endpoint `POST /auth/resend-verification` (risposta sempre generica, rate limit base); se l'email esiste ma non è verificata, la registrazione restituisce un messaggio che invita al resend.
+  - Test: errore del servizio email mockato → 200 e token salvato; resend genera un nuovo token.
+
+- [ ] **F1-13 — HTML non escapato nelle email**
+  - File: `backend/app/services/email_services.py`, `backend/app/templates/emails/welcome.py`
+  - Fix: `html.escape()` su nickname, group_name, invited_by; anche nel subject rimuovere i newline. Valutare validazione del nickname (charset e lunghezza 3-30) in `UserCreate`.
+  - Test unitario: nickname `<a href=x>` → escapato.
+
+- [ ] **F1-14 — Hardening configurazione e auth**
+  - `config.py`: se `JWT_SECRET` manca o vale `"..."` e `ENVIRONMENT != development` → errore all'avvio.
+  - `auth_router.login`: messaggio unico `"Invalid credentials"` per utente inesistente, password errata o email non verificata (per l'email non verificata si può usare un codice distinto solo dopo una password corretta: decidere; **default = 403 "Email not verified" solo se la password è corretta**).
+  - Path param: usare `uuid.UUID` ovunque al posto di `str` + `uuid.UUID(...)` (evita i 500): `users`, `library`, `boardgames`, `gamesessions` (`respond`, `cancel`, `get`), `playgroups` (`invitations`, `members`, `direct-invite`, `invite-response`).
+  - `promote_member`: 404 se il target non è membro (oggi è un `ValueError` → 500).
+  - `respond_to_session`: 409 se la sessione è `CLOSED`/`CANCELLED`; non permettere il ritorno a `pending`.
+
+### Frontend
+
+- [ ] **F1-15 — Bug frontend**
+  - `frontend/src/contexts/AuthContext.js` `register` (~r. 89-100): non leggere `access_token`/`user` dalla risposta (contiene solo `{message}`); non toccare localStorage; rimuovere `display_name`.
+  - `frontend/src/pages/CreateSessionPage.js` (~r. 200) e `GameSessionDetailPage.js` (~r. 288): `setAvailableGames(response.data.games ?? [])`.
+  - `Layout.js` / `NotificationsHistoryPage.js`: dopo F1-06 verificare manualmente che la notifica letta non ricompaia al polling.
+  - Verifica: `yarn build` senza errori + prova manuale dei 3 flussi.
+
+---
+
+## F2 — Rete di sicurezza (test e CI)
+
+- [ ] **F2-01 — Infrastruttura pytest backend**
+  - `backend/requirements-dev.txt`: `pytest`, `pytest-asyncio`, `httpx`, `testcontainers[postgres]` (o Postgres di servizio); rimuovere `motor-stubs`.
+  - `backend/tests/conftest.py`: DB di test creato con `alembic upgrade head`, `AsyncClient` su `server.app`, `DEADLINE_SCHEDULER_DISABLED=1`, mock di `EmailService` e di Google/BGG.
+  - Fixture: `make_user(verified=True)` → (user, token header), `make_group(admin, members)`, `make_session(...)`.
+  - Spostare `tests/__init__.py` dalla root in `backend/tests/`.
+  - Done quando: `pytest` esegue un test smoke su `/api/health` e uno su register+login.
+- [ ] **F2-02 — Rimuovere i residui di test Emergent**
+  - Eliminare `backend_test.py`, `backend_test_results.json`, `test_result.md`, `test_reports/` (controllare con `git log` che non servano; sono generati dalla piattaforma Emergent).
+- [ ] **F2-03 — Test macchina a stati sessioni** (`check_and_close_session`): tutti hanno risposto e votato → CLOSED; pareggio → TIE_BREAK + notifica admin; deadline scaduta → pending auto-declinati; force-close admin; cancel creatore vs admin vs membro.
+- [ ] **F2-04 — Test autorizzazioni**: tabella endpoint × ruolo (estraneo, membro, admin) per playgroups e gamesessions.
+- [ ] **F2-05 — Pulizia `requirements.txt`**
+  - Spostare in dev: `black`, `flake8`, `isort`, `mypy`, `pytest`, `pycodestyle`, `pyflakes`.
+  - Rimuovere se non importati (verificare con grep): `litellm`, `openai`, `huggingface_hub`, `hf-xet`, `tiktoken`, `tokenizers`, `s5cmd`, `jq`, `google-api-python-client`, `google-auth-httplib2`, `fsspec`, `Jinja2`, `boto`-like ecc.
+  - Verifica: `pip install -r requirements.txt` in venv pulito + `pytest` verde + avvio uvicorn.
+  - Allineare Python 3.12 nel `backend/Dockerfile`.
+- [ ] **F2-06 — CI Drone**: nello step `backend-ci` aggiungere `ruff check`, `mypy app`, `pytest` (Postgres come servizio Drone). Frontend: `yarn build` già presente; aggiungere `eslint`. Non modificare segreti né step di deploy senza conferma.
+
+---
+
+## F3 — Documentazione
+
+Path di destinazione: `docs/`. Lingua: italiano (coerente con i documenti esistenti). Ogni documento va derivato **dal codice**, non dai documenti vecchi.
+
+- [ ] **D0 — Pulizia**
+  - Spostare in `docs/archive/`: `memory/PRD.md`, `design_guidelines.json`, `docs/LINUX_DEPLOYMENT.md`, `docs/WINDOWS_DEPLOYMENT.md`, `docs/PROJECT_STRUCTURE.md` (con un header "OBSOLETO — basato su MongoDB").
+  - `docs/ADD_CALENDAR_EVENT_FROM_GET.md` → integrare in INTEGRATIONS.md ed eliminare.
+  - `frontend/README.md` (template CRA) → sostituire con un README breve del frontend.
+- [ ] **D1 — Fondamenta**
+  - `README.md` (root): descrizione, stack, screenshot opzionali, quick start, indice docs.
+  - `docs/ENVIRONMENT_VARIABLES.md` riscritto: tutte le variabili di `backend/app/config.py`, `app/db.py`, `server.py`, `deadline_scheduler.py`, `alembic/env.py` (`DATABASE_URL_MIGRATIONS`), frontend (`grep -r "process.env" frontend/src`, `capacitor.config.js`); per ognuna: obbligatoria/opzionale, default, esempio.
+  - `backend/.env.example`, `frontend/.env.example` (senza valori reali).
+  - `docs/LOCAL_SETUP.md`: Postgres (usare/spiegare `docs/database/boardgame_hub.sql`), migrazioni, avvio backend e frontend, `ENVIRONMENT=development` (salta la verifica email).
+- [ ] **D2 — Architettura**
+  - `docs/ARCHITECTURE.md`: diagramma dei componenti (mermaid), livelli backend, flusso di una richiesta, struttura frontend, scheduler, gestione delle sessioni DB.
+  - `docs/DATA_MODEL.md`: tabelle da `app/orm_models/` e migrazioni; schema JSON delle colonne JSONB (members, invitations, participants, date_poll, game_poll, metadata_sources, player_count); diagramma ER mermaid.
+- [ ] **D3 — Dominio e integrazioni**
+  - `docs/GAME_SESSIONS.md`: stati (PROPOSED, VOTING, TIE_BREAK, CLOSED, CANCELLED) con diagramma, regole di chiusura, deadline (scheduler + fallback in lettura), tie-break, force-close, permessi, notifiche generate.
+  - `docs/AUTH.md`: email/password + verifica, Google web (state JWT, PKCE, cookie, `COOKIE_DOMAIN`, SameSite), Google mobile (id_token + server_auth_code), reauthorize per Calendar, logout.
+  - `docs/INTEGRATIONS.md`: BGG (token, endpoint, import asincrono, deduplica), Google Calendar (calendario dedicato, upsert/delete eventi), feed ICS (`/api/calendars/feed.ics?token=`), Resend.
+  - `docs/API.md`: indice degli endpoint per router con permessi richiesti; rimando a `/docs` (Swagger).
+- [ ] **D4 — Operatività**
+  - `docs/DEPLOYMENT.md`: pipeline Drone reale (step, segreti richiesti per nome, deploy di soli `.pyc`, migrazioni in CI), unit systemd (`cicd/backend-cd.sh`), frontend, nginx se usato (chiedere all'utente).
+  - `docs/ANDROID.md`: Capacitor, `REACT_APP_GOOGLE_CLIENT_ID_WEB`, firma, `assetlinks.json`, deep link (`frontend/src/helpers/deepLinks.js`), `scripts/build-apk-local.sh`.
+  - `docs/RELEASE.md`: `cicd/bump-version.sh`, tag, release GitHub.
+- [ ] **D5 — Sviluppo**
+  - `CONTRIBUTING.md`: branch (`development` → `main`), Conventional Commits, test, stile.
+  - `CLAUDE.md` (root): comandi, architettura sintetica, convenzioni, link a questo piano.
+  - `docs/PRD.md` aggiornato: funzionalità reali, limiti noti, backlog (da F6).
+
+---
+
+## F4 — Refactor backend
+
+- [ ] **F4-01 — Sessione DB per richiesta (Unit of Work)**: dependency FastAPI che apre una `AsyncSession` per richiesta e la passa ai repository (costruttore). Lo scheduler apre la propria. Obiettivo: atomicità dei flussi multi-step (register, delete group + sessions, vote + close).
+- [ ] **F4-02 — Lock sulle mutazioni JSONB**: `select(...).with_for_update()` nei metodi read-modify-write (playgroups, gamesessions) per evitare lost update concorrenti. (Si risolve strutturalmente con F6-01.)
+- [ ] **F4-03 — `GameSessionService`**: estrarre da `gamesessions_router.py` tally, close, tie-break, notifiche e calendar reconcile in `app/services/game_session_service.py`; lo scheduler dipende dal service, non dal router.
+- [ ] **F4-04 — CSRF**: per le richieste autenticate via cookie richiedere un header custom (es. `X-Requested-With`) o un double-submit token; valutare `SameSite=Lax` con dominio condiviso.
+- [ ] **F4-05 — Deduplica giochi via DB**: colonna `normalized_name` indicizzata (migrazione + backfill), lookup SQL.
+- [ ] **F4-06 — Job import BGG persistiti**: tabella `import_jobs` (o riuso notifiche) al posto di `_import_jobs` in memoria; conservare il riferimento al task; rimuovere l'endpoint sincrono legacy `POST /bgg/import-collection` se il frontend non lo usa (verificare).
+- [ ] **F4-07 — Email asincrone**: `await asyncio.to_thread(resend.Emails.send, ...)` o BackgroundTasks.
+- [ ] **F4-08 — DTO arricchiti, niente N+1**: nelle risposte di gruppo e sessione includere `nickname`/`avatar`/`color` dei membri (una query `get_by_ids`); stessa ottimizzazione per `available-games` e il feed ICS.
+- [ ] **F4-09 — Response model tipizzati** per tutti gli endpoint che restituiscono `dict` (`{"message": ...}`, `{"deleted": n}`, available-games).
+- [ ] **F4-10 — Unificare la creazione utente Google** (web + mobile) in una funzione condivisa.
+- [ ] **F4-11 — Rate limit** su login, register, resend-verification e direct-invite (es. `slowapi`).
+- [ ] **F4-12 — Scheduler con più worker**: documentare che serve un solo worker, oppure usare un advisory lock Postgres (`pg_try_advisory_lock`) nel tick.
+- [ ] **F4-13 — Pulizie minori**: `ORDER BY` in `find_all` (sessioni per data, notifiche già ok); escape di `%`/`_` negli `ilike`; `NewUserDb.created_at` con `default_factory`; import e codice commentato in `server.py`; default `GOOGLE_REDIRECT_URI` sulla porta 8001; `get_by_invite_code` resiliente a duplicati.
+
+---
+
+## F5 — Refactor frontend
+
+- [ ] **F5-01 — Client API unico** (`src/lib/api.js`): un'istanza axios, interceptor che aggiunge il token e, sul 401, esegue il logout e redirige a `/auth`. `AuthContext` espone l'istanza invece di `api()`.
+- [ ] **F5-02 — TanStack Query** per fetch, cache e polling delle notifiche (con pausa quando la scheda non è visibile).
+- [ ] **F5-03 — Scomporre `CreateSessionPage.js`** (1258 righe): wizard con un componente per step + hook `useCreateSessionForm`.
+- [ ] **F5-04 — Scomporre `GameSessionDetailPage.js`** (1178 righe): sezioni partecipanti, date poll, game poll, azioni admin.
+- [ ] **F5-05 — Scomporre `LibraryPage.js`** (901 righe): filtri, griglia, dialog import BGG, aggiunta manuale.
+- [ ] **F5-06 — Usare i DTO arricchiti** (dopo F4-08) e rimuovere le chiamate `GET /users/{id}` per membro.
+- [ ] **F5-07 — Costanti condivise**: `statusColors` (duplicato in 3 file) → `src/lib/sessionStatus.js`.
+- [ ] **F5-08 — Rimuovere i residui Emergent**: `plugins/visual-edits`, `plugins/health-check` e il relativo codice in `craco.config.js`; la dipendenza `cra-template`.
+- [ ] **F5-09 — Rimuovere i componenti shadcn inutilizzati** (verificare gli import con grep prima di cancellare).
+- [ ] **F5-10 — Unificare lo storage dell'autenticazione**: decidere tra cookie HttpOnly ovunque sul web e bearer solo su mobile (**decisione utente**).
+- [ ] **F5-11 — Test frontend minimi**: React Testing Library su AuthContext e sul wizard di creazione sessione.
+
+---
+
+## F6 — Evoluzioni (richiedono decisione dell'utente prima di iniziare)
+
+- [ ] **F6-01** Normalizzare il JSONB in tabelle: `playgroup_members`, `playgroup_invitations`, `session_participants`, `poll_options`, `poll_votes` (migrazione dati inclusa).
+- [ ] **F6-02** Migrare CRA → Vite.
+- [ ] **F6-03** TypeScript sul frontend (incrementale).
+- [ ] **F6-04** i18n (italiano/inglese).
+- [ ] **F6-05** Abilitare il controllo HaveIBeenPwned in registrazione (già predisposto e commentato in `auth_router.py`).
+
+---
+
+## Decisioni aperte (chiedere all'utente)
+
+| ID | Domanda | Default proposto |
+|---|---|---|
+| Q1 | Un partecipante `PENDING` può votare (accettando implicitamente)? | No, 403 |
+| Q2 | L'endpoint visibilità libreria va collegato alla UI o rimosso? | Collegare |
+| Q3 | Autenticazione web: solo cookie HttpOnly? | Sì (F5-10) |
+| Q4 | In produzione c'è nginx davanti? Quale configurazione? | Da documentare in D4 |
+| Q5 | Lingua della UI: solo inglese o anche italiano? | Valutare in F6-04 |
+
+---
+
+## Registro avanzamento
+
+Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il punto di ripresa.
+
+| Data | Task | Stato | Branch | Note |
+|---|---|---|---|---|
+| 2026-11-22 | — | creato | `docs/plan-improvement-plan` | Piano creato dopo l'ispezione iniziale. Prossimo task: F2-01 |
