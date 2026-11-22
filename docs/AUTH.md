@@ -1,0 +1,87 @@
+# Autenticazione
+
+Come si entra in BoardGame Hub, ricavato da `backend/app/api/auth_router.py`, `google_auth_router.py`, `app/helpers/helper_user_service.py` e `frontend/src/contexts/AuthContext.js` (task D3, 2026-11-23).
+
+## Token dell'applicazione
+
+- Dopo ogni login il backend emette un **JWT HS256** firmato con `JWT_SECRET`, valido **24 ore**, con l'id dell'utente. Non c'è refresh token: alla scadenza si rifà il login.
+- Ogni endpoint protetto usa `get_current_user`, che legge il token da **`Authorization: Bearer <jwt>`** oppure dal cookie HttpOnly **`auth_token`**; con entrambi vince l'header. Token assente o non valido → 401.
+- `JWT_SECRET` è obbligatorio fuori da `ENVIRONMENT=development` (l'app non parte senza).
+
+## Email e password
+
+```mermaid
+sequenceDiagram
+    participant U as Utente
+    participant FE as Frontend
+    participant API as Backend
+    participant M as Resend
+    U->>FE: modulo di registrazione
+    FE->>API: POST /api/auth/register
+    API->>M: email con link di verifica (24 h)
+    API-->>FE: 200 {message}
+    U->>API: GET /api/auth/verify-email?token=... (dal link)
+    API-->>U: 302 verso APP_URL/auth
+    FE->>API: POST /api/auth/login {identifier, password}
+    API-->>FE: 200 {access_token, user}
+    FE->>FE: token in localStorage, Bearer sulle chiamate
+```
+
+- **Registrazione** (`POST /auth/register`): email (normalizzata in minuscolo, unica senza distinzione di maiuscole), nickname (3-30 caratteri: lettere di qualsiasi alfabeto, cifre, `_ . -`; unico senza distinzione di maiuscole), password (12-60 caratteri, diversa da nickname ed email). Se l'email esiste ma non è verificata → 400 che invita al reinvio. Se l'invio dell'email fallisce la registrazione riesce comunque (errore nel log). La risposta **non** contiene token.
+- **Verifica** (`GET /auth/verify-email`): token monouso, scadenza `TOKEN_EXPIRY_HOURS` (24); un nuovo invio sostituisce il token precedente. Successo → redirect alla pagina di login. Link già usato o sconosciuto → 404, scaduto → 410: sono risposte JSON, che il browser mostra così come sono (non c'è una pagina d'errore dedicata).
+- **Reinvio** (`POST /auth/resend-verification {email}`): risposta sempre identica (non rivela se l'account esiste), nuovo token solo per account non verificati, al massimo uno ogni 60 s per email (limite in memoria del processo).
+- **Login** (`POST /auth/login`): `identifier` = email o nickname. Credenziali errate o utente inesistente → stesso `401 "Invalid credentials"`, con verifica bcrypt anche quando l'utente non esiste (tempi uniformi). `403 "Email not verified"` solo con password corretta.
+- **Logout** (`POST /auth/logout`): cancella il cookie `auth_token`; il frontend cancella il token locale. Il JWT in sé resta valido fino alla scadenza (non c'è revoca).
+- In **development** la registrazione non invia email, segna l'account come verificato e non applica le regole sulla password.
+
+La registrazione è nascosta nel frontend in testing (`REACT_APP_ENABLE_REGISTRATION=false`) ma l'endpoint resta aperto (decisione aperta Q6 nel piano).
+
+## Google — web
+
+```mermaid
+sequenceDiagram
+    participant FE as Frontend
+    participant API as Backend
+    participant G as Google
+    FE->>API: GET /api/auth/google/login (navigazione)
+    API-->>FE: 302 verso Google (state JWT, nonce, PKCE S256, access_type=offline, prompt=consent)
+    FE->>G: consenso dell'utente
+    G-->>API: GET /api/auth/google/callback?code&state
+    API->>G: scambio code + code_verifier
+    API->>API: verifica id_token (firma JWKS, iss, aud, exp, email_verified, nonce)
+    API-->>FE: 302 verso APP_URL/auth/google + cookie auth_token
+    FE->>API: GET /api/auth/me (con cookie)
+```
+
+- Lo **state** è un JWT firmato con `JWT_SECRET` (validità 10 minuti) che porta `nonce` e `code_verifier`: nessuno stato lato server.
+- Scope richiesti: `openid`, email, profilo e `calendar.app.created` (l'app può gestire solo i calendari che crea lei).
+- Utente: se esiste già un account con la stessa email (anche creato con password), il login Google **si collega a quell'account**; altrimenti si crea un utente verificato, con nickname derivato dalla parte locale dell'email e password casuale (non utilizzabile). La generazione del nickname non rispetta ancora tutte le regole della registrazione (F4-10).
+- Il refresh token di Google (per il calendario) viene salvato cifrato in `oauth_tokens`.
+- **Cookie**: HttpOnly; fuori da development `Secure`, `SameSite=None` e `Domain=COOKIE_DOMAIN` (frontend e API su sottodomini dello stesso dominio, es. `.kranather.eu`); in development `SameSite=Lax`, senza `Domain`. Il docstring di `google_auth_router.py` parla di `SameSite=Lax` anche fuori da development: vale il codice.
+- Errore o rifiuto su Google → redirect a `APP_URL/auth?error=google_denied`.
+
+## Google — Android
+
+L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/mobile` l'`id_token` e, se presente, il `server_auth_code`:
+
+- l'`id_token` viene verificato come nel web ma senza `nonce` (il plugin nativo non lo supporta): firma, `aud` = client web, `exp`, `email_verified`;
+- il `server_auth_code` viene scambiato per il refresh token del calendario (se manca, il login riesce lo stesso, senza calendario; i token già salvati non vengono persi);
+- la risposta contiene il JWT dell'app nel corpo (come il login con password): niente cookie.
+
+## Riautorizzazione per il calendario
+
+`GET /api/auth/google/reauthorize` (utente già loggato) ripete il consenso Google per ottenere `calendar.app.created` e un refresh token nuovo; lo state contiene anche l'id dell'utente e la callback verifica che l'account Google sia lo stesso. Esito: redirect a `APP_URL/settings?google_reauth=ok` o `?google_error=denied`. Il frontend la propone quando il calendario perde l'autorizzazione (token revocato o scope mancante).
+
+## Lato frontend
+
+`AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Ogni pagina usa `api()`, un'istanza axios con il Bearer e `withCredentials: true`.
+
+## Limiti noti
+
+| Tema | Stato | Task |
+|---|---|---|
+| Due meccanismi (localStorage + cookie) | da unificare | F5-10 (Q3) |
+| Nessuna protezione CSRF dedicata per le chiamate con cookie | CORS restrittivo come unica difesa | F4-04 |
+| Nessun rate limit su login, register, direct-invite (solo cooldown in memoria sul reinvio) | — | F4-11 |
+| Nessuna revoca dei JWT emessi | logout lato client | — |
+| Controllo password compromesse (HaveIBeenPwned) predisposto ma disattivato | — | F6-05 |

@@ -55,9 +55,13 @@ docs/       documentazione (indice in docs/README.md)
 - [`docs/README.md`](docs/README.md) — indice dei documenti
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architettura
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — modello dati
+- [`docs/GAME_SESSIONS.md`](docs/GAME_SESSIONS.md) — regole delle sessioni
+- [`docs/AUTH.md`](docs/AUTH.md) — autenticazione
+- [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — BGG, Google Calendar, ICS, email
+- [`docs/API.md`](docs/API.md) — endpoint e permessi
 - [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — setup locale
 - [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md) — tutte le variabili d'ambiente
 - [`docs/plans/IMPROVEMENT_PLAN.md`](docs/plans/IMPROVEMENT_PLAN.md) — piano di lavoro in corso e convenzioni (un task = un branch, Conventional Commits imposti da `.githooks/commit-msg`)
 - API: Swagger su `http://localhost:8001/docs` con il backend avviato
 
-Sessioni, autenticazione, integrazioni, deploy e Android sono in preparazione (fase F3 del piano).
+Deploy, release e Android sono in preparazione (fase F3 del piano).

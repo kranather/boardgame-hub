@@ -1,6 +1,6 @@
 # Architettura
 
-Come è fatto BoardGame Hub oggi, ricavato dal codice (task D2, 2026-11-23). I limiti noti rimandano ai task di [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md). Il modello dati è in [`DATA_MODEL.md`](DATA_MODEL.md), le regole delle sessioni in `GAME_SESSIONS.md` (D3).
+Come è fatto BoardGame Hub oggi, ricavato dal codice (task D2, 2026-11-23). I limiti noti rimandano ai task di [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md). Il modello dati è in [`DATA_MODEL.md`](DATA_MODEL.md), le regole delle sessioni in [`GAME_SESSIONS.md`](GAME_SESSIONS.md), l'autenticazione in [`AUTH.md`](AUTH.md), le integrazioni in [`INTEGRATIONS.md`](INTEGRATIONS.md), gli endpoint in [`API.md`](API.md).
 
 ## Componenti
 
@@ -75,7 +75,7 @@ Solo alcune mutazioni read-modify-write sulle colonne JSONB bloccano la riga con
 - Email e password: `POST /api/auth/login` restituisce il JWT nel corpo; il frontend lo salva in `localStorage` e lo manda come Bearer.
 - Google web: redirect OAuth gestito dal backend, che alla fine imposta il cookie `auth_token` (con `COOKIE_DOMAIN`, `Secure`, `SameSite=None` fuori da development) e rimanda al frontend.
 - Google Android: l'app invia l'`id_token` nativo a `POST /api/auth/google/mobile` e riceve il JWT nel corpo.
-- JWT HS256 firmati con `JWT_SECRET`, validità 24 ore. Dettagli in `AUTH.md` (D3).
+- JWT HS256 firmati con `JWT_SECRET`, validità 24 ore. Dettagli in [`AUTH.md`](AUTH.md).
 
 ### Flusso di una richiesta (esempio: voto sulla data)
 
