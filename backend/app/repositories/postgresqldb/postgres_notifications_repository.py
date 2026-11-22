@@ -81,15 +81,18 @@ class PostgresNotificationsRepository(NotificationsRepository):
         self,
         notification_id: uuid.UUID,
         current_user_id: uuid.UUID,
-    ) -> None:
-        # Single targeted UPDATE — no need to fetch the row first
+    ) -> bool:
+        # Single targeted UPDATE — no need to fetch the row first. RETURNING
+        # tells us whether a row owned by the user matched.
         async with get_db_session() as session:
-            await session.execute(
+            result = await session.execute(
                 update(NotificationTable)
                 .where(NotificationTable.id == notification_id)
                 .where(NotificationTable.user_id == current_user_id)
                 .values(read=True)
+                .returning(NotificationTable.id)
             )
+            return result.scalar_one_or_none() is not None
 
     async def mark_all_notification_read(self, current_user_id: uuid.UUID) -> None:
         # Bulk UPDATE — mirrors Mongo's update_many

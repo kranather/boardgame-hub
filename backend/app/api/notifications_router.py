@@ -38,18 +38,16 @@ async def get_notifications(
 
 @notifications_router.patch("/{notification_id}/read")
 async def mark_notification_read(
-    notification_id: str,
+    notification_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
-    notification_id_uuid = uuid.UUID(notification_id)
-    current_user_id = current_user.id
-    
-    result = await notifications_repo.mark_notification_read(
-        notification_id_uuid, current_user_id
+    # The repository returned None while the router read `.matched_count`
+    # (a MongoDB leftover), so this endpoint always failed with a 500.
+    updated = await notifications_repo.mark_notification_read(
+        notification_id, current_user.id
     )
-    
-    if result.matched_count == 0:
+    if not updated:
         raise HTTPException(status_code=404, detail="Notification not found")
     #todo: create a model for response
     return {"message": "Marked as read"}

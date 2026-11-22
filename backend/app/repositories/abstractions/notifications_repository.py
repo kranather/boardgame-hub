@@ -34,7 +34,9 @@ class NotificationsRepository(ABC):
     @abstractmethod
     async def mark_notification_read(
         self, notification_id: uuid.UUID, current_user_id: uuid.UUID
-    ):
+    ) -> bool:
+        """Mark a notification owned by `current_user_id` as read.
+        Returns False when no such notification exists for that user."""
         pass
 
     @abstractmethod
