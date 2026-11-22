@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, field_validator
+
+from app.helpers.helper_service import normalize_email
 from app.models.user import UserResponse
 
 
@@ -29,3 +31,12 @@ class GoogleMobileLoginRequest(BaseModel):
 
 class BaseResponse(BaseModel):
     message: str
+
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def _normalize_email(cls, value: str) -> str:
+        return normalize_email(value)

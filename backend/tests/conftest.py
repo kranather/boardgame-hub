@@ -186,6 +186,16 @@ def sent_emails(monkeypatch) -> list[SentEmail]:
     return outbox
 
 
+@pytest.fixture(autouse=True)
+def _reset_verification_cooldown():
+    """The resend-verification cooldown is in-process state: reset it per test."""
+    from app.api import auth_router
+
+    auth_router._last_verification_sent.clear()
+    yield
+    auth_router._last_verification_sent.clear()
+
+
 # ---------------------------------------------------------------------------
 # HTTP client
 # ---------------------------------------------------------------------------

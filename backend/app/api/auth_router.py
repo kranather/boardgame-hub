@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
+import logging
 import secrets
+import time
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import RedirectResponse
 from app.config import COOKIE_DOMAIN
@@ -10,7 +12,7 @@ from app.dependencies import (
     get_user_libraries_repository,
     get_user_repository,
 )
-from app.models.auth import BaseResponse, TokenResponse, UserLogin
+from app.models.auth import BaseResponse, ResendVerificationRequest, TokenResponse, UserLogin
 from app.models.user import UserCreate, UserResponse
 from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
@@ -36,8 +38,51 @@ from app.repositories.abstractions.email_verification_repository import (
 
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 VERIFY_PATH = "/api/auth/verify-email"
 REDIRECT_URL = f"{APP_URL}/auth"
+
+# Minimum delay between two verification emails to the same address.
+# In-process only (single worker); a shared rate limiter is planned in F4-11.
+RESEND_COOLDOWN_SECONDS = 60
+_last_verification_sent: dict[str, float] = {}
+RESEND_GENERIC_MESSAGE = (
+    "If an account with this email exists and is not verified yet, "
+    "a new verification email has been sent."
+)
+
+
+async def _send_verification_email(
+    email: str,
+    nickname: str,
+    verification_repo: EmailVerificationRepository,
+    email_service: EmailService,
+) -> bool:
+    """Create a fresh one-time token (replacing any previous one for this
+    email) and send the welcome/verification email.
+
+    Returns False if sending failed. A failure is logged and never raised:
+    the account exists anyway and the user can ask for a new email via
+    POST /auth/resend-verification.
+    """
+    token = secrets.token_urlsafe(32)  # 43-char URL-safe string
+    expires_at = (
+        datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
+    ).isoformat()
+    await verification_repo.save_token(
+        EmailVerificationTokenDb(token=token, email=email, expires_at=expires_at)
+    )
+    _last_verification_sent[email] = time.monotonic()
+    try:
+        email_service.send_welcome_email(
+            to=email,
+            nickname=nickname,
+            verification_url=f"{API_URL}{VERIFY_PATH}?token={token}",
+        )
+        return True
+    except Exception:
+        logger.exception("Failed to send verification email")
+        return False
 
 @auth_router.post("/register", response_model=BaseResponse)
 async def register(
@@ -54,6 +99,14 @@ async def register(
     # Check if email already exists
     existing = await users_repo.get_by_email(user_email=user_data.email)
     if existing:
+        if not existing.is_email_verified:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Email already registered but not verified yet. "
+                    "Request a new verification email."
+                ),
+            )
         raise HTTPException(status_code=400, detail="Email already registered")
 
     # Check if nickname already exists
@@ -114,28 +167,36 @@ async def register(
     if (ENVIRONMENT == "development"):
         return BaseResponse(message="User Created")
     
-    # 3. Generate a cryptographically secure one-time-use token
-    token = secrets.token_urlsafe(32)  # 43-char URL-safe string
-
-    # 4. Persist the token with an expiry date
-    expires_at = (
-        datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
-    ).isoformat()
-    token_record = EmailVerificationTokenDb(
-        token=token,
-        email=created_user.email,
-        expires_at=expires_at,
-    )
-    await verification_repo.save_token(token_record)
-
-    verification_url = f"{API_URL}{VERIFY_PATH}?token={token}"
-    email_service.send_welcome_email(
-        to=created_user.email,
-        nickname=created_user.nickname,
-        verification_url=verification_url,
+    await _send_verification_email(
+        created_user.email, created_user.nickname, verification_repo, email_service
     )
 
     return BaseResponse(message="User Created")
+
+@auth_router.post("/resend-verification", response_model=BaseResponse)
+async def resend_verification(
+    body: ResendVerificationRequest,
+    users_repo: UserRepository = Depends(get_user_repository),
+    email_service: EmailService = Depends(get_email_services),
+    verification_repo: EmailVerificationRepository = Depends(
+        get_email_verification_repository
+    ),
+):
+    """Send a new verification email (the previous link stops working).
+
+    The response is always the same, whether the account exists, is already
+    verified or is rate-limited, so the endpoint cannot be used to discover
+    which emails are registered.
+    """
+    user = await users_repo.get_by_email(body.email)
+    if user and not user.is_email_verified:
+        last_sent = _last_verification_sent.get(user.email)
+        if last_sent is None or time.monotonic() - last_sent >= RESEND_COOLDOWN_SECONDS:
+            await _send_verification_email(
+                user.email, user.nickname, verification_repo, email_service
+            )
+    return BaseResponse(message=RESEND_GENERIC_MESSAGE)
+
 
 @auth_router.post("/login", response_model=TokenResponse)
 async def login(
