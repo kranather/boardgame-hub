@@ -5,6 +5,7 @@ import { Bell } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
+import { notificationTargetPath } from '../lib/notifications';
 
 const TYPE_LABELS = {
   session_invite: 'Session invite',
@@ -15,11 +16,7 @@ const TYPE_LABELS = {
   group_invite_response: 'Group invite response',
 };
 
-const targetPath = (notif) => {
-  if (notif.data?.session_id) return `/sessions/${notif.data.session_id}`;
-  if (notif.data?.group_id) return `/groups/${notif.data.group_id}`;
-  return null;
-};
+const targetPath = notificationTargetPath;
 
 export const NotificationsHistoryPage = () => {
   const { api } = useAuth();
