@@ -693,9 +693,14 @@ async def respond_to_session(
     if response.status == GameSessionParticipantState.PENDING:
         raise HTTPException(status_code=400, detail="Respond with accepted or declined")
 
-    await gamesessions_repo.update_session_status_response(
-        session.id, current_user.id, response.status
-    )
+    if response.status == GameSessionParticipantState.DECLINED:
+        # Someone who is not coming must not decide date or game: drop their
+        # votes together with the status change (F1-20).
+        await gamesessions_repo.withdraw_participant(session.id, current_user.id)
+    else:
+        await gamesessions_repo.update_session_status_response(
+            session.id, current_user.id, response.status
+        )
 
     # Check if all have responded
     updated = await gamesessions_repo.get_by_id(session_id_uuid)
