@@ -768,28 +768,17 @@ async def cancel_session(
 
     await gamesessions_repo.cancel_session(session_id_uuid)
 
-    # Notify participants
-    for p in session.participants:
-        if p.user_id != current_user_id_uuid:
-            # todo: TO COMPLETE. Change type with notifications from repository
-            notification = NewNotificationDb(
-                created_at=now_iso(),
-                data=NotificationDataDb(group_id=None, session_id=session_id_uuid),
-                id=generate_uuid(),
-                message="A game session you were part of has been cancelled",
-                notification_type=NotificationType.SESSION_CANCELLED,
-                title="Game Session Cancelled",
-                read=False,
-                user_id=current_user_id_uuid,
-            )
-            await notifications_repo.create_new_notification(notification)
-            # await notifications_repo.create_new_notification(
-            #     p.user_id,
-            #     "session_cancelled",
-            #     "Game Session Cancelled",
-            #     "A game session you were part of has been cancelled",
-            #     {"session_id": session_id},
-            # )
+    # Notify every other non-declined participant (previously the canceller
+    # received one copy per participant and nobody else was notified).
+    where = f" in {group.name}" if group else ""
+    await _notify_session_participants(
+        session,
+        notifications_repo,
+        NotificationType.SESSION_CANCELLED,
+        "Game Session Cancelled",
+        f"A game session{where} you were part of has been cancelled",
+        exclude_user_id=current_user_id_uuid,
+    )
 
     await _schedule_session_reconcile(
         session_id_uuid, background_tasks,
