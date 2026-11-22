@@ -258,7 +258,10 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: invio email in `try/except` con log; nuovo endpoint `POST /auth/resend-verification` (risposta sempre generica, rate limit base); se l'email esiste ma non è verificata, la registrazione restituisce un messaggio che invita al resend.
   - Test: errore del servizio email mockato → 200 e token salvato; resend genera un nuovo token.
 
-- [ ] **F1-13 — HTML non escapato nelle email**
+- [x] **F1-13 — HTML non escapato nelle email**
+  - **Fatto:** in `email_services.py` helper `_e` (`html.escape`, anche le virgolette) su nickname, nome gruppo e URL di verifica in tutte e tre le email; `_subject` rimuove CR/LF dagli oggetti (evita header aggiuntivi). Validazione nickname in registrazione (`helper_service.is_valid_nickname`: 3-30 caratteri, lettere di qualsiasi alfabeto, cifre, `_ . -`, niente `@` né spazi; trim) → 400 con messaggio leggibile (non 422: il frontend mostra `detail` come stringa). Nome gruppo su create/rename: trim, 1-60 caratteri, niente caratteri di controllo → 400.
+  - Non retroattivo: nickname/gruppi esistenti non vengono toccati (sono comunque escapati nelle email). I nickname generati dal login Google non passano da questa validazione → allineare in F4-10.
+  - Test: `tests/test_input_safety.py` (22; 17 falliscono sul codice precedente, 5 verificano nickname validi ancora accettati).
   - File: `backend/app/services/email_services.py`, `backend/app/templates/emails/welcome.py`
   - Fix: `html.escape()` su nickname, group_name, invited_by; anche nel subject rimuovere i newline. Valutare validazione del nickname (charset e lunghezza 3-30) in `UserCreate`.
   - Test unitario: nickname `<a href=x>` → escapato.
@@ -356,7 +359,7 @@ Path di destinazione: `docs/`. Lingua: italiano (coerente con i documenti esiste
 - [ ] **F4-07 — Email asincrone**: `await asyncio.to_thread(resend.Emails.send, ...)` o BackgroundTasks.
 - [ ] **F4-08 — DTO arricchiti, niente N+1**: nelle risposte di gruppo e sessione includere `nickname`/`avatar`/`color` dei membri (una query `get_by_ids`); stessa ottimizzazione per `available-games` e il feed ICS.
 - [ ] **F4-09 — Response model tipizzati** per tutti gli endpoint che restituiscono `dict` (`{"message": ...}`, `{"deleted": n}`, available-games).
-- [ ] **F4-10 — Unificare la creazione utente Google** (web + mobile) in una funzione condivisa.
+- [ ] **F4-10 — Unificare la creazione utente Google** (web + mobile) in una funzione condivisa. Il nickname generato dall'email (oggi: parte locale senza `. _ -`, max 20) deve rispettare `is_valid_nickname` (es. `mario+test` contiene `+`; parti locali di 1-2 caratteri sono troppo corte) e gestire più collisioni di fila.
 - [ ] **F4-11 — Rate limit** su login, register, resend-verification e direct-invite (es. `slowapi`).
 - [ ] **F4-12 — Scheduler con più worker**: documentare che serve un solo worker, oppure usare un advisory lock Postgres (`pg_try_advisory_lock`) nel tick.
 ### Schema database *(da revisione dello schema dei server, 2026-11-22)*
@@ -387,7 +390,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 
 ## F5 — Refactor frontend
 
-- [ ] **F5-01 — Client API unico** (`src/lib/api.js`): un'istanza axios, interceptor che aggiunge il token e, sul 401, esegue il logout e redirige a `/auth`. `AuthContext` espone l'istanza invece di `api()`.
+- [ ] **F5-01 — Client API unico** (`src/lib/api.js`): un'istanza axios, interceptor che aggiunge il token e, sul 401, esegue il logout e redirige a `/auth`. `AuthContext` espone l'istanza invece di `api()`. Helper unico per i messaggi d'errore: oggi le pagine fanno `toast.error(error.response?.data?.detail)`, che per i 422 di FastAPI (`detail` = lista di oggetti) mostra testo illeggibile.
 - [ ] **F5-02 — TanStack Query** per fetch, cache e polling delle notifiche (con pausa quando la scheda non è visibile).
 - [ ] **F5-03 — Scomporre `CreateSessionPage.js`** (1258 righe): wizard con un componente per step + hook `useCreateSessionForm`.
 - [ ] **F5-04 — Scomporre `GameSessionDetailPage.js`** (1178 righe): sezioni partecipanti, date poll, game poll, azioni admin.
@@ -495,3 +498,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-11 | decisione | `fix/F1-11-game-dedup` | AZIONE UTENTE (facoltativa): query giochi fusi — fatto: 2 casi. "Bridges of Shangri-La" solo nome diverso (stesso bgg_id, innocuo); "Blood Rage" / "Blood Rage (Second Edition)" fusione reale (bgg_id e anno diversi). Decisione utente (opzione A): mantenere F1-11, **non** separare la riga di Blood Rage già fusa, aggiungere F5-15 (raggruppamento edizioni in UI) |
 | 2026-11-22 | F1-12 | fatto | `feat/F1-12-resend-verification` | 96 passed. Nessuna azione richiesta su DB o server. Aggiunto F5-16 (UI resend). Prossimo task: F1-13 |
 | 2026-11-22 | — | piano | `docs/plan-F7-logging` | Aggiunta fase F7 (logging strutturato + Seq via `seqlog`, niente OpenTelemetry) in coda al piano. AZIONE UTENTE: verificare RAM assegnata in Proxmox — fatto: host 15 GiB, 4.4 GiB usati, 11 GiB disponibili, swap 1.1 GiB usato; LXC accesi ~14.8 GB assegnati + VM 104 ~4 GB (overcommit normale per LXC). Proposta: LXC Seq dedicato 2048 MB / 2 vCPU / 16-20 GB. Nota: LXC `db` (106) 512 MB — verificato: used 117 MB, available 394 MB, swap 2 MB → sano; aumento a 1024 MB facoltativo (`pct set 106 --memory 1024`). AZIONE UTENTE: preparare infrastruttura Seq — in corso (guida `docs/infra/SEQ_SETUP.md`, branch `docs/F7-05-seq-setup-guide`). Prossimo task: F1-13 |
+| 2026-11-22 | F1-13 | fatto | `fix/F1-13-escape-email-html` | 118 passed. Nessuna azione richiesta su DB o server. Nota: il branch `fix/F1-13-email-html-escaping` (già mergiato) conteneva solo note del registro; la correzione è in questo branch. Prossimo task: F1-14 |
