@@ -297,11 +297,16 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Da verificare anche prima della deadline: se tutti rispondono e nessuno accetta, oggi la sessione resta `voting` fino alla deadline (o per sempre se non ne ha una).
   - Test: rimuovere `xfail` da `tests/test_gamesession_state_machine.py::test_expired_session_where_nobody_accepted_leaves_voting` e assertare lo stato scelto.
 
-- [!] **F1-19 — Ex membri agiscono ancora sulle sessioni del gruppo** *(scoperto in F2-04; richiede decisione utente, Q9)*
-  - Problema: dopo `DELETE /playgroups/{id}/members/{user}` o `POST /playgroups/{id}/leave` l'utente resta nei `participants` delle sessioni del gruppo. `GET /gamesessions/` le nasconde (filtra per membership), ma `GET /gamesessions/{id}`, `respond`, `vote/date`, `vote/game` controllano solo la partecipazione → un membro rimosso può ancora vedere e votare (e un creatore rimosso cancellare, vedi `cancel_session`).
-  - Opzioni: (A) controllare la membership corrente del gruppo in tutti gli endpoint di sessione (403); (B) all'uscita dal gruppo marcare `declined` (o rimuovere) l'utente dalle sessioni non ancora chiuse — e rivalutare la chiusura (`check_and_close_session`), perché la sua uscita può completare il gate; (A+B) entrambe.
-  - Default proposto: **A+B** — B tiene coerenti voti e chiusura, A è la difesa in profondità. Le sessioni `closed`/`cancelled` restano invariate (storico).
-  - Test: rimuovere `xfail` da `tests/test_authorization_matrix.py::test_former_member_cannot_act_on_group_sessions`.
+- [x] **F1-19 — Ex membri agiscono ancora sulle sessioni del gruppo** *(scoperto in F2-04; decisione utente Q9: A+B)*
+  - **Fatto (A):** helper `_require_current_member` (403 "Not a member of this group") in `GET /gamesessions/{id}`, `respond`, `vote/date`, `vote/game`; in `cancel` il creatore non admin può annullare solo se ancora membro (il controllo di permesso ora precede il 409 su sessione chiusa). Gli endpoint admin (opzioni dei poll, force-close) controllavano già la membership tramite il ruolo.
+  - **Fatto (B):** `withdraw_from_group_sessions` (in `gamesessions_router.py`), chiamata da `remove_member` e `leave` dopo la rimozione: per ogni sessione del gruppo non chiusa/annullata, nuovo metodo repository `withdraw_participant` (una transazione con `FOR UPDATE`: partecipante → `declined`, voti su date e giochi rimossi), poi `check_and_close_session` se `voting` (l'uscita può completare il gate o creare un pareggio) e reconcile del calendario. Sessioni `closed`/`cancelled` invariate (storico).
+  - Test: `tests/test_former_member_sessions.py` (9) + `xfail` rimosso da `test_authorization_matrix.py::test_former_member_cannot_act_on_group_sessions` (2); 9 falliscono sul codice precedente, 2 verificano che sessioni chiuse e di altri gruppi non cambino.
+  - Problema (originale): dopo `DELETE /playgroups/{id}/members/{user}` o `POST /playgroups/{id}/leave` l'utente restava nei `participants` delle sessioni del gruppo. `GET /gamesessions/` le nascondeva (filtra per membership), ma `GET /gamesessions/{id}`, `respond`, `vote/date`, `vote/game` controllavano solo la partecipazione → un membro rimosso poteva ancora vedere e votare (e un creatore rimosso annullare).
+
+- [ ] **F1-20 — Voti di chi rifiuta la sessione dopo aver votato** *(notato in F1-19, da confermare con un test)*
+  - Problema: `respond` con `declined` su una sessione `voting` cambia solo lo stato del partecipante; i suoi voti restano in `date_poll.votes` / `game_poll.votes` e `_tally_winners` li conta (non filtra per stato), quindi chi ha rifiutato decide ancora data e gioco.
+  - Fix proposto: riusare `withdraw_participant` (F1-19) quando la risposta è `declined`, oppure filtrare i voti dei non-`accepted` in `_tally_winners` (più robusto: copre anche l'auto-decline alla deadline, dove però i pending non possono aver votato).
+  - Test: partecipante vota A, poi rifiuta; gli altri votano B → vince B.
 
 ### Frontend
 
@@ -502,7 +507,7 @@ Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a
 | Q3 | Autenticazione web: solo cookie HttpOnly? | Sì (F5-10) |
 | Q4 | In produzione c'è nginx davanti? Quale configurazione? | Da documentare in D4 |
 | Q5 | Lingua della UI: solo inglese o anche italiano? | Valutare in F6-04 |
-| Q9 | F1-19: chi esce o viene rimosso da un gruppo cosa deve poter fare sulle sessioni del gruppo ancora aperte? | Niente: 403 su tutti gli endpoint di sessione (A) + segnato `declined` nelle sessioni non chiuse con rivalutazione della chiusura (B) |
+| Q9 | ~~F1-19: chi esce o viene rimosso da un gruppo cosa deve poter fare sulle sessioni del gruppo ancora aperte?~~ | **Chiusa (F1-19):** A+B — 403 sugli endpoint di sessione e `declined` (voti rimossi) nelle sessioni non chiuse |
 | Q8 | ~~F1-18: una sessione in cui nessuno ha accettato in che stato deve finire?~~ | **Chiusa (F1-18):** `CANCELLED`, senza notifiche, anche prima della deadline e senza deadline |
 | Q7 | Inserimento manuale dei giochi: il dialog "Add Game Manually" è commentato in `LibraryPage.js` (~r. 361) per scelta; l'unica fonte è l'import BGG (che richiede `BGG_API_TOKEN`). Va ripensato? | Da analizzare in un secondo momento (decisione utente, emersa in F1-15) |
 | Q6 | La registrazione è disattivata solo nel frontend (`REACT_APP_ENABLE_REGISTRATION=false` in Drone) ma `POST /api/auth/register` resta aperto: va bloccato anche nel backend (es. `REGISTRATION_ENABLED` / invite-only)? | Sì, flag backend con default chiuso in produzione |
@@ -542,3 +547,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F2-03 | fatto | `test/F2-03-session-state-machine` | 162 passed, 1 xfailed (nuovi: 25 + 1 xfail). Nessuna azione richiesta su DB o server. Scoperto F1-18 (`[!]`, sessione senza accettati resta VOTING), aperta Q8. Prossimo task: F2-04 (oppure F1-18 se l'utente decide Q8) |
 | 2026-11-22 | F1-18 | fatto | `fix/F1-18-session-nobody-accepted` | 166 passed. Q8 chiusa (`CANCELLED`). Nessuna modifica a DB o server richiesta: le sessioni già bloccate vengono annullate dal codice dopo il deploy. AZIONE UTENTE (facoltativa): query di sola lettura su `dev`/`test` per contare le sessioni `VOTING` senza partecipanti `accepted` — in attesa. Prossimo task: F2-04 |
 | 2026-11-22 | F2-04 | fatto | `test/F2-04-authorization-matrix` | 232 passed, 2 xfailed (nuovi: 66 + 2 xfail). Nessuna azione richiesta su DB o server. Scoperto F1-19 (`[!]`, ex membri agiscono sulle sessioni), aperta Q9. Suite ~5 min → F2-07 prioritario. Prossimo task: F1-19 se l'utente decide Q9, altrimenti F2-07 |
+| 2026-11-22 | F1-19 | fatto | `fix/F1-19-former-member-sessions` | 243 passed. Q9 chiusa (A+B). Nessuna azione richiesta su DB o server: gli ex membri già presenti nelle sessioni aperte ricevono 403 da subito (A); la pulizia B vale per le uscite future. Aggiunto F1-20 (voti di chi rifiuta dopo aver votato). Prossimo task: F1-20 oppure F2-07 |
