@@ -11,7 +11,7 @@ yarn install
 yarn start          # http://localhost:3000
 ```
 
-Le variabili si leggono **solo all'avvio**: dopo averle cambiate, riavviare `yarn start`. In locale vanno in `frontend/.env.development.local` (ignorato da git):
+Le variabili si leggono **solo all'avvio**: dopo averle cambiate, riavviare `yarn start`. In locale vanno in `frontend/.env.development.local` (ignorato da git), partendo dal modello [`env.example`](env.example) (`Copy-Item env.example .env.development.local`):
 
 | Variabile | Obbligatoria | Uso |
 |---|---|---|
