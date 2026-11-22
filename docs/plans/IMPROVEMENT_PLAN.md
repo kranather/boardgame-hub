@@ -146,6 +146,7 @@ I file `.env` **non vanno letti né committati** (`.claude/settings.json` ne neg
 5. **F4** — refactor backend
 6. **F5** — refactor frontend
 7. **F6** — evoluzioni: richiedono decisione dell'utente prima di iniziare
+8. **F7** — logging strutturato + Seq (in coda per scelta dell'utente; F7-01…F7-04 si possono anticipare: non richiedono Seq, che resta opzionale. F7-05 attende l'infrastruttura dell'utente)
 
 ---
 
@@ -419,6 +420,40 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 
 ---
 
+## F7 — Logging strutturato e Seq *(richiesta utente, 2026-11-22)*
+
+Obiettivo: capire **cosa è andato storto** (errori, eccezioni, operazioni in background). Niente tracing delle richieste: OpenTelemetry escluso per scelta dell'utente.
+Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a Seq in batch, in background). Seq è **opzionale**: senza `SEQ_URL` i log vanno solo su console/journald come oggi (sviluppo e test invariati, nessuna chiamata di rete nei test).
+
+- [ ] **F7-01 — Configurazione logging centralizzata**
+  - Nuovo `backend/app/logging_config.py` chiamato all'avvio da `server.py` (al posto di `logging.basicConfig`).
+  - Variabili: `LOG_LEVEL` (default `INFO`), `SEQ_URL` (vuota = disabilitato), `SEQ_API_KEY`, `SEQ_MIN_LEVEL` (default `INFO`). Proprietà globali su ogni evento: `Application=BoardGameHub`, `Environment=$ENVIRONMENT`, versione app.
+  - Includere i logger di `uvicorn`, `uvicorn.error`, `apscheduler`; `sqlalchemy` solo a `WARNING`.
+  - Shutdown pulito (flush dei batch) nel `lifespan`.
+  - Dipendenza: `seqlog` in `requirements.txt` (verificare versione e compatibilità prima di aggiungerla).
+  - Test: con `SEQ_URL` vuota nessun handler Seq registrato; con `SEQ_URL` impostata l'handler è presente (senza invio reale).
+- [ ] **F7-02 — Log delle richieste ed errori non gestiti**
+  - Middleware: per ogni richiesta `Method`, `Path` (template della route, non l'URL con id e query), `StatusCode`, `ElapsedMs`, `UserId` se autenticato, `RequestId` (generato o da header `X-Request-ID`, restituito in risposta). Livello: `INFO` 2xx/3xx, `WARNING` 4xx, `ERROR` 5xx. Escludere `/api/health`.
+  - Exception handler globale: log `ERROR` con stack trace e `RequestId`, risposta 500 generica invariata.
+  - `RequestId` propagato a tutti i log della richiesta (contextvar).
+- [ ] **F7-03 — Log nei punti critici**
+  - Sostituire gli `except Exception: pass` silenziosi (es. invio email in `playgroups_router.py`) con `logger.exception`.
+  - Eventi strutturati (template + proprietà, non f-string) per: chiusura/tie-break/cancellazione sessioni, tick dello scheduler (sessioni processate, esito), import BGG (job avviato/terminato, contatori, errori per `BggId`), Google Calendar (upsert/delete falliti, token revocati), email (inviata/fallita, tipo), login falliti (solo motivo e `UserId` se noto).
+  - Convertire i `logger.*(f"...")` esistenti in messaggi con parametri.
+- [ ] **F7-04 — Policy dati personali nei log** (da fare insieme a F7-01…F7-03 e documentare in `docs/LOGGING.md`)
+  - Mai: password, token (JWT, verifica email, calendar_token, OAuth), header `Authorization`/cookie, corpo delle richieste.
+  - Email: non loggare in chiaro (usare `UserId`); eventuale eccezione solo a livello `DEBUG`.
+  - Test: nessun log emesso durante il flusso di registrazione/login contiene la password, il JWT o l'email.
+- [ ] **F7-05 — Infrastruttura Seq** *(AZIONE UTENTE: l'utente prepara l'infrastruttura; l'agente fornisce comandi e configurazione in un blocco ⚠️ AZIONE RICHIESTA)*
+  - Proxmox: LXC Debian 12 dedicato con `nesting=1` (e `keyctl=1`) + Docker, oppure Docker su un host esistente. Seq su Linux è distribuito solo come immagine Docker (`datalust/seq`).
+  - Risorse indicative da confermare sulla documentazione Datalust al momento dell'installazione: 2 GB RAM, 2 vCPU, disco dedicato 10-20 GB; limitare la cache di Seq e impostare una retention (es. 14 giorni).
+  - Sicurezza: interfaccia accessibile solo dalla LAN, autenticazione attivata, API key dedicata al backend con permesso di sola ingestione.
+  - Deploy: aggiungere `SEQ_URL` e `SEQ_API_KEY` come secret Drone e nel `.env` generato in `.drone.yml`.
+  - Prerequisito utente: verificare la RAM effettivamente assegnata a container/VM in Proxmox (comandi nel messaggio del 2026-11-22).
+- [ ] **F7-06 — Documentazione**: `docs/LOGGING.md` (variabili, livelli, proprietà disponibili, query Seq utili, policy dati personali) e voce in `docs/ENVIRONMENT_VARIABLES.md`.
+
+---
+
 ## Decisioni aperte (chiedere all'utente)
 
 | ID | Domanda | Default proposto |
@@ -458,3 +493,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-11 | fatto | `fix/F1-11-game-dedup` | 88 passed. Nessuna azione richiesta su DB o server (opzionale: query di verifica giochi già fusi, vedi messaggio). Prossimo task: F1-12 |
 | 2026-11-22 | F1-11 | decisione | `fix/F1-11-game-dedup` | AZIONE UTENTE (facoltativa): query giochi fusi — fatto: 2 casi. "Bridges of Shangri-La" solo nome diverso (stesso bgg_id, innocuo); "Blood Rage" / "Blood Rage (Second Edition)" fusione reale (bgg_id e anno diversi). Decisione utente (opzione A): mantenere F1-11, **non** separare la riga di Blood Rage già fusa, aggiungere F5-15 (raggruppamento edizioni in UI) |
 | 2026-11-22 | F1-12 | fatto | `feat/F1-12-resend-verification` | 96 passed. Nessuna azione richiesta su DB o server. Aggiunto F5-16 (UI resend). Prossimo task: F1-13 |
+| 2026-11-22 | — | piano | `docs/plan-F7-logging` | Aggiunta fase F7 (logging strutturato + Seq via `seqlog`, niente OpenTelemetry) in coda al piano. AZIONE UTENTE: verificare RAM assegnata in Proxmox e preparare l'infrastruttura Seq — in attesa. Prossimo task: F1-13 |
