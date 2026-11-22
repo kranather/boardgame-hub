@@ -15,6 +15,7 @@ import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Clock, Dice6, Users, P
 import GameRichItem from '../components/GameRichItem';
 import { format, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
+import { gamesFromAvailableResponse } from '../lib/availableGames';
 
 const getRemainingCurrentWeek = () => {
   const today = new Date();
@@ -197,8 +198,8 @@ export const CreateSessionPage = () => {
   const fetchAvailableGames = async () => {
     try {
       const response = await api().get(`/gamesessions/available-games/${selectedGroup}?source=${gameSource}`);
-      setAvailableGames(response.data.games);
-      setGroupSize(response.data.group_size);
+      setAvailableGames(gamesFromAvailableResponse(response.data));
+      setGroupSize(response.data?.group_size ?? 0);
       setGameSearch('');
       setPlayerFilters([]);
       setSortBy(null);

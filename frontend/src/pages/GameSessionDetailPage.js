@@ -14,6 +14,7 @@ import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircl
 import GameRichItem from '../components/GameRichItem';
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
+import { gamesFromAvailableResponse } from '../lib/availableGames';
 
 const computeTopOptionIds = (poll) => {
   if (!poll) return new Set();
@@ -285,7 +286,7 @@ export const GameSessionDetailPage = () => {
       setLoadingGames(true);
       try {
         const res = await api().get(`/gamesessions/available-games/${session.play_group_id}`);
-        setAvailableGames(res.data.games || []);
+        setAvailableGames(gamesFromAvailableResponse(res.data));
       } catch {
         toast.error('Failed to load games');
       } finally {

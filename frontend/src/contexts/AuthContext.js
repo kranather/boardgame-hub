@@ -86,18 +86,17 @@ export const AuthProvider = ({ children }) => {
     return userData;
   };
 
-  const register = async (email, password, nickname, displayName) => {
+  // Registration does not log the user in: the backend only answers
+  // {message} and the account must be verified via email first. Token and
+  // user state are left untouched (writing `undefined` here used to store the
+  // string "undefined" as token and send "Bearer undefined" on every call).
+  const register = async (email, password, nickname) => {
     const response = await api().post('/auth/register', {
       email,
       password,
       nickname,
-      display_name: displayName || nickname,
     });
-    const { access_token, user: userData } = response.data;
-    localStorage.setItem('token', access_token);
-    setToken(access_token);
-    setUser(userData);
-    return userData;
+    return response.data;
   };
 
   const logout = async () => {
