@@ -1,7 +1,7 @@
 from typing import List
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from app.helpers.helper_user_service import get_current_user
 from app.helpers.helper_service import GROUP_NAME_MAX_LENGTH, clean_group_name, generate_uuid, now_iso
@@ -14,12 +14,17 @@ from app.models.playgroup import (
 )
 
 from app.dependencies import (
+    get_boardgames_repository,
     get_gamesessions_repository,
+    get_oauth_token_repository,
     get_playgroups_repository,
     get_user_repository,
     get_notifications_repository,
 )
+from app.api.gamesessions_router import withdraw_from_group_sessions
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
+from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.abstractions.notifications_repository import NotificationsRepository
@@ -215,12 +220,31 @@ async def join_playgroup(
     return PlayGroupResponse.model_validate(updated)
 
 
+async def _withdraw_from_sessions(
+    playgroup, user_id: uuid.UUID, background_tasks: BackgroundTasks,
+    gamesessions_repo, playgroups_repo, boardgames_repo,
+    notifications_repo, users_repo, oauth_tokens_repo,
+) -> None:
+    await withdraw_from_group_sessions(
+        playgroup.id, playgroup.name, user_id, background_tasks,
+        gamesessions_repo=gamesessions_repo, playgroups_repo=playgroups_repo,
+        boardgames_repo=boardgames_repo, notifications_repo=notifications_repo,
+        users_repo=users_repo, oauth_tokens_repo=oauth_tokens_repo,
+    )
+
+
 @playgroups_router.delete("/{group_id}/members/{user_id}")
 async def remove_member(
     group_id: uuid.UUID,
     user_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
+    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
     current_user_id = current_user.id
 
@@ -243,6 +267,11 @@ async def remove_member(
         raise HTTPException(status_code=404, detail="User is not a member of this group")
 
     await playgroups_repo.remove_playgroups_member(group_id, user_id)
+    await _withdraw_from_sessions(
+        playgroup, user_id, background_tasks,
+        gamesessions_repo, playgroups_repo, boardgames_repo,
+        notifications_repo, users_repo, oauth_tokens_repo,
+    )
     return {"message": "Member removed"}
 
 
@@ -276,8 +305,14 @@ async def delete_playgroup(
 @playgroups_router.post("/{group_id}/leave")
 async def leave_playgroup(
     group_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
+    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
     current_user_id = current_user.id
 
@@ -306,6 +341,11 @@ async def leave_playgroup(
             )
 
     await playgroups_repo.remove_playgroups_member(group_id, current_user_id)
+    await _withdraw_from_sessions(
+        playgroup, current_user_id, background_tasks,
+        gamesessions_repo, playgroups_repo, boardgames_repo,
+        notifications_repo, users_repo, oauth_tokens_repo,
+    )
     return {"message": "Left group"}
 
 

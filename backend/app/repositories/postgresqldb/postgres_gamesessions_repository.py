@@ -182,6 +182,29 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
             if changed:
                 flag_modified(row, "participants")
 
+    async def withdraw_participant(self, gamesession_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        from sqlalchemy.orm.attributes import flag_modified
+
+        async with get_db_session() as session:
+            row = await _get_or_404(session, gamesession_id, for_update=True)
+            user_id_str = str(user_id)
+
+            participant = next(
+                (p for p in row.participants if p["user_id"] == user_id_str), None
+            )
+            if participant is None:
+                return False
+            participant["status"] = GameSessionParticipantState.DECLINED.value
+            participant["responded_at"] = now_iso_str()
+            flag_modified(row, "participants")
+
+            for column in ("date_poll", "game_poll"):
+                poll = getattr(row, column)
+                if poll and any(v["user_id"] == user_id_str for v in poll["votes"]):
+                    poll["votes"] = [v for v in poll["votes"] if v["user_id"] != user_id_str]
+                    flag_modified(row, column)
+            return True
+
     async def close_session(
         self,
         gamesession_id: uuid.UUID,

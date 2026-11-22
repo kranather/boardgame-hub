@@ -165,6 +165,17 @@ def _require_accepted_participant(session, user_id: uuid.UUID) -> None:
         )
 
 
+async def _require_current_member(
+    session, user_id: uuid.UUID, playgroups_repo: PlaygroupRepository
+) -> None:
+    """Participants who left or were removed from the group keep their entry
+    in `participants` (closed sessions are history), so session endpoints must
+    also check the current membership (403 otherwise) — F1-19."""
+    group = await playgroups_repo.get_by_id(session.play_group_id)
+    if not group or not any(m.user_id == user_id for m in group.members):
+        raise HTTPException(status_code=403, detail="Not a member of this group")
+
+
 def _validated_option_ids(option_ids: list[uuid.UUID], poll) -> list[uuid.UUID]:
     """Deduplicate (keeping order) and reject ids that are not options of `poll`.
 
@@ -373,6 +384,44 @@ async def check_and_close_session(
                 "Game Session Scheduled",
                 f"Session finalized: {game_name or 'TBA'}",
             )
+
+
+async def withdraw_from_group_sessions(
+    group_id: uuid.UUID,
+    group_name: str,
+    user_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    *,
+    gamesessions_repo: GameSessionsRepository,
+    playgroups_repo: PlaygroupRepository,
+    boardgames_repo: BoardgamesRepository,
+    notifications_repo: NotificationsRepository,
+    users_repo: UserRepository,
+    oauth_tokens_repo: OAuthTokenRepository,
+) -> None:
+    """Called after `user_id` left or was removed from the group (F1-19).
+
+    In every session of the group that is still open (PROPOSED, VOTING,
+    TIE_BREAK) the user becomes `declined` and their votes are dropped; VOTING
+    sessions are re-evaluated, since this may complete the closure gate.
+    Closed and cancelled sessions are history and stay untouched.
+    """
+    sessions = await gamesessions_repo.find_all(
+        GameSessionFilter(user_id=user_id, group_id=group_id), limit=1000
+    )
+    for session in sessions:
+        if not await gamesessions_repo.withdraw_participant(session.id, user_id):
+            continue
+        if session.status == GameSessionState.VOTING:
+            await check_and_close_session(
+                session.id, gamesessions_repo, boardgames_repo, group_name,
+                playgroups_repo=playgroups_repo, notifications_repo=notifications_repo,
+            )
+        await _schedule_session_reconcile(
+            session.id, background_tasks,
+            gamesessions_repo, playgroups_repo, boardgames_repo,
+            users_repo, oauth_tokens_repo,
+        )
 
 
 # ==================== GAMESESSION ENDPOINTS ====================
@@ -605,6 +654,7 @@ async def get_gamesession(
         raise HTTPException(status_code=404, detail="GameSession not found")
     if not any(p.user_id == current_user.id for p in session.participants):
         raise HTTPException(status_code=403, detail="Not a participant of this session")
+    await _require_current_member(session, current_user.id, playgroups_repo)
     refreshed = await _reconcile_if_deadline_expired(
         session, gamesessions_repo, boardgames_repo, playgroups_repo, notifications_repo,
     )
@@ -634,6 +684,7 @@ async def respond_to_session(
     )
     if not participant:
         raise HTTPException(status_code=403, detail="Not a participant of this session")
+    await _require_current_member(session, current_user.id, playgroups_repo)
     if session.status in (GameSessionState.CLOSED, GameSessionState.CANCELLED):
         raise HTTPException(
             status_code=409,
@@ -687,6 +738,7 @@ async def vote_date(
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     _require_accepted_participant(session, current_user.id)
+    await _require_current_member(session, current_user.id, playgroups_repo)
     if session.status != GameSessionState.VOTING:
         raise HTTPException(status_code=400, detail="Session is not in voting status")
     if not session.date_poll:
@@ -727,6 +779,7 @@ async def vote_game(
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     _require_accepted_participant(session, current_user.id)
+    await _require_current_member(session, current_user.id, playgroups_repo)
     if session.status != GameSessionState.VOTING:
         raise HTTPException(status_code=400, detail="Session is not in voting status")
     if not session.game_poll:
@@ -776,10 +829,12 @@ async def cancel_session(
     group = await playgroups_repo.get_by_id(session.play_group_id)
     is_admin = bool(group and _is_group_admin(group, current_user_id_uuid))
     if not is_admin:
+        # The creator may cancel only while still a member of the group (F1-19).
+        is_member = bool(group and any(m.user_id == current_user_id_uuid for m in group.members))
+        if session.created_by != current_user_id_uuid or not is_member:
+            raise HTTPException(status_code=403, detail="Only creator or group admin can cancel session")
         if session.status == GameSessionState.CLOSED:
             raise HTTPException(status_code=409, detail="Closed sessions cannot be cancelled")
-        if session.created_by != current_user_id_uuid:
-            raise HTTPException(status_code=403, detail="Only creator or group admin can cancel session")
 
     await gamesessions_repo.cancel_session(session_id_uuid)
 

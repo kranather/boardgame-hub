@@ -66,6 +66,12 @@ class GameSessionsRepository(ABC):
         pass
 
     @abstractmethod
+    async def withdraw_participant(self, gamesession_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        """Mark `user_id` as declined and drop their date/game votes, in one
+        transaction. Returns False if the user is not a participant."""
+        pass
+
+    @abstractmethod
     async def replace_session_date_votes(
         self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_ids: List[uuid.UUID]
     ) -> None:

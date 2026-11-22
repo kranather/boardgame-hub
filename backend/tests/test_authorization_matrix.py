@@ -270,12 +270,9 @@ async def test_group_member_not_invited_to_the_session_cannot_see_or_vote(
 
 
 @pytest.mark.parametrize("how", ["removed", "left"])
-@pytest.mark.xfail(
-    strict=True,
-    reason="F1-19: a user no longer in the group can still open and vote on its "
-    "sessions (participant entries are kept; only the list endpoint filters)",
-)
 async def test_former_member_cannot_act_on_group_sessions(client, world, how):
+    """F1-19: a user no longer in the group could still open and vote on its
+    sessions (participant entries are kept; only the list endpoint filtered)."""
     if how == "removed":
         response = await client.delete(
             f"/api/playgroups/{world.gid}/members/{world.member.id}", headers=world.admin.headers
