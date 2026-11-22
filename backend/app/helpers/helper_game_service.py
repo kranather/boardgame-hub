@@ -71,20 +71,13 @@ async def merge_game_metadata(
     new_metadata = MetadataSourceDb(
         source=new_source, data=new_data, last_updated=now_iso()
     )
-    # Check if source already exists
-    existing_sources = existing_game.metadata_sources
-    source_exists = any(s.source == new_source for s in existing_sources)
-
-    if source_exists:
-        # Update existing source
-        for i, source in enumerate(existing_sources):
-            if source.source == new_source:
-                existing_sources[i] = new_metadata
-                break
-        update.metadata_sources = existing_sources
-    else:
-        # Add new source
-        update.metadata_sources.append(new_metadata)
+    # Replace the entry for this source (if any) and keep every other source.
+    # Assign a new list: mutating the default (`update.metadata_sources.append`)
+    # does not mark the field as set, so the repository silently skipped it
+    # and the new source was never persisted (F1-10).
+    update.metadata_sources = [
+        s for s in existing_game.metadata_sources if s.source != new_source
+    ] + [new_metadata]
 
     # Update BGG ID if provided and not already set
     if bgg_id and not existing_game.bgg_id:
