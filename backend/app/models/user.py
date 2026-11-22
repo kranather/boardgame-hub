@@ -1,7 +1,8 @@
 import uuid
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from typing import Literal
+from app.helpers.helper_service import normalize_email
 from app.models.notification import NotificationSettings
 from app.repositories.models.user_repo import OAuthProvider
 
@@ -21,6 +22,11 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     nickname: str
+
+    @field_validator("email")
+    @classmethod
+    def _normalize_email(cls, value: str) -> str:
+        return normalize_email(value)
 
 
 class UserUpdateRequest(BaseModel):

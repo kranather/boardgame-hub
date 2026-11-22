@@ -213,7 +213,7 @@ _VERIFY_TOKEN_RE = re.compile(r"verify-email\?token=([A-Za-z0-9_\-]+)")
 def extract_verification_token(outbox: list[SentEmail], email: str) -> str:
     """Return the verification token from the last welcome email sent to `email`."""
     for message in reversed(outbox):
-        if message.to == email:
+        if message.to.lower() == email.lower():
             match = _VERIFY_TOKEN_RE.search(message.html)
             if match:
                 return match.group(1)
@@ -244,7 +244,8 @@ def make_user(client, sent_emails):
         password: str = DEFAULT_PASSWORD,
     ) -> ApiUser:
         nickname = nickname or f"player{next(counter)}{uuid.uuid4().hex[:6]}"
-        email = email or f"{nickname}@{EMAIL_DOMAIN}"
+        # Stored and returned lowercased by the app (F1-09).
+        email = (email or f"{nickname}@{EMAIL_DOMAIN}").lower()
 
         response = await client.post(
             "/api/auth/register",

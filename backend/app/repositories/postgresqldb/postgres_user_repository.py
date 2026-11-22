@@ -3,6 +3,7 @@ import uuid
 from sqlalchemy import func, select
 
 from app.db import get_db_session
+from app.helpers.helper_service import normalize_email
 from app.orm_models.user import UserTable
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_repo import NewUserDb, OAuthAccountSchemaDb, UserDb, UserUpdateDb
@@ -27,7 +28,7 @@ class PostgresUserRepository(UserRepository):
     async def get_by_email(self, user_email: str) -> UserDb | None:
         async with get_db_session() as session:
             result = await session.execute(
-                select(UserTable).where(UserTable.email == user_email)
+                select(UserTable).where(func.lower(UserTable.email) == normalize_email(user_email))
             )
             row = result.scalar_one_or_none()
         return _orm_to_pydantic(row) if row else None
@@ -54,7 +55,7 @@ class PostgresUserRepository(UserRepository):
         async with get_db_session() as session:
             row = UserTable(
                 id=user.id,
-                email=user.email,
+                email=normalize_email(user.email),
                 nickname=user.nickname,
                 password_hash=user.password_hash,
                 avatar_url=user.avatar_url,
@@ -97,7 +98,7 @@ class PostgresUserRepository(UserRepository):
     async def set_email_verified(self, user_email: str) -> None:
         async with get_db_session() as session:
             result = await session.execute(
-                select(UserTable).where(UserTable.email == user_email)
+                select(UserTable).where(func.lower(UserTable.email) == normalize_email(user_email))
             )
             row = result.scalar_one_or_none()
             if not row:

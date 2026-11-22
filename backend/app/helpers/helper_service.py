@@ -11,6 +11,16 @@ from ..config import HAVEIBEENPWNED_URL, JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_A
 def generate_uuid() -> uuid.UUID:
     return uuid.uuid4()
 
+def normalize_email(email: str) -> str:
+    """Canonical form used to store and compare emails (F1-09).
+
+    Emails are compared case-insensitively everywhere: Google returns
+    lowercase addresses, users type whatever case they like. The database
+    enforces it with a unique index on lower(email).
+    """
+    return email.strip().lower()
+
+
 def now_iso_str() -> str:
     return datetime.now(timezone.utc).isoformat()
 
