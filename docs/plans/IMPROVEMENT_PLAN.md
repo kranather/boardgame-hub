@@ -147,7 +147,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: aggiungere `index_where=BoardGameTable.bgg_id.isnot(None)` (compatibile anche con un indice non parziale); per i giochi manuali (`bgg_id=None`) l'ON CONFLICT non serve.
   - Test: rimuovere `xfail` da `tests/test_fixtures.py::test_make_session_invites_group_members`; aggiungere test creazione manuale gioco + doppio insert stesso `bgg_id` → nessun duplicato.
 
-- [ ] **F1-01 — `remove_member` rimuove l'admin invece del target**
+- [x] **F1-01 — `remove_member` rimuove l'admin invece del target**
+  - **Fatto:** path param `uuid.UUID` (id non validi → 422), rimozione del membro indicato, 404 se il target non è membro, 400 su auto-rimozione (l'admin esce con `/leave`). Frontend già corretto (`PlayGroupDetailPage.js` passa l'id del target). Test in `tests/test_playgroups.py` (5 su 6 falliscono senza il fix).
   - File: `backend/app/api/playgroups_router.py` (~r. 207-231)
   - Problema: chiama `remove_playgroups_member(playgroup_id, current_user_id)`; il guard `user_id == current_user_id` confronta `str` con `UUID` e non scatta mai.
   - Fix: tipizzare `group_id`/`user_id` come `uuid.UUID` nel path, passare `user_id`, verificare che il target sia membro (404 altrimenti), mantenere il divieto di auto-rimozione.
@@ -378,3 +379,5 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F2-01 | fatto | `test/F2-01-pytest-infra` | 9 passed, 1 xfailed. Scoperto bug F1-16 (ON CONFLICT vs indice parziale), aggiunto al piano. Prossimo task: F2-02 |
 | 2026-11-22 | F2-02 | fatto | `chore/F2-02-remove-emergent-test-leftovers` | 4 file rimossi, test invariati (9 passed, 1 xfailed). Prossimo task: F1-16 |
 | 2026-11-22 | F1-16 | fatto | `fix/F1-16-boardgame-insert-on-conflict` | 14 passed. Corretto anche l'id restituito in caso di conflitto. `alembic check`: boardgames allineato; drift preesistente su `users.calendar_token` annotato in F2-06. Prossimo task: F1-01 |
+| 2026-11-22 | — | piano | `fix/F1-01-remove-member-target` | Revisione schema server: aggiunti task F4-14..F4-18 (FK, indici GIN/sessioni, tipi colonna, colonna legacy) |
+| 2026-11-22 | F1-01 | fatto | `fix/F1-01-remove-member-target` | 20 passed. Prossimo task: F1-02 |
