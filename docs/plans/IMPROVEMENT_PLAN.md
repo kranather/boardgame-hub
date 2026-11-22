@@ -290,7 +290,12 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
 
 ### Frontend
 
-- [ ] **F1-15 — Bug frontend**
+- [x] **F1-15 — Bug frontend**
+  - **Fatto:**
+    - `AuthContext.register`: non legge più `access_token`/`user` (la risposta è solo `{message}`), non tocca localStorage né lo stato utente, rimosso `display_name`; restituisce `response.data`. Prima salvava la stringa `"undefined"` come token: dopo un reload ogni chiamata partiva con `Authorization: Bearer undefined` (→ 401 e logout su `/auth/me`).
+    - `available-games`: helper `src/lib/availableGames.js` (`gamesFromAvailableResponse` = `data?.games ?? []`) usato in `CreateSessionPage.js` e `GameSessionDetailPage.js`; `group_size` con fallback `0`.
+    - Notifiche lette: nessuna modifica necessaria — `Layout.js` (click su notifica sessione) e `NotificationsHistoryPage.js` chiamano `PATCH /notifications/{id}/read` (corretto in F1-06, persistenza coperta da `tests/test_notifications.py`); il polling usa `unread_only=true`. Resta la prova manuale (vedi registro).
+  - Test: primi test Jest del frontend, senza nuove dipendenze (`react-dom/client` + `act` di React 19, axios mockato): `src/contexts/AuthContext.test.js` (3, incluso il reload) e `src/lib/availableGames.test.js` (6). Tutti falliscono sul codice precedente. Comando: `CI=true yarn test --watchAll=false` (da `frontend/`). `yarn build` ok, nessun warning ESLint nei file del progetto.
   - `frontend/src/contexts/AuthContext.js` `register` (~r. 89-100): non leggere `access_token`/`user` dalla risposta (contiene solo `{message}`); non toccare localStorage; rimuovere `display_name`.
   - `frontend/src/pages/CreateSessionPage.js` (~r. 200) e `GameSessionDetailPage.js` (~r. 288): `setAvailableGames(response.data.games ?? [])`.
   - `Layout.js` / `NotificationsHistoryPage.js`: dopo F1-06 verificare manualmente che la notifica letta non ricompaia al polling.
@@ -505,4 +510,5 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-12 | fatto | `feat/F1-12-resend-verification` | 96 passed. Nessuna azione richiesta su DB o server. Aggiunto F5-16 (UI resend). Prossimo task: F1-13 |
 | 2026-11-22 | — | piano | `docs/plan-F7-logging` | Aggiunta fase F7 (logging strutturato + Seq via `seqlog`, niente OpenTelemetry) in coda al piano. AZIONE UTENTE: verificare RAM assegnata in Proxmox — fatto: host 15 GiB, 4.4 GiB usati, 11 GiB disponibili, swap 1.1 GiB usato; LXC accesi ~14.8 GB assegnati + VM 104 ~4 GB (overcommit normale per LXC). Proposta: LXC Seq dedicato 2048 MB / 2 vCPU / 16-20 GB. Nota: LXC `db` (106) 512 MB — verificato: used 117 MB, available 394 MB, swap 2 MB → sano; aumento a 1024 MB facoltativo (`pct set 106 --memory 1024`). AZIONE UTENTE: preparare infrastruttura Seq — in corso (guida `docs/infra/SEQ_SETUP.md`, branch `docs/F7-05-seq-setup-guide`). Prossimo task: F1-13 |
 | 2026-11-22 | F1-13 | fatto | `fix/F1-13-escape-email-html` | 118 passed. Nessuna azione richiesta su DB o server. Nota: il branch `fix/F1-13-email-html-escaping` (già mergiato) conteneva solo note del registro; la correzione è in questo branch. Prossimo task: F1-14 |
-| 2026-11-22 | F1-14 | fatto | `fix/F1-14-auth-hardening` | 137 passed. AZIONE UTENTE: verificare che `JWT_SECRET` sia valorizzato nel `.env` del server di test prima del deploy — in attesa. Prossimo task: F1-15 (frontend) |
+| 2026-11-22 | F1-14 | fatto | `fix/F1-14-auth-hardening` | 137 passed. AZIONE UTENTE: verificare che `JWT_SECRET` sia valorizzato nel `.env` del server di test prima del deploy — fatto: grep = 1 (valorizzato, ≥ 32 caratteri). Prossimo task: F1-15 (frontend) |
+| 2026-11-22 | F1-15 | fatto | `fix/F1-15-frontend-bugs` | Frontend: 9 test Jest (nuovi), `yarn build` ok; backend invariato (137 passed in F1-14). AZIONE UTENTE: prova manuale nell'app web (registrazione, giochi disponibili, notifiche lette) — in attesa. Prossimo task: F2-03 |
