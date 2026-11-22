@@ -152,6 +152,68 @@ def _resolve_game_option(option_id: uuid.UUID, game_poll) -> uuid.UUID | None:
     return opt.boardgame_id if opt else None
 
 
+def _require_accepted_participant(session, user_id: uuid.UUID) -> None:
+    """Only participants who accepted the invitation may vote (403 otherwise).
+    Mirrors the frontend `canVote` rule in GameSessionDetailPage."""
+    participant = next((p for p in session.participants if p.user_id == user_id), None)
+    if not participant:
+        raise HTTPException(status_code=403, detail="Not a participant of this session")
+    if participant.status != GameSessionParticipantState.ACCEPTED:
+        raise HTTPException(
+            status_code=403, detail="Accept the session invitation before voting"
+        )
+
+
+def _validated_option_ids(option_ids: list[uuid.UUID], poll) -> list[uuid.UUID]:
+    """Deduplicate (keeping order) and reject ids that are not options of `poll`.
+
+    Without deduplication `[A, A, A]` counted as three votes for A; an unknown
+    id later made the closure tally fail with a 500.
+    """
+    unique_ids = list(dict.fromkeys(option_ids))
+    valid_ids = {o.id for o in poll.options}
+    unknown = [str(oid) for oid in unique_ids if oid not in valid_ids]
+    if unknown:
+        raise HTTPException(
+            status_code=400, detail=f"Unknown poll option(s): {', '.join(unknown)}"
+        )
+    return unique_ids
+
+
+def _validated_game_votes(
+    option_ids: list[uuid.UUID],
+    expansion_votes: dict[str, list[uuid.UUID]] | None,
+    game_poll,
+) -> list[tuple[uuid.UUID, list[uuid.UUID]]]:
+    """Pair each voted option with its expansion votes.
+
+    Expansion votes are only allowed for options the user voted for, and only
+    for expansions offered by that option.
+    """
+    expansion_votes = expansion_votes or {}
+    voted = {str(oid) for oid in option_ids}
+    stray = [key for key in expansion_votes if key not in voted]
+    if stray:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Expansion votes for options not voted: {', '.join(stray)}",
+        )
+
+    options_by_id = {o.id: o for o in game_poll.options}
+    votes: list[tuple[uuid.UUID, list[uuid.UUID]]] = []
+    for option_id in option_ids:
+        expansion_ids = list(dict.fromkeys(expansion_votes.get(str(option_id), [])))
+        allowed = set(options_by_id[option_id].expansion_ids or [])
+        invalid = [str(eid) for eid in expansion_ids if eid not in allowed]
+        if invalid:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Expansion(s) not offered by option {option_id}: {', '.join(invalid)}",
+            )
+        votes.append((option_id, expansion_ids))
+    return votes
+
+
 def _deadline_expired(session) -> bool:
     return bool(session.deadline and session.deadline <= now_iso())
 
@@ -609,20 +671,14 @@ async def vote_date(
     session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
+    _require_accepted_participant(session, current_user.id)
     if session.status != GameSessionState.VOTING:
         raise HTTPException(status_code=400, detail="Session is not in voting status")
     if not session.date_poll:
         raise HTTPException(status_code=400, detail="No date poll for this session")
 
-    user_id_uuid = current_user.id
-    # Remove existing votes
-    await gamesessions_repo.remove_session_date_vote(session_id, user_id_uuid)
-
-    # Add new votes
-    for option_id in vote.option_ids:
-        await gamesessions_repo.add_session_date_vote(
-            session_id, user_id_uuid, option_id
-        )
+    option_ids = _validated_option_ids(vote.option_ids, session.date_poll)
+    await gamesessions_repo.replace_session_date_votes(session_id, current_user.id, option_ids)
 
     group = await playgroups_repo.get_by_id(session.play_group_id)
     group_name = group.name if group else ""
@@ -655,21 +711,15 @@ async def vote_game(
     session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
+    _require_accepted_participant(session, current_user.id)
     if session.status != GameSessionState.VOTING:
         raise HTTPException(status_code=400, detail="Session is not in voting status")
     if not session.game_poll:
         raise HTTPException(status_code=400, detail="No game poll for this session")
 
-    current_user_id_uuid = current_user.id
-    # Remove existing votes
-    await gamesessions_repo.remove_session_game_vote(session_id, current_user_id_uuid)
-
-    # Add new votes
-    for option_id in vote.option_ids:
-        expansion_ids = (vote.expansion_votes or {}).get(str(option_id), [])
-        await gamesessions_repo.add_session_game_vote(
-            session_id, current_user_id_uuid, option_id, expansion_ids
-        )
+    option_ids = _validated_option_ids(vote.option_ids, session.game_poll)
+    votes = _validated_game_votes(option_ids, vote.expansion_votes, session.game_poll)
+    await gamesessions_repo.replace_session_game_votes(session_id, current_user.id, votes)
 
     group = await playgroups_repo.get_by_id(session.play_group_id)
     group_name = group.name if group else ""

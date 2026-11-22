@@ -25,9 +25,14 @@ def _orm_to_pydantic(row: GameSessionTable) -> GameSessionDb:
     return GameSessionDb.model_validate(row, from_attributes=True)
 
 
-async def _get_or_404(session, gamesession_id: uuid.UUID) -> GameSessionTable:
-    """Fetch a session row by id, raising ValueError if not found."""
-    row = await session.get(GameSessionTable, gamesession_id)
+async def _get_or_404(
+    session, gamesession_id: uuid.UUID, for_update: bool = False
+) -> GameSessionTable:
+    """Fetch a session row by id, raising ValueError if not found.
+
+    With `for_update=True` the row is locked (SELECT ... FOR UPDATE) until the
+    surrounding transaction ends."""
+    row = await session.get(GameSessionTable, gamesession_id, with_for_update=for_update)
     if not row:
         raise ValueError(f"GameSession {gamesession_id} not found.")
     return row
@@ -228,90 +233,59 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
             # lists/dicts — flag_modified tells it to include this column in the UPDATE
             flag_modified(row, "participants")
 
-    async def add_session_date_vote(
+    async def replace_session_date_votes(
         self,
         gamesession_id: uuid.UUID,
         user_id: uuid.UUID,
-        option_id: uuid.UUID,
+        option_ids: List[uuid.UUID],
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
         async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
-
-            if not row.date_poll:
-                raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
-
-            row.date_poll["votes"].append({
-                "user_id": str(user_id),
-                "option_id": str(option_id),
-                "voted_at": now_iso_str(),
-            })
-
-            flag_modified(row, "date_poll")
-
-    async def remove_session_date_vote(
-        self,
-        gamesession_id: uuid.UUID,
-        user_id: uuid.UUID,
-    ) -> None:
-        from sqlalchemy.orm.attributes import flag_modified
-
-        async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
+            # Row lock: concurrent votes on the same session are serialised,
+            # so no vote is lost by the JSONB read-modify-write.
+            row = await _get_or_404(session, gamesession_id, for_update=True)
 
             if not row.date_poll:
                 raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
 
             user_id_str = str(user_id)
+            voted_at = now_iso_str()
             row.date_poll["votes"] = [
-                v for v in row.date_poll["votes"]
-                if v["user_id"] != user_id_str
+                v for v in row.date_poll["votes"] if v["user_id"] != user_id_str
+            ] + [
+                {"user_id": user_id_str, "option_id": str(option_id), "voted_at": voted_at}
+                for option_id in option_ids
             ]
 
             flag_modified(row, "date_poll")
-            
-    async def add_session_game_vote(
+
+    async def replace_session_game_votes(
         self,
         gamesession_id: uuid.UUID,
         user_id: uuid.UUID,
-        option_id: uuid.UUID,
-        expansion_ids: list = [],
+        votes: List[tuple[uuid.UUID, List[uuid.UUID]]],
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
         async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
+            row = await _get_or_404(session, gamesession_id, for_update=True)
 
             if not row.game_poll:
-                raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
-
-            row.game_poll["votes"].append({
-                "user_id": str(user_id),
-                "option_id": str(option_id),
-                "expansion_ids": [str(eid) for eid in expansion_ids],
-                "voted_at": now_iso_str(),
-            })
-
-            flag_modified(row, "game_poll")
-
-    async def remove_session_game_vote(
-        self,
-        gamesession_id: uuid.UUID,
-        user_id: uuid.UUID,
-    ) -> None:
-        from sqlalchemy.orm.attributes import flag_modified
-
-        async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
-
-            if not row.game_poll:
-                raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
+                raise ValueError(f"GameSession {gamesession_id} has no active game poll.")
 
             user_id_str = str(user_id)
+            voted_at = now_iso_str()
             row.game_poll["votes"] = [
-                v for v in row.game_poll["votes"]
-                if v["user_id"] != user_id_str
+                v for v in row.game_poll["votes"] if v["user_id"] != user_id_str
+            ] + [
+                {
+                    "user_id": user_id_str,
+                    "option_id": str(option_id),
+                    "expansion_ids": [str(eid) for eid in expansion_ids],
+                    "voted_at": voted_at,
+                }
+                for option_id, expansion_ids in votes
             ]
 
             flag_modified(row, "game_poll")
