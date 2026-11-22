@@ -10,11 +10,11 @@ async def test_register_verify_and_login(client, sent_emails):
     )
     assert response.status_code == 200, response.text
 
-    # Not verified yet: login is refused
+    # Not verified yet: login is refused (403 only because the password is right, F1-14)
     response = await client.post(
         "/api/auth/login", json={"identifier": email, "password": DEFAULT_PASSWORD}
     )
-    assert response.status_code == 401
+    assert response.status_code == 403
 
     # Exactly one welcome email with a verification link
     assert [m.to for m in sent_emails] == [email]

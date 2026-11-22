@@ -20,7 +20,17 @@ ENVIRONMENT = os.environ.get("ENVIRONMENT")
 COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None
 
 # JWT Configuration
-JWT_SECRET = os.environ.get("JWT_SECRET", "...")
+# No usable default: outside development the app refuses to start without a
+# real secret (a known default would let anyone forge tokens).
+_INSECURE_JWT_SECRETS = {"", "...", "changeme", "secret"}
+JWT_SECRET = os.environ.get("JWT_SECRET", "")
+if JWT_SECRET in _INSECURE_JWT_SECRETS:
+    if ENVIRONMENT != "development":
+        raise RuntimeError(
+            "JWT_SECRET is not set (or uses a placeholder value). Set it in the "
+            "environment, e.g. generated with: openssl rand -hex 32"
+        )
+    JWT_SECRET = "development-only-insecure-jwt-secret"
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_HOURS = 24
 

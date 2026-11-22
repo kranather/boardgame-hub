@@ -106,7 +106,7 @@ async def get_playgroup(
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
     current_user_id = current_user.id
-    group_id_uuid = group_id#uuid.UUID(group_id)
+    group_id_uuid = group_id
 
     playgroup = await playgroups_repo.get_by_id(group_id_uuid)
     if not playgroup:
@@ -149,11 +149,11 @@ async def update_playgroup(
     "/{group_id}/invitations", response_model=PlayGroupInvitationResponse
 )
 async def create_invitation(
-    group_id: str,
+    group_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    playgroup_id = uuid.UUID(group_id)
+    playgroup_id = group_id
     current_user_id = current_user.id
 
     playgroup = await playgroups_repo.get_by_id(playgroup_id)
@@ -350,6 +350,9 @@ async def promote_member(
     if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
         raise HTTPException(status_code=403, detail="Only admins can promote members")
 
+    if not any(m.user_id == user_id for m in playgroup.members):
+        raise HTTPException(status_code=404, detail="User is not a member of this group")
+
     await playgroups_repo.promote_admin_playgroups_member(playgroup_id, user_id)
 
     # todo: replace with an hardly typed model
@@ -369,14 +372,14 @@ class InviteResponseRequest(BaseModel):
 
 @playgroups_router.post("/{group_id}/direct-invite")
 async def direct_invite(
-    group_id: str,
+    group_id: uuid.UUID,
     body: DirectInviteRequest,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
     users_repo: UserRepository = Depends(get_user_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
-    playgroup_id = uuid.UUID(group_id)
+    playgroup_id = group_id
     playgroup = await playgroups_repo.get_by_id(playgroup_id)
     if not playgroup:
         raise HTTPException(status_code=404, detail="Group not found")

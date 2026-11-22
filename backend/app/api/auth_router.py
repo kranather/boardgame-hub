@@ -48,6 +48,7 @@ REDIRECT_URL = f"{APP_URL}/auth"
 # In-process only (single worker); a shared rate limiter is planned in F4-11.
 RESEND_COOLDOWN_SECONDS = 60
 _last_verification_sent: dict[str, float] = {}
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
 RESEND_GENERIC_MESSAGE = (
     "If an account with this email exists and is not verified yet, "
     "a new verification email has been sent."
@@ -215,11 +216,20 @@ async def login(
     else:
         user_dto = await users_repo.get_by_nickname(identifier)
 
-    if not user_dto or not user_dto.is_email_verified:
-        raise HTTPException(status_code=401, detail="User not valid")
-
-    if not verify_password(credentials.password, user_dto.password_hash):
+    # Same answer and (roughly) the same time for "unknown user" and "wrong
+    # password": checking against a dummy hash keeps bcrypt's cost on both
+    # paths, so responses do not reveal which accounts exist.
+    password_hash = user_dto.password_hash if user_dto else _DUMMY_PASSWORD_HASH
+    password_ok = verify_password(credentials.password, password_hash)
+    if not user_dto or not password_ok:
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    # Only revealed to someone who knows the password.
+    if not user_dto.is_email_verified:
+        raise HTTPException(
+            status_code=403,
+            detail="Email not verified. Check your inbox or request a new verification email.",
+        )
 
     token = create_token(user_dto.id, user_dto.email)
 

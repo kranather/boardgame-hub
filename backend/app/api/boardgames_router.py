@@ -133,46 +133,8 @@ async def get_boardgames(
     return [BoardGameResponse.model_validate(g) for g in games]
 
 
-@boardgames_router.get("/{game_id}", response_model=BoardGameResponse)
-async def get_boardgame(
-    game_id: str,
-    current_user: dict = Depends(get_current_user),
-    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
-):
-    game_id_uuid = uuid.UUID(game_id)
-    game = await boardgames_repo.get_by_id(game_id_uuid)
-    if not game:
-        raise HTTPException(status_code=404, detail="BoardGame not found")
-    return BoardGameResponse.model_validate(game)
-
-
-@boardgames_router.get("/{game_id}/sources")
-async def get_boardgame_sources(
-    game_id: str,
-    current_user: dict = Depends(get_current_user),
-    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
-):
-    game_id_uuid = uuid.UUID(game_id)
-    """Get metadata sources for a game to verify deduplication."""
-    game = await boardgames_repo.get_by_id(game_id_uuid)
-    if not game:
-        raise HTTPException(status_code=404, detail="BoardGame not found")
-
-    sources = game.metadata_sources or []
-    game_response = BoardGameMetadataResponse(
-        id=game_id,
-        canonical_name=game.canonical_name,
-        bgg_id=game.bgg_id,
-        metadata_sources=[
-            MetadataSource.model_validate(game_metadata) for game_metadata in sources
-        ],
-        source_count=len(game.metadata_sources or []),
-        has_bgg=any(s.source == MetadataSourceType.BOARDGAMEGEEK  for s in game.metadata_sources or []),
-        has_manual=any(s.source == "manual" for s in game.metadata_sources or []),
-    )
-    return game_response
-
-
+# Declared before the /{game_id} routes so that "/check-duplicate/sources"
+# is not captured by /{game_id}/sources.
 @boardgames_router.get("/check-duplicate/{name}", response_model=CheckDuplicateResponse)
 async def check_duplicate(
     name: str,
@@ -196,3 +158,41 @@ async def check_duplicate(
         is_duplicate=False,
         normalized_input=normalize_game_name(name),
     )
+
+
+@boardgames_router.get("/{game_id}", response_model=BoardGameResponse)
+async def get_boardgame(
+    game_id: uuid.UUID,
+    current_user: dict = Depends(get_current_user),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+):
+    game = await boardgames_repo.get_by_id(game_id)
+    if not game:
+        raise HTTPException(status_code=404, detail="BoardGame not found")
+    return BoardGameResponse.model_validate(game)
+
+
+@boardgames_router.get("/{game_id}/sources")
+async def get_boardgame_sources(
+    game_id: uuid.UUID,
+    current_user: dict = Depends(get_current_user),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+):
+    """Get metadata sources for a game to verify deduplication."""
+    game = await boardgames_repo.get_by_id(game_id)
+    if not game:
+        raise HTTPException(status_code=404, detail="BoardGame not found")
+
+    sources = game.metadata_sources or []
+    game_response = BoardGameMetadataResponse(
+        id=str(game_id),
+        canonical_name=game.canonical_name,
+        bgg_id=game.bgg_id,
+        metadata_sources=[
+            MetadataSource.model_validate(game_metadata) for game_metadata in sources
+        ],
+        source_count=len(game.metadata_sources or []),
+        has_bgg=any(s.source == MetadataSourceType.BOARDGAMEGEEK  for s in game.metadata_sources or []),
+        has_manual=any(s.source == "manual" for s in game.metadata_sources or []),
+    )
+    return game_response

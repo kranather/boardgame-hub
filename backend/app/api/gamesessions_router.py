@@ -401,7 +401,7 @@ async def create_gamesession(
         invited_set = set(data.invited_user_ids)
         members_to_invite = [
             m for m in playgroup.members
-            if str(m.user_id) in invited_set or m.user_id == current_user_id
+            if m.user_id in invited_set or m.user_id == current_user_id
         ]
     participants = [
         SessionParticipantDb(
@@ -441,8 +441,8 @@ async def create_gamesession(
             options=[
                 GameOptionDb(
                     id=generate_uuid(),
-                    boardgame_id=uuid.UUID(opt.boardgame_id),
-                    expansion_ids=[uuid.UUID(eid) for eid in opt.expansion_ids],
+                    boardgame_id=opt.boardgame_id,
+                    expansion_ids=list(opt.expansion_ids),
                 )
                 for opt in data.game_options
             ],
@@ -478,7 +478,7 @@ async def create_gamesession(
         game_poll=game_poll,
         game_selection_type=game_selection_type,
         fixed_boardgame_id=fixed_boardgame_id,
-        fixed_expansion_ids=[uuid.UUID(eid) for eid in data.fixed_expansion_ids],
+        fixed_expansion_ids=list(data.fixed_expansion_ids),
         final_date=(
             data.fixed_date
             if date_selection_type == GameSessionSelectionType.FIXED and data.fixed_date
@@ -586,14 +586,14 @@ async def get_gamesessions(
 
 @gamesessions_router.get("/{session_id}", response_model=GameSessionResponse)
 async def get_gamesession(
-    session_id: str,
+    session_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
-    session = await gamesessions_repo.get_by_id(uuid.UUID(session_id))
+    session = await gamesessions_repo.get_by_id(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
     if not any(p.user_id == current_user.id for p in session.participants):
@@ -606,7 +606,7 @@ async def get_gamesession(
 
 @gamesessions_router.post("/{session_id}/respond")
 async def respond_to_session(
-    session_id: str,
+    session_id: uuid.UUID,
     response: ParticipantResponse,
     background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user),
@@ -617,7 +617,7 @@ async def respond_to_session(
     users_repo: UserRepository = Depends(get_user_repository),
     oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
-    session_id_uuid = uuid.UUID(session_id)
+    session_id_uuid = session_id
     session = await gamesessions_repo.get_by_id(session_id_uuid)
     if not session:
         raise HTTPException(status_code=404, detail="GameSession not found")
@@ -627,6 +627,13 @@ async def respond_to_session(
     )
     if not participant:
         raise HTTPException(status_code=403, detail="Not a participant of this session")
+    if session.status in (GameSessionState.CLOSED, GameSessionState.CANCELLED):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Session is {session.status.value}: responses are no longer accepted",
+        )
+    if response.status == GameSessionParticipantState.PENDING:
+        raise HTTPException(status_code=400, detail="Respond with accepted or declined")
 
     await gamesessions_repo.update_session_status_response(
         session.id, current_user.id, response.status
@@ -740,7 +747,7 @@ async def vote_game(
 
 @gamesessions_router.patch("/{session_id}/cancel")
 async def cancel_session(
-    session_id: str,
+    session_id: uuid.UUID,
     background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
@@ -750,7 +757,7 @@ async def cancel_session(
     users_repo: UserRepository = Depends(get_user_repository),
     oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
-    session_id_uuid = uuid.UUID(session_id)
+    session_id_uuid = session_id
     current_user_id_uuid = current_user.id
 
     session = await gamesessions_repo.get_by_id(session_id_uuid)

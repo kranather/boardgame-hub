@@ -61,14 +61,14 @@ async def get_my_library(
 
 @library_router.post("/{game_id}")
 async def add_to_library(
-    game_id: str,
+    game_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
     ),
 ):
-    boardgame_id = uuid.UUID(game_id)
+    boardgame_id = game_id
     current_user_id = current_user.id
 
     game = await boardgames_repo.get_by_id(boardgame_id)
@@ -86,13 +86,13 @@ async def add_to_library(
 
 @library_router.delete("/{game_id}")
 async def remove_from_library(
-    game_id: str,
+    game_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
     ),
 ):
-    boardgame_id = uuid.UUID(game_id)
+    boardgame_id = game_id
     current_user_id = current_user.id
 
     await user_libraries_repo.remove_boardgame(current_user_id, boardgame_id)
