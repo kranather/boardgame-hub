@@ -297,6 +297,12 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Da verificare anche prima della deadline: se tutti rispondono e nessuno accetta, oggi la sessione resta `voting` fino alla deadline (o per sempre se non ne ha una).
   - Test: rimuovere `xfail` da `tests/test_gamesession_state_machine.py::test_expired_session_where_nobody_accepted_leaves_voting` e assertare lo stato scelto.
 
+- [!] **F1-19 — Ex membri agiscono ancora sulle sessioni del gruppo** *(scoperto in F2-04; richiede decisione utente, Q9)*
+  - Problema: dopo `DELETE /playgroups/{id}/members/{user}` o `POST /playgroups/{id}/leave` l'utente resta nei `participants` delle sessioni del gruppo. `GET /gamesessions/` le nasconde (filtra per membership), ma `GET /gamesessions/{id}`, `respond`, `vote/date`, `vote/game` controllano solo la partecipazione → un membro rimosso può ancora vedere e votare (e un creatore rimosso cancellare, vedi `cancel_session`).
+  - Opzioni: (A) controllare la membership corrente del gruppo in tutti gli endpoint di sessione (403); (B) all'uscita dal gruppo marcare `declined` (o rimuovere) l'utente dalle sessioni non ancora chiuse — e rivalutare la chiusura (`check_and_close_session`), perché la sua uscita può completare il gate; (A+B) entrambe.
+  - Default proposto: **A+B** — B tiene coerenti voti e chiusura, A è la difesa in profondità. Le sessioni `closed`/`cancelled` restano invariate (storico).
+  - Test: rimuovere `xfail` da `tests/test_authorization_matrix.py::test_former_member_cannot_act_on_group_sessions`.
+
 ### Frontend
 
 - [x] **F1-15 — Bug frontend**
@@ -329,7 +335,11 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Helper `_expire_deadline`: sposta la deadline nel passato con un UPDATE diretto sul DB di test (l'API accetta deadline passate solo alla creazione).
   - Verifica dei test (task di soli test, nessun codice da far fallire): tre mutazioni di `check_and_close_session` (niente attesa dei pending / pareggio ignorato / niente auto-decline) fanno fallire 3-4 test ciascuna.
   - **Scoperto:** bug F1-18 (sessione in cui nessuno ha accettato), documentato con il test `xfail`.
-- [ ] **F2-04 — Test autorizzazioni**: tabella endpoint × ruolo (estraneo, membro, admin) per playgroups e gamesessions.
+- [x] **F2-04 — Test autorizzazioni**: tabella endpoint × ruolo (estraneo, membro, admin) per playgroups e gamesessions.
+  - **Fatto:** `tests/test_authorization_matrix.py`. Matrice parametrizzata 21 endpoint × 3 ruoli (63 casi, mondo nuovo per ogni caso: admin creatore, membro partecipante accettato, secondo membro pending, estraneo): lettura/rinomina/inviti/rimozione/promozione/direct-invite/colore/leave/delete gruppo, available-games, creazione sessione, get/respond/voti, gestione opzioni dei poll, force-close, cancel. Più: le chiamate negate non modificano gruppo né sessione; l'estraneo non vede gruppo e sessioni negli elenchi; un membro del gruppo non invitato alla sessione non la vede né vota.
+  - Verifica dei test: rimuovendo il controllo admin sulle opzioni dei poll falliscono 8 casi; rimuovendo il controllo membership su `GET /playgroups/{id}` fallisce il caso estraneo.
+  - **Scoperto:** F1-19 (ex membri agiscono ancora sulle sessioni del gruppo), documentato con 2 test `xfail` strict.
+  - Nota: la suite ora impiega ~5 min (232 test, bcrypt in ogni `make_user`) → F2-07 diventa prioritario.
 - [ ] **F2-07 — Velocità suite**: con 62 test la suite impiega ~2 min, dominati da `bcrypt` (`hash_password`/`verify_password`) in ogni `make_user`. Opzioni: fixture session-scoped che monkeypatcha `bcrypt.gensalt` a `rounds=4` nei test; oppure `make_user` che crea l'utente via repository (con hash pre-calcolato) invece del flusso HTTP completo, lasciando il flusso completo solo in `test_auth.py`.
 - [ ] **F2-05 — Pulizia `requirements.txt`**
   - ⚠️ Prima di rimuovere un pacchetto verificare **anche gli import indiretti**: fino a F1-17 `pydantic.BaseModel` veniva importato da `litellm`. Verifica consigliata: importare `server` con `sys.modules[<pkg>] = None` per ogni pacchetto candidato, poi `pytest`.
@@ -492,6 +502,7 @@ Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a
 | Q3 | Autenticazione web: solo cookie HttpOnly? | Sì (F5-10) |
 | Q4 | In produzione c'è nginx davanti? Quale configurazione? | Da documentare in D4 |
 | Q5 | Lingua della UI: solo inglese o anche italiano? | Valutare in F6-04 |
+| Q9 | F1-19: chi esce o viene rimosso da un gruppo cosa deve poter fare sulle sessioni del gruppo ancora aperte? | Niente: 403 su tutti gli endpoint di sessione (A) + segnato `declined` nelle sessioni non chiuse con rivalutazione della chiusura (B) |
 | Q8 | ~~F1-18: una sessione in cui nessuno ha accettato in che stato deve finire?~~ | **Chiusa (F1-18):** `CANCELLED`, senza notifiche, anche prima della deadline e senza deadline |
 | Q7 | Inserimento manuale dei giochi: il dialog "Add Game Manually" è commentato in `LibraryPage.js` (~r. 361) per scelta; l'unica fonte è l'import BGG (che richiede `BGG_API_TOKEN`). Va ripensato? | Da analizzare in un secondo momento (decisione utente, emersa in F1-15) |
 | Q6 | La registrazione è disattivata solo nel frontend (`REACT_APP_ENABLE_REGISTRATION=false` in Drone) ma `POST /api/auth/register` resta aperto: va bloccato anche nel backend (es. `REGISTRATION_ENABLED` / invite-only)? | Sì, flag backend con default chiuso in produzione |
@@ -530,3 +541,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-15 | fatto | `fix/F1-15-frontend-bugs` | Frontend: 20 test Jest (nuovi), `yarn build` ok; backend invariato (137 passed in F1-14). AZIONE UTENTE: prova manuale nell'app web (registrazione, giochi disponibili, notifiche lette) — fatto: ok, con frontend + backend locali sul DB `test` (`ENVIRONMENT=development`, scheduler disabilitato); durante la prova trovato e corretto il dropdown notifiche (vedi F1-15). Dati di prova creati sul DB `test` (2 utenti `@example.com`, 1 gruppo, notifiche). Aggiunta Q7 (inserimento manuale giochi). Prossimo task: F2-03 |
 | 2026-11-22 | F2-03 | fatto | `test/F2-03-session-state-machine` | 162 passed, 1 xfailed (nuovi: 25 + 1 xfail). Nessuna azione richiesta su DB o server. Scoperto F1-18 (`[!]`, sessione senza accettati resta VOTING), aperta Q8. Prossimo task: F2-04 (oppure F1-18 se l'utente decide Q8) |
 | 2026-11-22 | F1-18 | fatto | `fix/F1-18-session-nobody-accepted` | 166 passed. Q8 chiusa (`CANCELLED`). Nessuna modifica a DB o server richiesta: le sessioni già bloccate vengono annullate dal codice dopo il deploy. AZIONE UTENTE (facoltativa): query di sola lettura su `dev`/`test` per contare le sessioni `VOTING` senza partecipanti `accepted` — in attesa. Prossimo task: F2-04 |
+| 2026-11-22 | F2-04 | fatto | `test/F2-04-authorization-matrix` | 232 passed, 2 xfailed (nuovi: 66 + 2 xfail). Nessuna azione richiesta su DB o server. Scoperto F1-19 (`[!]`, ex membri agiscono sulle sessioni), aperta Q9. Suite ~5 min → F2-07 prioritario. Prossimo task: F1-19 se l'utente decide Q9, altrimenti F2-07 |
