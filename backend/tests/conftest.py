@@ -108,6 +108,28 @@ os.environ.update(
 
 
 # ---------------------------------------------------------------------------
+# Cheap bcrypt (F2-07)
+# ---------------------------------------------------------------------------
+# Production hashes use bcrypt's default cost (12 rounds, ~0.3 s per hash and
+# per check). Every `make_user` hashes once and verifies once, which made the
+# suite take minutes. The minimum cost (4 rounds, ~1 ms) keeps the very same
+# code path — real bcrypt hashes, real verification — and is applied before
+# any app module is imported, so the login dummy hash (auth_router, F1-14) is
+# cheap too. Application code is unchanged.
+import bcrypt  # noqa: E402
+
+_real_gensalt = bcrypt.gensalt
+TEST_BCRYPT_ROUNDS = 4
+
+
+def _test_gensalt(rounds: int = TEST_BCRYPT_ROUNDS, prefix: bytes = b"2b") -> bytes:
+    return _real_gensalt(rounds=TEST_BCRYPT_ROUNDS, prefix=prefix)
+
+
+bcrypt.gensalt = _test_gensalt
+
+
+# ---------------------------------------------------------------------------
 # Session-level fixtures
 # ---------------------------------------------------------------------------
 
