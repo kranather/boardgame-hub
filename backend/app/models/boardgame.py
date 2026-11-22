@@ -54,8 +54,14 @@ class UserBoardGameEntry(BaseModel):
     added_at: str
 
 
+class LibraryGameResponse(BoardGameResponse):
+    # False = hidden from the games offered when creating a session
+    # (see /gamesessions/available-games).
+    is_visible: bool = True
+
+
 class UserLibraryResponse(BaseModel):
-    games: List[BoardGameResponse]
+    games: List[LibraryGameResponse]
     total: int
 
 

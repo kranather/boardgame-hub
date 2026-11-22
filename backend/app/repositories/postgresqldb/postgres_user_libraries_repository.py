@@ -99,16 +99,17 @@ class PostgresUserLibrariesRepository(UserLibrariesRepository):
 
     async def set_visibility(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
-    ) -> None:
+    ) -> bool:
         async with get_db_session() as session:
-            row = await session.get(UserLibraryTable, user_id)
+            row = await session.get(UserLibraryTable, user_id, with_for_update=True)
             if not row:
-                raise ValueError(f"Library for user {user_id} not found.")
+                return False
 
             boardgame_id_str = str(boardgame_id)
             for game in row.games:
                 if game["boardgame_id"] == boardgame_id_str:
                     game["is_visible"] = is_visible
-                    break
+                    flag_modified(row, "games")
+                    return True
 
-            flag_modified(row, "games")
+            return False

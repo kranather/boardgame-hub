@@ -36,5 +36,7 @@ class UserLibrariesRepository(ABC):
     @abstractmethod
     async def set_visibility(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
-    ) -> None:
+    ) -> bool:
+        """Set the visibility of a game in the user's library.
+        Returns False if the game is not in that library."""
         pass
