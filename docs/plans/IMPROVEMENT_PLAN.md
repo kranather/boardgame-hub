@@ -304,6 +304,28 @@ Path di destinazione: `docs/`. Lingua: italiano (coerente con i documenti esiste
 - [ ] **F4-10 — Unificare la creazione utente Google** (web + mobile) in una funzione condivisa.
 - [ ] **F4-11 — Rate limit** su login, register, resend-verification e direct-invite (es. `slowapi`).
 - [ ] **F4-12 — Scheduler con più worker**: documentare che serve un solo worker, oppure usare un advisory lock Postgres (`pg_try_advisory_lock`) nel tick.
+### Schema database *(da revisione dello schema dei server, 2026-11-22)*
+
+Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire prima le query di verifica sui DB `dev`/`test` (sola lettura, a cura dell'utente) e annotare i risultati nel registro.
+
+- [ ] **F4-14 — Foreign key mancanti.** Oggi esiste solo `oauth_tokens.user_id → users`. Aggiungere:
+  - `gamesessions.play_group_id → playgroups.id ON DELETE CASCADE` (sostituisce la cascata applicativa a due transazioni in `delete_playgroup`);
+  - `gamesessions.created_by → users.id`, `fixed_boardgame_id` / `final_boardgame_id → boardgames.id`;
+  - `notifications.user_id → users.id ON DELETE CASCADE`, `user_libraries.user_id → users.id ON DELETE CASCADE`, `playgroups.created_by → users.id`.
+  - Pre-check orfani (deve restituire 0 righe prima della migrazione), es.:
+    ```sql
+    SELECT s.id FROM gamesessions s LEFT JOIN playgroups g ON g.id = s.play_group_id WHERE g.id IS NULL;
+    SELECT n.id FROM notifications n LEFT JOIN users u ON u.id = n.user_id WHERE u.id IS NULL;
+    SELECT ul.user_id, e->>'boardgame_id' AS game_id
+      FROM user_libraries ul CROSS JOIN LATERAL jsonb_array_elements(ul.games) e
+      LEFT JOIN boardgames b ON b.id = (e->>'boardgame_id')::uuid WHERE b.id IS NULL;
+    ```
+- [ ] **F4-15 — Indici GIN sulle colonne JSONB interrogate con `@>`**: `playgroups.members`, `playgroups.invitations`, `gamesessions.participants` (`USING gin (col jsonb_path_ops)`; `CREATE INDEX CONCURRENTLY` in `autocommit_block` come in `20260413`).
+- [ ] **F4-16 — Indici sessioni**: `gamesessions(play_group_id)`, `gamesessions(status, deadline)` (query dello scheduler), `notifications(user_id, created_at DESC)` al posto di `ix_notifications_user_id`.
+- [ ] **F4-17 — Tipi colonna**: `email_verification_tokens.expires_at` da `varchar` a `timestamptz` (`USING expires_at::timestamptz`; aggiornare ORM, repo e `verify_email`); `users.preferred_group_id` da `text` a `uuid` con FK `→ playgroups.id ON DELETE SET NULL`.
+- [ ] **F4-18 — Colonna legacy `gamesessions.date_options`**: scritta da `postgres_gamesessions_repository.create` ma mai letta (si usa `date_poll`). Verificare che sia vuota/ridondante sui server, rimuovere scrittura, ORM e colonna.
+- Nota per **F1-12**: `email_verification_tokens.email` è UNIQUE → il resend deve sostituire il token esistente (delete + insert o upsert), non aggiungerne un secondo.
+
 - [ ] **F4-13 — Pulizie minori**: `ORDER BY` in `find_all` (sessioni per data, notifiche già ok); escape di `%`/`_` negli `ilike`; `NewUserDb.created_at` con `default_factory`; import e codice commentato in `server.py`; default `GOOGLE_REDIRECT_URI` sulla porta 8001; `get_by_invite_code` resiliente a duplicati.
 
 ---
