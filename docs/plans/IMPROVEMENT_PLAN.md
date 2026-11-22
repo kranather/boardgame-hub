@@ -102,7 +102,11 @@ python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activa
 pip install -r requirements.txt
 alembic upgrade head
 uvicorn server:app --reload --port 8001
-pytest                      # disponibile dopo il task F2-01
+
+# Test (da backend/) — dopo F2-01
+pip install -r requirements-dev.txt
+pytest                      # usa un PostgreSQL 16 incorporato (pgserver), nessun setup
+TEST_DATABASE_URL=postgresql://user:pass@host/qualcosa_test pytest   # oppure un DB esistente (nome deve finire in _test)
 
 # Frontend (da frontend/)
 yarn install
@@ -119,7 +123,7 @@ I file `.env` **non vanno letti né committati** (`.claude/settings.json` ne neg
 ## Ordine di esecuzione
 
 1. **F2-01, F2-02** — infrastruttura test minima (serve per i test di regressione di F1)
-2. **F1-01 → F1-15** — hotfix sicurezza e bug, ognuno con test
+2. **F1-16**, poi **F1-01 → F1-15** — hotfix sicurezza e bug, ognuno con test (F1-16 per primo: blocca la factory `make_session` usata dai test successivi)
 3. **F2-03 → F2-06** — completamento rete di sicurezza e CI
 4. **F3 (D0 → D5)** — documentazione (può procedere in parallelo da F1 in poi)
 5. **F4** — refactor backend
@@ -133,6 +137,13 @@ I file `.env` **non vanno letti né committati** (`.claude/settings.json` ne neg
 Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica manuale per il frontend).
 
 ### Critici (backend)
+
+- [ ] **F1-16 — Inserimento giochi fallisce su DB creato dalle migrazioni** *(scoperto in F2-01)*
+  - File: `backend/app/repositories/postgresqldb/postgres_boardgames_repository.py` (~r. 90), migrazione `20260413_add_unique_index_bgg_id_boardgames.py`
+  - Problema: `on_conflict_do_nothing(index_elements=["bgg_id"])` senza predicato; la migrazione crea un indice unico **parziale** (`WHERE bgg_id IS NOT NULL`), quindi Postgres risponde "no unique or exclusion constraint matching the ON CONFLICT specification" su **ogni** insert (manuale e import BGG).
+  - Da verificare con l'utente: in produzione creazione manuale / import BGG funzionano? Se sì, il DB di produzione ha un vincolo diverso da quello delle migrazioni (schema drift da documentare).
+  - Fix: aggiungere `index_where=BoardGameTable.bgg_id.isnot(None)` (compatibile anche con un indice non parziale); per i giochi manuali (`bgg_id=None`) l'ON CONFLICT non serve.
+  - Test: rimuovere `xfail` da `tests/test_fixtures.py::test_make_session_invites_group_members`; aggiungere test creazione manuale gioco + doppio insert stesso `bgg_id` → nessun duplicato.
 
 - [ ] **F1-01 — `remove_member` rimuove l'admin invece del target**
   - File: `backend/app/api/playgroups_router.py` (~r. 207-231)
@@ -225,12 +236,13 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
 
 ## F2 — Rete di sicurezza (test e CI)
 
-- [ ] **F2-01 — Infrastruttura pytest backend**
-  - `backend/requirements-dev.txt`: `pytest`, `pytest-asyncio`, `httpx`, `testcontainers[postgres]` (o Postgres di servizio); rimuovere `motor-stubs`.
-  - `backend/tests/conftest.py`: DB di test creato con `alembic upgrade head`, `AsyncClient` su `server.app`, `DEADLINE_SCHEDULER_DISABLED=1`, mock di `EmailService` e di Google/BGG.
-  - Fixture: `make_user(verified=True)` → (user, token header), `make_group(admin, members)`, `make_session(...)`.
-  - Spostare `tests/__init__.py` dalla root in `backend/tests/`.
-  - Done quando: `pytest` esegue un test smoke su `/api/health` e uno su register+login.
+- [x] **F2-01 — Infrastruttura pytest backend**
+  - `backend/pytest.ini` (asyncio auto, un solo event loop per sessione), `backend/requirements-dev.txt` (`pytest-asyncio`, `pgserver`; rimosso `motor-stubs`).
+  - `backend/tests/conftest.py`: DB = `TEST_DATABASE_URL` (nome obbligatoriamente `*_test`) oppure PostgreSQL incorporato via `pgserver` (ricreato a ogni run); schema via `alembic upgrade head`; truncate di tutte le tabelle prima di ogni test; env forzato prima degli import (neutralizza il `.env` locale: niente email/BGG/Google reali); scheduler disabilitato; email catturate in `sent_emails`.
+  - Factory: `make_user()` (register → verify via email catturata → login, ritorna `ApiUser` con `.headers`), `make_group(admin, *members)` (inviti via codice), `make_boardgame(owner)`, `make_session(creator, group, **overrides)`; helper `extract_verification_token`.
+  - Test: `test_smoke.py`, `test_auth.py` (flusso completo register/verify/login, token monouso, nickname case-insensitive, password errata/corta, `/me` senza auth), `test_fixtures.py`.
+  - Esito: 9 passed, 1 xfailed (bug F1-16). `tests/__init__.py` spostato in `backend/tests/`.
+  - Nota: Docker non disponibile sulla macchina di sviluppo → scelto `pgserver` invece di `testcontainers`.
 - [ ] **F2-02 — Rimuovere i residui di test Emergent**
   - Eliminare `backend_test.py`, `backend_test_results.json`, `test_result.md`, `test_reports/` (controllare con `git log` che non servano; sono generati dalla piattaforma Emergent).
 - [ ] **F2-03 — Test macchina a stati sessioni** (`check_and_close_session`): tutti hanno risposto e votato → CLOSED; pareggio → TIE_BREAK + notifica admin; deadline scaduta → pending auto-declinati; force-close admin; cancel creatore vs admin vs membro.
@@ -339,3 +351,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | Data | Task | Stato | Branch | Note |
 |---|---|---|---|---|
 | 2026-11-22 | — | creato | `docs/plan-improvement-plan` | Piano creato dopo l'ispezione iniziale. Prossimo task: F2-01 |
+| 2026-11-22 | F2-01 | fatto | `test/F2-01-pytest-infra` | 9 passed, 1 xfailed. Scoperto bug F1-16 (ON CONFLICT vs indice parziale), aggiunto al piano. Prossimo task: F2-02 |
