@@ -209,7 +209,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: il repository restituisce `bool` (`result.rowcount > 0`); aggiornare l'abstraction; router 404 se `False`. `notification_id: uuid.UUID`.
   - Test: notifica propria → 200 e `read=True`; notifica altrui → 404.
 
-- [ ] **F1-07 — Toggle visibilità libreria usa `game_id` come `user_id`**
+- [x] **F1-07 — Toggle visibilità libreria usa `game_id` come `user_id`**
+  - **Fatto:** router usa `current_user.id`, `game_id` UUID (422), 404 se il gioco non è nella libreria (repository `set_visibility` → `bool`, con row lock). `GET /library` ora espone `is_visible` per ogni gioco (`LibraryGameResponse`, campo additivo) così la UI potrà mostrarlo. Endpoint mantenuto (Q2: collegarlo alla UI in F5-14). Test: `tests/test_library.py` (6; tutti falliscono sul codice precedente), incluso l'effetto su `available-games`.
   - File: `backend/app/api/library_router.py` (~r. 301)
   - Fix: `current_user_id = current_user.id`.
   - Test: toggle → `is_visible` cambia per l'utente corrente.
@@ -284,6 +285,7 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Eliminati `backend_test.py` (interamente commentato, puntava a un URL preview Emergent), `backend_test_results.json`, `test_result.md`, `test_reports/iteration_1.json`. Nessun riferimento da CI/script; recuperabili dalla history git (ultimo commit che li contiene: `4f940a5`).
 - [ ] **F2-03 — Test macchina a stati sessioni** (`check_and_close_session`): tutti hanno risposto e votato → CLOSED; pareggio → TIE_BREAK + notifica admin; deadline scaduta → pending auto-declinati; force-close admin; cancel creatore vs admin vs membro.
 - [ ] **F2-04 — Test autorizzazioni**: tabella endpoint × ruolo (estraneo, membro, admin) per playgroups e gamesessions.
+- [ ] **F2-07 — Velocità suite**: con 62 test la suite impiega ~2 min, dominati da `bcrypt` (`hash_password`/`verify_password`) in ogni `make_user`. Opzioni: fixture session-scoped che monkeypatcha `bcrypt.gensalt` a `rounds=4` nei test; oppure `make_user` che crea l'utente via repository (con hash pre-calcolato) invece del flusso HTTP completo, lasciando il flusso completo solo in `test_auth.py`.
 - [ ] **F2-05 — Pulizia `requirements.txt`**
   - Spostare in dev: `black`, `flake8`, `isort`, `mypy`, `pytest`, `pycodestyle`, `pyflakes`.
   - Rimuovere se non importati (verificare con grep): `litellm`, `openai`, `huggingface_hub`, `hf-xet`, `tiktoken`, `tokenizers`, `s5cmd`, `jq`, `google-api-python-client`, `google-auth-httplib2`, `fsspec`, `Jinja2`, `boto`-like ecc.
@@ -379,6 +381,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 - [ ] **F5-10 — Unificare lo storage dell'autenticazione**: decidere tra cookie HttpOnly ovunque sul web e bearer solo su mobile (**decisione utente**).
 - [ ] **F5-12 — Inviti a gruppi persi dopo "segna tutte come lette"**: i pulsanti accetta/rifiuta compaiono solo nel dropdown delle notifiche non lette (`Layout.js`); dopo "mark all read" l'invito non è più raggiungibile. Mostrare gli inviti con `data.invite_response == null` (anche se letti) nel dropdown e in `NotificationsHistoryPage.js`, con lo stato della risposta per quelli già risposti. Mostrare all'utente gli errori 404/409 di `invite-response` (oggi solo `console.error`).
 - [ ] **F5-13 — Colore di gruppo sovrascritto da quello globale**: `PlayGroupDetailPage.js`, `CreateSessionPage.js` fanno `{ ...member, ...userProfile }`, quindi `preferred_color` globale dell'utente sostituisce quello scelto per il gruppo (`members[].preferred_color`). Invertire la precedenza (colore di gruppo, fallback globale — come fa già il backend in `available-games`).
+- [ ] **F5-14 — Toggle "nascondi dalle sessioni" in `LibraryPage.js`**: usare `PATCH /library/{game_id}/visibility?visible=` e il campo `is_visible` di `GET /library` (spiegare in UI che un gioco nascosto non viene proposto nella creazione delle sessioni).
 - [ ] **F5-11 — Test frontend minimi**: React Testing Library su AuthContext e sul wizard di creazione sessione.
 
 ---
@@ -398,7 +401,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 | ID | Domanda | Default proposto |
 |---|---|---|
 | Q1 | ~~Un partecipante `PENDING` può votare (accettando implicitamente)?~~ | **Chiusa (F1-03):** no, 403 — l'UI già lo impedisce |
-| Q2 | L'endpoint visibilità libreria va collegato alla UI o rimosso? | Collegare |
+| Q2 | ~~L'endpoint visibilità libreria va collegato alla UI o rimosso?~~ | **Chiusa (F1-07):** corretto e mantenuto; UI in F5-14 |
 | Q3 | Autenticazione web: solo cookie HttpOnly? | Sì (F5-10) |
 | Q4 | In produzione c'è nginx davanti? Quale configurazione? | Da documentare in D4 |
 | Q5 | Lingua della UI: solo inglese o anche italiano? | Valutare in F6-04 |
@@ -424,3 +427,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-04 | fatto | `fix/F1-04-public-user-profile` | 47 passed. Aggiunti F5-13 e Q6. AZIONE UTENTE (opzionale): rotazione `calendar_token` — fatto: non eseguita per decisione utente (app chiusa, nessun indizio di esfiltrazione). Prossimo task: F1-05 |
 | 2026-11-22 | F1-05 | fatto | `fix/F1-05-cancel-notification-recipients` | 50 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-06 |
 | 2026-11-22 | F1-06 | fatto | `fix/F1-06-mark-notification-read` | 56 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-07 |
+| 2026-11-22 | F1-07 | fatto | `fix/F1-07-library-visibility-user` | 62 passed. Nessuna azione richiesta su DB o server. Q2 chiusa; aggiunti F5-14 (UI) e F2-07 (velocità suite). Prossimo task: F1-08 |
