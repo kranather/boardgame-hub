@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from app.helpers.helper_user_service import get_current_user
 from app.helpers import google_calendar_service
 
+from app.models.boardgame import AvailableGamesResponse
 from app.models.gamesession import (
     AddDateOptionRequest,
     AddGameOptionRequest,
@@ -974,7 +975,7 @@ async def force_close_session(
 
 
 # ==================== AVAILABLE GAMES FOR SESSION ====================
-@gamesessions_router.get("/available-games/{group_id}")
+@gamesessions_router.get("/available-games/{group_id}", response_model=AvailableGamesResponse)
 async def get_available_games(
     group_id: uuid.UUID,
     source: Literal["creator", "group"] = "group",
@@ -989,6 +990,9 @@ async def get_available_games(
     playgroup = await playgroups_repo.get_by_id(group_id)
     if not playgroup:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
+    # Members only: the response reveals members' libraries and nicknames.
+    if not any(m.user_id == current_user.id for m in playgroup.members):
+        raise HTTPException(status_code=403, detail="Not a member of this group")
 
     group_size = len(playgroup.members)
 
@@ -1006,7 +1010,8 @@ async def get_available_games(
                 game_ownership.setdefault(g.boardgame_id, []).append(lib.user_id)
 
     if not game_ownership:
-        return []
+        # Same shape as the non-empty case: the frontend reads `.games`.
+        return AvailableGamesResponse(group_size=group_size, games=[])
 
     boardgame_filter = BoardGameFilter(game_ids=list(game_ownership.keys()))
     games = await boardgames_repo.find_all(boardgame_filter, 500)
@@ -1051,4 +1056,4 @@ async def get_available_games(
         key=lambda x: (x["incompatible"], not x["is_best"], x["canonical_name"])
     )
 
-    return {"group_size": group_size, "games": result}
+    return AvailableGamesResponse(group_size=group_size, games=result)
