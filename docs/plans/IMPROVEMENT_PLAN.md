@@ -191,7 +191,7 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - **Fatto:** `PublicUserResponse` (id, nickname, avatar_url, preferred_color: gli unici campi usati dal frontend); visibile solo se caller e target condividono almeno un gruppo (`PlaygroupRepository.users_share_a_group`, una query con doppio `@>`), sé stessi inclusi; 404 indistinguibile per utenti estranei o inesistenti; `user_id` UUID (422). `/auth/me` invariato.
   - Effetto collaterale accettato: partecipanti di una sessione che hanno lasciato il gruppo appaiono come "Unknown" (fallback già presente nel frontend) → risolto strutturalmente da F4-08.
   - Test: `tests/test_users.py` (7; 6 falliscono sul codice precedente).
-  - Azione utente opzionale: rotazione dei `calendar_token` esistenti (vedi registro).
+  - Rotazione dei `calendar_token` esistenti valutata e non eseguita (decisione utente: app chiusa, rischio trascurabile).
   - File: `backend/app/api/users_router.py` (~r. 100-111), `backend/app/models/user.py`
   - Fix: creare `PublicUserResponse` (id, nickname, avatar_url, preferred_color); usarlo in questo endpoint; restituire dati solo se l'utente richiedente condivide almeno un gruppo con il target (altrimenti 404). `path user_id: uuid.UUID`.
   - Frontend: verificare che `CreateSessionPage`, `GameSessionDetailPage`, `PlayGroupDetailPage` usino solo i campi pubblici.
@@ -419,4 +419,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | — | protocollo | `fix/F1-02-invite-response-authorization` | Aggiunta sezione "Azioni a carico dell'utente" (blocco ⚠️ AZIONE RICHIESTA) |
 | 2026-11-22 | F1-02 | fatto | `fix/F1-02-invite-response-authorization` | 28 passed. Nessuna azione richiesta su DB o server. Aggiunti F1-17 (timestamp default) e F5-12 (UX inviti). Prossimo task: F1-03 |
 | 2026-11-22 | F1-03 | fatto | `fix/F1-03-vote-validation` | 40 passed. Nessuna azione richiesta su DB o server. Q1 chiusa. Prossimo task: F1-04 |
-| 2026-11-22 | F1-04 | fatto | `fix/F1-04-public-user-profile` | 47 passed. Aggiunti F5-13 e Q6. AZIONE UTENTE (opzionale, dopo il deploy): rotazione `calendar_token` — in attesa di decisione. Prossimo task: F1-05 |
+| 2026-11-22 | F1-04 | fatto | `fix/F1-04-public-user-profile` | 47 passed. Aggiunti F5-13 e Q6. AZIONE UTENTE (opzionale): rotazione `calendar_token` — fatto: non eseguita per decisione utente (app chiusa, nessun indizio di esfiltrazione). Prossimo task: F1-05 |
