@@ -233,7 +233,8 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: normalizzare `email.strip().lower()` in scrittura e lettura; lookup con `func.lower(UserTable.email)`. Migrazione Alembic: lowercase delle email esistenti (verificare prima collisioni con una query; se ci sono → `[!]` e chiedere all'utente) + indice unico su `lower(email)`.
   - Test: registra `Mario@X.com`, login con `mario@x.com` ok; registrazione `MARIO@x.com` → 400.
 
-- [ ] **F1-10 — Merge metadati giochi perde la nuova fonte**
+- [x] **F1-10 — Merge metadati giochi perde la nuova fonte**
+  - **Fatto:** `merge_game_metadata` assegna una nuova lista (`altre fonti + nuova`): il campo risulta in `model_fields_set` e viene salvato; nessuna mutazione dell'oggetto `existing_game` in input. Nessuna riparazione dati necessaria: le fonti sono informative (`/boardgames/{id}/sources`) e il prossimo import/inserimento le aggiunge. Test: `tests/test_game_metadata_merge.py` (4; 3 falliscono sul codice precedente, 1 di non regressione).
   - File: `backend/app/helpers/helper_game_service.py` `merge_game_metadata` (~r. 69-87)
   - Problema: `update.metadata_sources.append(...)` non entra in `model_fields_set`, quindi il repository lo ignora; inoltre, se salvato, sostituirebbe la lista con la sola nuova fonte.
   - Fix: `update.metadata_sources = [*existing_sources, new_metadata]` (assegnazione esplicita).
@@ -440,3 +441,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-08 | fatto | `fix/F1-08-available-games-membership` | 67 passed. Nessuna azione richiesta su DB o server. Bug critici backend (F1-01…F1-08, F1-16) completati. Prossimo task: F1-17 |
 | 2026-11-22 | F1-17 | fatto | `fix/F1-17-default-timestamps` | 71 passed. Nessuna azione richiesta su DB o server. Rimossi import da `litellm` (prerequisito per F2-05). Prossimo task: F1-09 |
 | 2026-11-22 | F1-09 | fatto | `fix/F1-09-email-case-insensitive` | 77 passed. Nuova migrazione `0a1b2c3d4e5f`. AZIONE UTENTE: pre-check duplicati email su `dev` e `test` — fatto: 0 righe su entrambi. AZIONE UTENTE: `alembic upgrade head` su `dev` dal PC — fatto: f7a8b9c0d1e2 → 0a1b2c3d4e5f. DB `test`: migrato dalla pipeline Drone al prossimo deploy. Prossimo task: F1-10 |
+| 2026-11-22 | F1-10 | fatto | `fix/F1-10-metadata-source-merge` | 81 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-11 |
