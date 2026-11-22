@@ -240,7 +240,11 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: `update.metadata_sources = [*existing_sources, new_metadata]` (assegnazione esplicita).
   - Test unitario: gioco con fonte MANUAL + merge BGG → entrambe le fonti presenti.
 
-- [ ] **F1-11 — Deduplica giochi per nome unisce giochi diversi e non scala**
+- [x] **F1-11 — Deduplica giochi per nome unisce giochi diversi e non scala**
+  - **Fatto:** nuove regole in `find_matching_game` — stesso `bgg_id` = stesso gioco; con `bgg_id` il match per nome considera solo giochi **senza** `bgg_id` (manuali); anni noti e diversi → giochi diversi; più candidati → nessun merge (nome ambiguo). Il confronto copre **tutto** il catalogo tramite `BoardgamesRepository.list_name_entries()` (proiezione leggera id/nome/bgg_id/anno, nessun limite) invece di `get_all(1000)`. Chiamanti passano `year_released`; `boardgames_repo` ora keyword-only.
+  - Scelta: `normalize_game_name` invariata (serve a far combaciare "Carcassonne" manuale con "Carcassonne 2nd Edition"); le edizioni con bgg_id diversi restano protette dalla regola 2.
+  - Limite noto: costo O(N) per ogni gioco importato (una query leggera) → indice in F4-05.
+  - Test: `tests/test_game_dedup.py` (7; 6 falliscono sul codice precedente), incluso catalogo da 1001 giochi.
   - File: `helper_game_service.find_matching_game`, repository boardgames
   - Fix: se `bgg_id` è fornito e non trovato, fare match per nome **solo** con giochi senza `bgg_id`; sostituire `get_all(1000)` + loop Python con una query mirata (prima: filtro `ilike` sul nome grezzo + confronto normalizzato sui candidati; in F4-05 colonna `normalized_name` indicizzata).
   - Test: due giochi "Dune" con `bgg_id` diversi → due record distinti.
@@ -343,7 +347,7 @@ Path di destinazione: `docs/`. Lingua: italiano (coerente con i documenti esiste
 - [ ] **F4-02 — Lock sulle mutazioni JSONB**: `select(...).with_for_update()` nei metodi read-modify-write (playgroups, gamesessions) per evitare lost update concorrenti. (Si risolve strutturalmente con F6-01.)
 - [ ] **F4-03 — `GameSessionService`**: estrarre da `gamesessions_router.py` tally, close, tie-break, notifiche e calendar reconcile in `app/services/game_session_service.py`; lo scheduler dipende dal service, non dal router.
 - [ ] **F4-04 — CSRF**: per le richieste autenticate via cookie richiedere un header custom (es. `X-Requested-With`) o un double-submit token; valutare `SameSite=Lax` con dominio condiviso.
-- [ ] **F4-05 — Deduplica giochi via DB**: colonna `normalized_name` indicizzata (migrazione + backfill), lookup SQL.
+- [ ] **F4-05 — Deduplica giochi via DB**: colonna `normalized_name` indicizzata (migrazione + backfill con la stessa `normalize_game_name`), lookup SQL al posto della scansione di `list_name_entries()` introdotta in F1-11 (stesse regole di candidatura).
 - [ ] **F4-06 — Job import BGG persistiti**: tabella `import_jobs` (o riuso notifiche) al posto di `_import_jobs` in memoria; conservare il riferimento al task; rimuovere l'endpoint sincrono legacy `POST /bgg/import-collection` se il frontend non lo usa (verificare).
 - [ ] **F4-07 — Email asincrone**: `await asyncio.to_thread(resend.Emails.send, ...)` o BackgroundTasks.
 - [ ] **F4-08 — DTO arricchiti, niente N+1**: nelle risposte di gruppo e sessione includere `nickname`/`avatar`/`color` dei membri (una query `get_by_ids`); stessa ottimizzazione per `available-games` e il feed ICS.
@@ -373,7 +377,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 - [ ] **F4-18 — Colonna legacy `gamesessions.date_options`**: scritta da `postgres_gamesessions_repository.create` ma mai letta (si usa `date_poll`). Verificare che sia vuota/ridondante sui server, rimuovere scrittura, ORM e colonna.
 - Nota per **F1-12**: `email_verification_tokens.email` è UNIQUE → il resend deve sostituire il token esistente (delete + insert o upsert), non aggiungerne un secondo. *(Verificato in F1-09: `save_token` lo fa già.)*
 
-- [ ] **F4-13 — Pulizie minori**: `ORDER BY` in `find_all` (sessioni per data, notifiche già ok); escape di `%`/`_` negli `ilike`; `NewUserDb.created_at` con `default_factory`; import e codice commentato in `server.py`; default `GOOGLE_REDIRECT_URI` sulla porta 8001; `get_by_invite_code` resiliente a duplicati.
+- [ ] **F4-13 — Pulizie minori**: `ORDER BY` in `find_all` (sessioni per data, notifiche già ok); escape di `%`/`_` negli `ilike`; `NewUserDb.created_at` con `default_factory`; import e codice commentato in `server.py`; default `GOOGLE_REDIRECT_URI` sulla porta 8001; `get_by_invite_code` resiliente a duplicati; `boardgames.genres`/`categories` sono nullable senza default DB (l'ORM scrive `[]`, ma una riga con NULL farebbe fallire `BoardGameDb`): `server_default '{}'` + backfill, oppure validator che converte `None` → `[]`.
 
 ---
 
@@ -442,3 +446,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-17 | fatto | `fix/F1-17-default-timestamps` | 71 passed. Nessuna azione richiesta su DB o server. Rimossi import da `litellm` (prerequisito per F2-05). Prossimo task: F1-09 |
 | 2026-11-22 | F1-09 | fatto | `fix/F1-09-email-case-insensitive` | 77 passed. Nuova migrazione `0a1b2c3d4e5f`. AZIONE UTENTE: pre-check duplicati email su `dev` e `test` — fatto: 0 righe su entrambi. AZIONE UTENTE: `alembic upgrade head` su `dev` dal PC — fatto: f7a8b9c0d1e2 → 0a1b2c3d4e5f. DB `test`: migrato dalla pipeline Drone al prossimo deploy. Prossimo task: F1-10 |
 | 2026-11-22 | F1-10 | fatto | `fix/F1-10-metadata-source-merge` | 81 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-11 |
+| 2026-11-22 | F1-11 | fatto | `fix/F1-11-game-dedup` | 88 passed. Nessuna azione richiesta su DB o server (opzionale: query di verifica giochi già fusi, vedi messaggio). Prossimo task: F1-12 |
