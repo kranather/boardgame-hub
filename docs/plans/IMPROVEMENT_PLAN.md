@@ -257,7 +257,10 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - `promote_member`: 404 se il target non è membro (oggi è un `ValueError` → 500).
   - `respond_to_session`: 409 se la sessione è `CLOSED`/`CANCELLED`; non permettere il ritorno a `pending`.
 
-- [ ] **F1-17 — Timestamp di default valutati all'import** *(scoperto in F1-02)*
+- [x] **F1-17 — Timestamp di default valutati all'import** *(scoperto in F1-02)*
+  - **Fatto:** 6 occorrenze → `Field(default_factory=now_iso)`: `NewBoardGameDb`, `GameSessionCreateDb`, `NewNotificationDb`, `NewPlayGroupDb`, `UserLibraryGameDb.added_at`, `NewUserDb`. Impatto reale solo dove il chiamante non passa il timestamp (notifiche di `direct_invite`); gli altri erano difesi dai chiamanti.
+  - **Scoperto e corretto:** `boardgame_repo.py` e `user_libraries_repo.py` importavano `BaseModel`/`Enum`/`ConfigDict` **da `litellm`** (che li ri-esporta) → sostituiti con `pydantic`/`enum` (stessi oggetti, verificato). Ora il backend si importa anche senza `litellm`, `openai`, `huggingface_hub`, `tiktoken`, `tokenizers` (verificato bloccandoli).
+  - Test: `tests/test_default_timestamps.py` (4; tutti falliscono sul codice precedente).
   - Problema: `created_at: datetime = now_iso()` nei modelli Pydantic viene calcolato **una volta all'avvio del processo**. Ogni notifica creata senza `created_at` esplicito (es. `direct_invite` in `playgroups_router.py`) ha come data l'avvio del backend → ordine e orari errati nell'UI.
   - File: `app/repositories/models/notification_repo.py` (`NewNotificationDb`), `user_repo.py` (`NewUserDb`), `boardgame_repo.py` (`NewBoardGameDb`); cercare altri casi con `grep -rn "= now_iso()" app/`.
   - Fix: `Field(default_factory=now_iso)`.
@@ -288,6 +291,7 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
 - [ ] **F2-04 — Test autorizzazioni**: tabella endpoint × ruolo (estraneo, membro, admin) per playgroups e gamesessions.
 - [ ] **F2-07 — Velocità suite**: con 62 test la suite impiega ~2 min, dominati da `bcrypt` (`hash_password`/`verify_password`) in ogni `make_user`. Opzioni: fixture session-scoped che monkeypatcha `bcrypt.gensalt` a `rounds=4` nei test; oppure `make_user` che crea l'utente via repository (con hash pre-calcolato) invece del flusso HTTP completo, lasciando il flusso completo solo in `test_auth.py`.
 - [ ] **F2-05 — Pulizia `requirements.txt`**
+  - ⚠️ Prima di rimuovere un pacchetto verificare **anche gli import indiretti**: fino a F1-17 `pydantic.BaseModel` veniva importato da `litellm`. Verifica consigliata: importare `server` con `sys.modules[<pkg>] = None` per ogni pacchetto candidato, poi `pytest`.
   - Spostare in dev: `black`, `flake8`, `isort`, `mypy`, `pytest`, `pycodestyle`, `pyflakes`.
   - Rimuovere se non importati (verificare con grep): `litellm`, `openai`, `huggingface_hub`, `hf-xet`, `tiktoken`, `tokenizers`, `s5cmd`, `jq`, `google-api-python-client`, `google-auth-httplib2`, `fsspec`, `Jinja2`, `boto`-like ecc.
   - Verifica: `pip install -r requirements.txt` in venv pulito + `pytest` verde + avvio uvicorn.
@@ -430,3 +434,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | F1-06 | fatto | `fix/F1-06-mark-notification-read` | 56 passed. Nessuna azione richiesta su DB o server. Prossimo task: F1-07 |
 | 2026-11-22 | F1-07 | fatto | `fix/F1-07-library-visibility-user` | 62 passed. Nessuna azione richiesta su DB o server. Q2 chiusa; aggiunti F5-14 (UI) e F2-07 (velocità suite). Prossimo task: F1-08 |
 | 2026-11-22 | F1-08 | fatto | `fix/F1-08-available-games-membership` | 67 passed. Nessuna azione richiesta su DB o server. Bug critici backend (F1-01…F1-08, F1-16) completati. Prossimo task: F1-17 |
+| 2026-11-22 | F1-17 | fatto | `fix/F1-17-default-timestamps` | 71 passed. Nessuna azione richiesta su DB o server. Rimossi import da `litellm` (prerequisito per F2-05). Prossimo task: F1-09 |
