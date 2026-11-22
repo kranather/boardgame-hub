@@ -187,7 +187,11 @@ Ogni task: fix + test di regressione in `backend/tests/` (o nota di verifica man
   - Fix: richiedere partecipante con stato `ACCEPTED` (decidere se `PENDING` vota implicitamente accettando: **default = 403 se non ACCEPTED**); deduplicare `option_ids`; 400 se un id non appartiene al poll; validare che le chiavi di `expansion_votes` siano opzioni votate.
   - Test: non partecipante → 403; `[A, A, A]` → un solo voto; opzione inesistente → 400 (non 500).
 
-- [ ] **F1-04 — `GET /users/{id}` espone email e `calendar_token` di chiunque**
+- [x] **F1-04 — `GET /users/{id}` espone email e `calendar_token` di chiunque**
+  - **Fatto:** `PublicUserResponse` (id, nickname, avatar_url, preferred_color: gli unici campi usati dal frontend); visibile solo se caller e target condividono almeno un gruppo (`PlaygroupRepository.users_share_a_group`, una query con doppio `@>`), sé stessi inclusi; 404 indistinguibile per utenti estranei o inesistenti; `user_id` UUID (422). `/auth/me` invariato.
+  - Effetto collaterale accettato: partecipanti di una sessione che hanno lasciato il gruppo appaiono come "Unknown" (fallback già presente nel frontend) → risolto strutturalmente da F4-08.
+  - Test: `tests/test_users.py` (7; 6 falliscono sul codice precedente).
+  - Azione utente opzionale: rotazione dei `calendar_token` esistenti (vedi registro).
   - File: `backend/app/api/users_router.py` (~r. 100-111), `backend/app/models/user.py`
   - Fix: creare `PublicUserResponse` (id, nickname, avatar_url, preferred_color); usarlo in questo endpoint; restituire dati solo se l'utente richiedente condivide almeno un gruppo con il target (altrimenti 404). `path user_id: uuid.UUID`.
   - Frontend: verificare che `CreateSessionPage`, `GameSessionDetailPage`, `PlayGroupDetailPage` usino solo i campi pubblici.
@@ -372,6 +376,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 - [ ] **F5-09 — Rimuovere i componenti shadcn inutilizzati** (verificare gli import con grep prima di cancellare).
 - [ ] **F5-10 — Unificare lo storage dell'autenticazione**: decidere tra cookie HttpOnly ovunque sul web e bearer solo su mobile (**decisione utente**).
 - [ ] **F5-12 — Inviti a gruppi persi dopo "segna tutte come lette"**: i pulsanti accetta/rifiuta compaiono solo nel dropdown delle notifiche non lette (`Layout.js`); dopo "mark all read" l'invito non è più raggiungibile. Mostrare gli inviti con `data.invite_response == null` (anche se letti) nel dropdown e in `NotificationsHistoryPage.js`, con lo stato della risposta per quelli già risposti. Mostrare all'utente gli errori 404/409 di `invite-response` (oggi solo `console.error`).
+- [ ] **F5-13 — Colore di gruppo sovrascritto da quello globale**: `PlayGroupDetailPage.js`, `CreateSessionPage.js` fanno `{ ...member, ...userProfile }`, quindi `preferred_color` globale dell'utente sostituisce quello scelto per il gruppo (`members[].preferred_color`). Invertire la precedenza (colore di gruppo, fallback globale — come fa già il backend in `available-games`).
 - [ ] **F5-11 — Test frontend minimi**: React Testing Library su AuthContext e sul wizard di creazione sessione.
 
 ---
@@ -395,6 +400,7 @@ Ogni task = una migrazione Alembic + `alembic check` pulito + test. Eseguire pri
 | Q3 | Autenticazione web: solo cookie HttpOnly? | Sì (F5-10) |
 | Q4 | In produzione c'è nginx davanti? Quale configurazione? | Da documentare in D4 |
 | Q5 | Lingua della UI: solo inglese o anche italiano? | Valutare in F6-04 |
+| Q6 | La registrazione è disattivata solo nel frontend (`REACT_APP_ENABLE_REGISTRATION=false` in Drone) ma `POST /api/auth/register` resta aperto: va bloccato anche nel backend (es. `REGISTRATION_ENABLED` / invite-only)? | Sì, flag backend con default chiuso in produzione |
 
 ---
 
@@ -413,3 +419,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-22 | — | protocollo | `fix/F1-02-invite-response-authorization` | Aggiunta sezione "Azioni a carico dell'utente" (blocco ⚠️ AZIONE RICHIESTA) |
 | 2026-11-22 | F1-02 | fatto | `fix/F1-02-invite-response-authorization` | 28 passed. Nessuna azione richiesta su DB o server. Aggiunti F1-17 (timestamp default) e F5-12 (UX inviti). Prossimo task: F1-03 |
 | 2026-11-22 | F1-03 | fatto | `fix/F1-03-vote-validation` | 40 passed. Nessuna azione richiesta su DB o server. Q1 chiusa. Prossimo task: F1-04 |
+| 2026-11-22 | F1-04 | fatto | `fix/F1-04-public-user-profile` | 47 passed. Aggiunti F5-13 e Q6. AZIONE UTENTE (opzionale, dopo il deploy): rotazione `calendar_token` — in attesa di decisione. Prossimo task: F1-05 |
