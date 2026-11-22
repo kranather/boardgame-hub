@@ -206,15 +206,14 @@ async def join_playgroup(
 
 @playgroups_router.delete("/{group_id}/members/{user_id}")
 async def remove_member(
-    group_id: str,
-    user_id: str,
+    group_id: uuid.UUID,
+    user_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    playgroup_id = uuid.UUID(group_id)
     current_user_id = current_user.id
 
-    playgroup = await playgroups_repo.get_by_id(playgroup_id)
+    playgroup = await playgroups_repo.get_by_id(group_id)
     if not playgroup:
         raise HTTPException(status_code=404, detail="PlayGroup not found")
 
@@ -224,10 +223,15 @@ async def remove_member(
     if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
         raise HTTPException(status_code=403, detail="Only admins can remove members")
 
+    # Admins leave through POST /{group_id}/leave, which enforces the
+    # "last admin" guard.
     if user_id == current_user_id:
         raise HTTPException(status_code=400, detail="Cannot remove yourself")
 
-    await playgroups_repo.remove_playgroups_member(playgroup_id, current_user_id)
+    if not any(m.user_id == user_id for m in playgroup.members):
+        raise HTTPException(status_code=404, detail="User is not a member of this group")
+
+    await playgroups_repo.remove_playgroups_member(group_id, user_id)
     return {"message": "Member removed"}
 
 
