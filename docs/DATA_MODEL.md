@@ -131,7 +131,7 @@ erDiagram
 | `date_poll`, `game_poll` | jsonb object | sì | Presenti solo se la selezione è `POLL` |
 | `date_options` | jsonb array | sì | **Legacy**: scritta alla creazione, mai letta (si usa `date_poll`); rimozione in F4-18 |
 
-Gli stati e le regole di chiusura sono descritti in `GAME_SESSIONS.md` (D3).
+Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SESSIONS.md).
 
 ### `boardgames`
 
