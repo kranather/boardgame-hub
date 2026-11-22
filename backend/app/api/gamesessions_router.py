@@ -286,6 +286,8 @@ async def check_and_close_session(
       (b) the deadline has passed (pending participants are auto-declined
           and unvoted-but-accepted participants are treated as abstentions).
 
+    If the gate is satisfied but nobody accepted, the session is CANCELLED.
+
     When a tie is detected on any poll, the session moves to TIE_BREAK and
     admins are notified so they can force-close with an explicit pick.
     """
@@ -314,6 +316,11 @@ async def check_and_close_session(
         if p.status == GameSessionParticipantState.ACCEPTED
     ]
     if not accepted_users:
+        # Nobody is going to play: everyone declined (creator included) or the
+        # pending invitees were just auto-declined at the deadline. Leaving it in
+        # VOTING kept it open forever and the scheduler re-picked it on every
+        # tick (F1-18). No notification: every participant has declined.
+        await gamesessions_repo.cancel_session(session_id)
         return
 
     if not deadline_fired:
