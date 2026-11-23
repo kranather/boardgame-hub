@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy import func, select
 
-from app.db import get_db_session
+from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.helper_service import normalize_email
 from app.orm_models.user import UserTable
 from app.repositories.abstractions.user_repository import UserRepository
@@ -14,19 +14,19 @@ def _orm_to_pydantic(row: UserTable) -> UserDb:
     return UserDb.model_validate(row, from_attributes=True)
 
 
-class PostgresUserRepository(UserRepository):
+class PostgresUserRepository(PostgresRepository, UserRepository):
 
     # ------------------------------------------------------------------
     # Read
     # ------------------------------------------------------------------
 
     async def get_by_id(self, user_id: uuid.UUID) -> UserDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(UserTable, user_id)
         return _orm_to_pydantic(row) if row else None
 
     async def get_by_email(self, user_email: str) -> UserDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(UserTable).where(func.lower(UserTable.email) == normalize_email(user_email))
             )
@@ -38,7 +38,7 @@ class PostgresUserRepository(UserRepository):
         # level (see ix_users_nickname_lower), so matching with lower() keeps
         # the app behaviour aligned with the uniqueness constraint and lets
         # users log in with any case variant of their nickname.
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(UserTable).where(
                     func.lower(UserTable.nickname) == user_nickname.lower()
@@ -52,7 +52,7 @@ class PostgresUserRepository(UserRepository):
     # ------------------------------------------------------------------
 
     async def create(self, user: NewUserDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = UserTable(
                 id=user.id,
                 email=normalize_email(user.email),
@@ -72,7 +72,7 @@ class PostgresUserRepository(UserRepository):
             session.add(row)
 
     async def update(self, user_id: uuid.UUID, update_data: UserUpdateDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(UserTable, user_id)
             if not row:
                 return
@@ -85,7 +85,7 @@ class PostgresUserRepository(UserRepository):
                 setattr(row, field, value)
 
     async def upsert_oauth_account(self, user_id: uuid.UUID, account: OAuthAccountSchemaDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(UserTable, user_id)
             if not row:
                 return
@@ -96,7 +96,7 @@ class PostgresUserRepository(UserRepository):
             row.oauth_accounts = current
 
     async def set_email_verified(self, user_email: str) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(UserTable).where(func.lower(UserTable.email) == normalize_email(user_email))
             )
@@ -106,7 +106,7 @@ class PostgresUserRepository(UserRepository):
             row.is_email_verified = True
 
     async def get_by_calendar_token(self, token: str) -> UserDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(UserTable).where(UserTable.calendar_token == token)
             )
@@ -114,7 +114,7 @@ class PostgresUserRepository(UserRepository):
         return _orm_to_pydantic(row) if row else None
 
     async def set_calendar_token(self, user_id: uuid.UUID, token: str) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(UserTable, user_id)
             if not row:
                 raise ValueError(f"User {user_id} not found")

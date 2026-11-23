@@ -21,7 +21,7 @@ most calendar apps handle the redirect transparently.
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
 from app.config import APP_URL
@@ -31,6 +31,10 @@ from app.dependencies import (
     get_playgroups_repository,
     get_user_repository,
 )
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
+from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.game_session_repo import (
     GameSessionFilter,
     GameSessionParticipantState,
@@ -117,15 +121,14 @@ def _build_vevent(
 @calendar_router.get("/feed.ics")
 async def get_user_calendar(
     token: str = Query(..., description="User calendar token"),
+    users_repo: UserRepository = Depends(get_user_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
 ):
-    users_repo = get_user_repository()
     user = await users_repo.get_by_calendar_token(token)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid calendar token")
-
-    playgroups_repo = get_playgroups_repository()
-    gamesessions_repo = get_gamesessions_repository()
-    boardgames_repo = get_boardgames_repository()
 
     groups = await playgroups_repo.get_user_playgroups(user.id, limit=_MAX_GROUPS)
 
