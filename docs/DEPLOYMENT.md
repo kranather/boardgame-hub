@@ -11,7 +11,7 @@ flowchart LR
     drone -->|alembic upgrade head| db[(PostgreSQL 192.168.1.106<br/>boardgame_hub_testing)]
     drone -->|pipeline react-cicd| fe[192.168.1.104<br/>boardgame-frontend.service :3000]
     drone -->|tag + release con APK| gh[GitHub Releases]
-    proxy[proxy / tunnel HTTPS<br/>fuori dal repository] --> be
+    proxy[Cloudflare Tunnel<br/>fuori dal repository] --> be
     proxy --> fe
     utenti((browser e app)) -->|api.kranather.eu<br/>boardgamehub.kranather.eu| proxy
 ```
@@ -21,7 +21,7 @@ flowchart LR
 | Backend | `192.168.1.104:/opt/boardgame-hub/backend/` | unit systemd `boardgame`, `uvicorn server:app` su `0.0.0.0:8001`, utente `boardgame` |
 | Frontend web | `192.168.1.104:/opt/boardgame-hub/frontend/` | unit systemd `boardgame-frontend`, `npx serve -s . -l 3000` |
 | Database | `192.168.1.106:5432`, DB `boardgame_hub_testing` | ruoli `boardgame_hub_app_testing` (applicazione) e `boardgame_hub_migrations_testing` (migrazioni) |
-| URL pubblici | `https://api.kranather.eu`, `https://boardgamehub.kranather.eu` | tramite il proxy descritto sotto |
+| URL pubblici | `https://api.kranather.eu`, `https://boardgamehub.kranather.eu` | tramite Cloudflare Tunnel, descritto sotto |
 
 L'unico ambiente distribuito da Drone si chiama **testing** (`ENVIRONMENT=testing`, `REACT_APP_ENV=testing`, APK `com.boardgame.hub.testing`). Non esiste ancora una pipeline di produzione.
 
@@ -90,12 +90,12 @@ Da configurare nelle impostazioni del repository su Drone. I valori non sono mai
 | `GITHUB_TOKEN_TESTING` | `bump-version`, `github-release` | token GitHub con scrittura sui contenuti del repository (push di commit e tag, creazione release e upload asset) |
 | `ANDROID_KEYSTORE_BASE64_TESTING`, `ANDROID_KEYSTORE_PASSWORD_TESTING`, `ANDROID_KEY_ALIAS_TESTING`, `ANDROID_KEY_PASSWORD_TESTING` | `build-apk` | firma dell'APK, vedi [`ANDROID.md`](ANDROID.md) |
 
-## Proxy HTTPS
+## Proxy HTTPS: Cloudflare Tunnel
 
-I servizi ascoltano in HTTP su `192.168.1.104` (`:8001` e `:3000`). I domini pubblici `api.kranather.eu` e `boardgamehub.kranather.eu` passano da un proxy/tunnel che termina TLS; **la sua configurazione non è nel repository** e non è nginx (decisione Q4). Qualunque sia, deve:
+I servizi ascoltano in HTTP su `192.168.1.104` (`:8001` e `:3000`). I domini pubblici `api.kranather.eu` e `boardgamehub.kranather.eu` passano da un **Cloudflare Tunnel** (decisione Q4): il certificato HTTPS lo gestisce Cloudflare e `cloudflared` apre la connessione verso Cloudflare dalla rete locale, quindi non servono porte aperte sul router. **La configurazione del tunnel (host pubblici e servizi di destinazione) non è nel repository**: sta nel pannello Cloudflare o nel file di configurazione di `cloudflared`. Il tunnel deve:
 
 - inoltrare `api.kranather.eu` → `192.168.1.104:8001` e `boardgamehub.kranather.eu` → `192.168.1.104:3000`;
-- servire tutto in HTTPS: fuori da `development` i cookie di autenticazione sono `Secure` e `SameSite=None` sul dominio `.kranather.eu` ([`AUTH.md`](AUTH.md)), e Google accetta solo il redirect `https://api.kranather.eu/api/auth/google/callback`;
+- esporre i due domini solo in HTTPS: fuori da `development` i cookie di autenticazione sono `Secure` e `SameSite=None` sul dominio `.kranather.eu` ([`AUTH.md`](AUTH.md)), e Google accetta solo il redirect `https://api.kranather.eu/api/auth/google/callback`;
 - far arrivare al frontend `https://boardgamehub.kranather.eu/.well-known/assetlinks.json`, necessario per gli App Link Android.
 
 Controllo rapido: `curl https://api.kranather.eu/api/health` deve rispondere `{"status":"healthy"}`.
