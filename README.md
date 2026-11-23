@@ -53,6 +53,9 @@ docs/       documentazione (indice in docs/README.md)
 ## Documentazione
 
 - [`docs/README.md`](docs/README.md) — indice dei documenti
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — branch, commit, test e stile
+- [`CLAUDE.md`](CLAUDE.md) — istruzioni per agenti AI
+- [`docs/PRD.md`](docs/PRD.md) — funzionalità, limiti noti, backlog
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architettura
 - [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) — modello dati
 - [`docs/GAME_SESSIONS.md`](docs/GAME_SESSIONS.md) — regole delle sessioni

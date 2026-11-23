@@ -1,0 +1,71 @@
+# CLAUDE.md
+
+Guida per agenti AI che lavorano su questo repository. Le persone trovano le stesse informazioni in [`README.md`](README.md) e [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Progetto
+
+BoardGame Hub: gruppi di gioco, sessioni con votazione di data e gioco, librerie condivise con import da BoardGameGeek, notifiche, Google Calendar e feed ICS. Web app più app Android.
+
+- `backend/`: FastAPI, SQLAlchemy 2 async (asyncpg), Alembic, APScheduler, PostgreSQL 15. Python 3.12.
+- `frontend/`: React 19 (Create React App + craco), shadcn/ui, Tailwind; Android con Capacitor 8.
+- `cicd/` e `.drone.yml`: pipeline Drone e script di deploy (systemd).
+- `docs/`: documentazione in italiano, derivata dal codice. Indice: [`docs/README.md`](docs/README.md).
+
+**La documentazione in `docs/archive/` è obsoleta** (parla di MongoDB e Docker): non usarla come fonte.
+
+## Piano di lavoro
+
+Il lavoro in corso è in [`docs/plans/IMPROVEMENT_PLAN.md`](docs/plans/IMPROVEMENT_PLAN.md). Leggi per prima la sezione "Protocollo di ripresa": dice da dove ripartire, come si chiamano i branch e cosa fare a fine task. In sintesi:
+
+- un task = un branch `<tipo>/<ID>-<descrizione>` creato da `development`;
+- a fine task: segna il task nel piano, aggiungi la riga al registro, fai il commit e **fermati**: il merge lo fa l'utente in locale;
+- mai `git push`, `git merge`, PR o modifiche dirette a `main` o `development`;
+- query, migrazioni, prove manuali o operazioni su DB e server le esegue l'utente: proponile in un blocco "⚠️ AZIONE RICHIESTA" (Dove / Quando / Cosa / Risultato atteso). Le query che modificano dati vanno marcate **MODIFICA** e precedute da un backup. Se non serve nulla, scrivi "Nessuna azione richiesta su DB o server.";
+- comandi da dare all'utente uno alla volta, non script `.ps1`;
+- con l'utente si parla in italiano.
+
+## Comandi
+
+Backend, da `backend/` (Windows: `.\venv\Scripts\python -m ...`):
+
+```
+python -m pip install -r requirements-dev.txt
+python -m ruff check .
+python -m mypy app
+python -m pytest                 # PostgreSQL incorporato (pgserver), nessun setup
+python -m alembic revision --autogenerate -m "..."
+python -m uvicorn server:app --reload --port 8001
+```
+
+Frontend, da `frontend/` (Git Bash per le variabili inline):
+
+```
+yarn install
+yarn start
+CI=true yarn test --watchAll=false
+CI=true yarn build               # come in Drone: ogni warning ESLint è un errore
+```
+
+## Architettura in breve
+
+- Router in `backend/app/api/` (HTTP, permessi) → helper e service in `app/helpers/`, `app/services/` → repository in `app/repositories/postgresqldb/` (SQL). I router non importano SQLAlchemy.
+- Ogni metodo di repository apre la propria sessione DB; i read-modify-write sulle colonne JSONB usano `FOR UPDATE`. Unit of Work per richiesta: F4-01.
+- Molte relazioni (membri, inviti, partecipanti, voti) sono **colonne JSONB**, non tabelle.
+- Gli enum sono salvati per **nome** maiuscolo (`status = 'VOTING'`), i valori dentro il JSONB sono minuscoli (`p->>'status' = 'accepted'`).
+- Lo scheduler delle scadenze (`app/services/deadline_scheduler.py`) gira dentro il processo uvicorn: un solo worker.
+- Frontend: route in `src/App.js`, autenticazione e client HTTP in `src/contexts/AuthContext.js`, logica testabile in `src/lib/`.
+
+Dettagli: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md), [`docs/GAME_SESSIONS.md`](docs/GAME_SESSIONS.md), [`docs/AUTH.md`](docs/AUTH.md).
+
+## Convenzioni
+
+- Conventional Commits in inglese, imposti da `.githooks/commit-msg`. Il prefisso di branch `ci/` non funziona (esiste un branch `ci`): usa `build/`.
+- Ogni correzione di bug ha un test che fallisce sul codice vecchio (`git stash push -- app/` per verificarlo).
+- Se cambi un modello ORM serve una migrazione: `tests/test_schema_drift.py` esegue `alembic check`.
+- Documentazione in italiano; quando cambi un comportamento, aggiorna il documento di `docs/` che lo descrive.
+
+## Dati sensibili
+
+- **Non leggere né committare i file `.env*`**: le regole di permesso li bloccano. I modelli si chiamano `backend/env.example` e `frontend/env.example`, senza punto iniziale.
+- Non chiedere mai segreti o password in chat; niente email o dati personali nei log o nei test.
+- I segreti di deploy sono solo in Drone ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).

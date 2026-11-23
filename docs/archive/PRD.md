@@ -1,5 +1,5 @@
 > **OBSOLETO — archiviato il 2026-11-23 (task D0).** Basato sulla prima versione del progetto (MongoDB, Docker Compose, Supervisor), non sul codice attuale (PostgreSQL, Drone, systemd).
-> PRD iniziale, nato dagli auto-commit dell'ambiente Emergent (ex `memory/PRD.md`). Il PRD aggiornato sarà `docs/PRD.md` (task D5).
+> PRD iniziale, nato dagli auto-commit dell'ambiente Emergent (ex `memory/PRD.md`). Il PRD aggiornato è [`docs/PRD.md`](../PRD.md).
 
 # BoardGame Hub - Product Requirements Document
 
