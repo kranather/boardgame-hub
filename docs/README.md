@@ -10,6 +10,9 @@ Indice dei documenti attuali. La documentazione completa è in corso di riscritt
 | [`AUTH.md`](AUTH.md) | Email/password, Google web e Android, riautorizzazione calendario, limiti | aggiornato (D3) |
 | [`INTEGRATIONS.md`](INTEGRATIONS.md) | BoardGameGeek, Google Calendar, feed ICS, email Resend | aggiornato (D3) |
 | [`API.md`](API.md) | Indice degli endpoint con i permessi (schemi su `/docs`) | aggiornato (D3) |
+| [`DEPLOYMENT.md`](DEPLOYMENT.md) | Pipeline Drone, server e servizi systemd, segreti, proxy HTTPS, ambiente "coll", problemi comuni | aggiornato (D4) |
+| [`ANDROID.md`](ANDROID.md) | Capacitor, Google Sign-In nativo, App Link, firma, build in CI e in locale | aggiornato (D4) |
+| [`RELEASE.md`](RELEASE.md) | Calcolo della versione, tag, release GitHub con APK | aggiornato (D4) |
 | [`LOCAL_SETUP.md`](LOCAL_SETUP.md) | Avvio di backend, database e frontend in locale; test; problemi comuni | aggiornato (D1) |
 | [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md) | Tutte le variabili d'ambiente di backend, frontend e test | aggiornato (D1) |
 | [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md) | Piano di miglioramento, protocollo di lavoro, registro avanzamento | aggiornato |

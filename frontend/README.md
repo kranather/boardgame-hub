@@ -54,4 +54,4 @@ I test Jest stanno accanto al codice (`*.test.js`).
 
 ## Deploy
 
-Gestito dalla pipeline Drone (`.drone.yml`, pipeline `react-cicd`): bump di versione, test, build, deploy dei file statici e APK. Dettagli in `docs/DEPLOYMENT.md` (in preparazione, task D4).
+Gestito dalla pipeline Drone (`.drone.yml`, pipeline `react-cicd`): bump di versione, test, build, deploy dei file statici e APK. Dettagli in [`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md), [`docs/ANDROID.md`](../docs/ANDROID.md) e [`docs/RELEASE.md`](../docs/RELEASE.md).

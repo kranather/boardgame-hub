@@ -60,8 +60,10 @@ docs/       documentazione (indice in docs/README.md)
 - [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — BGG, Google Calendar, ICS, email
 - [`docs/API.md`](docs/API.md) — endpoint e permessi
 - [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — setup locale
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — pipeline Drone, server, segreti
+- [`docs/ANDROID.md`](docs/ANDROID.md) — app Android (Capacitor, firma, App Link)
+- [`docs/RELEASE.md`](docs/RELEASE.md) — versioni e release
 - [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md) — tutte le variabili d'ambiente
 - [`docs/plans/IMPROVEMENT_PLAN.md`](docs/plans/IMPROVEMENT_PLAN.md) — piano di lavoro in corso e convenzioni (un task = un branch, Conventional Commits imposti da `.githooks/commit-msg`)
 - API: Swagger su `http://localhost:8001/docs` con il backend avviato
 
-Deploy, release e Android sono in preparazione (fase F3 del piano).

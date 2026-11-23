@@ -1,0 +1,129 @@
+# Deploy
+
+Come il codice arriva sui server. Tutto è derivato da `.drone.yml` e dagli script in `cicd/`; dove una parte vive fuori dal repository è detto esplicitamente.
+
+## Panoramica
+
+```mermaid
+flowchart LR
+    dev[branch development su GitHub] -->|build manuale 'custom'| drone[Drone]
+    drone -->|pipeline backend-ci| be[192.168.1.104<br/>boardgame.service :8001]
+    drone -->|alembic upgrade head| db[(PostgreSQL 192.168.1.106<br/>boardgame_hub_testing)]
+    drone -->|pipeline react-cicd| fe[192.168.1.104<br/>boardgame-frontend.service :3000]
+    drone -->|tag + release con APK| gh[GitHub Releases]
+    proxy[Cloudflare Tunnel<br/>fuori dal repository] --> be
+    proxy --> fe
+    utenti((browser e app)) -->|api.kranather.eu<br/>boardgamehub.kranather.eu| proxy
+```
+
+| Cosa | Dove | Come gira |
+|---|---|---|
+| Backend | `192.168.1.104:/opt/boardgame-hub/backend/` | unit systemd `boardgame`, `uvicorn server:app` su `0.0.0.0:8001`, utente `boardgame` |
+| Frontend web | `192.168.1.104:/opt/boardgame-hub/frontend/` | unit systemd `boardgame-frontend`, `npx serve -s . -l 3000` |
+| Database | `192.168.1.106:5432`, DB `boardgame_hub_testing` | ruoli `boardgame_hub_app_testing` (applicazione) e `boardgame_hub_migrations_testing` (migrazioni) |
+| URL pubblici | `https://api.kranather.eu`, `https://boardgamehub.kranather.eu` | tramite Cloudflare Tunnel, descritto sotto |
+
+L'unico ambiente distribuito da Drone si chiama **testing** (`ENVIRONMENT=testing`, `REACT_APP_ENV=testing`, APK `com.boardgame.hub.testing`). Non esiste ancora una pipeline di produzione.
+
+## Come si lancia
+
+Le due pipeline (`backend-ci` e `react-cicd`) partono **solo** con un evento `custom` sul branch `development`: un push non avvia nulla.
+
+1. Porta su GitHub quello che vuoi distribuire: `git push origin development`. Drone clona il repository remoto, non la tua copia locale.
+2. In Drone apri il repository e premi **New Build**.
+3. Branch: `development`. Parametri: nessuno (il filtro `target` nel trigger è commentato, quindi partono sempre entrambe le pipeline).
+4. Dopo il build `bump-version` ha aggiunto un commit `chore(release): vX.Y.Z` e un tag su `development`: fai `git pull` in locale prima di creare un nuovo branch.
+
+## Pipeline `backend-ci`
+
+Usa un servizio `postgres-test` (`postgres:15`, credenziali valide solo dentro la pipeline) per i test.
+
+| Step | Immagine | Cosa fa | Se fallisce |
+|---|---|---|---|
+| `backend-checks` | `python:3.12.3` | venv in `/tmp`, `requirements-dev.txt`, `ruff check .`, `mypy app`, attesa di `postgres-test`, `pytest -q` (incluso `alembic check` contro lo schema ORM, F2-06) | niente migrazioni, niente deploy |
+| `backend-ci` | `python:3.12.3` | venv, `requirements.txt`, `compileall -b -f .` (i `.pyc` stanno accanto ai sorgenti), copia in `/deploy` di tutti i `.pyc` e di `requirements.txt`, scrive un `.env` **solo locale allo step** con le due URL del DB, `alembic upgrade head` contro il DB testing | niente deploy |
+| `backend-cd` | `debian:12` | SSH su `192.168.1.104`, `rm -rf` e ricreazione della cartella, scrive `/deploy/.env` con la configurazione (sotto), `scp` di tutto, poi esegue `cicd/backend-cd.sh` sul server | — |
+
+Punti da sapere:
+
+- **Sul server vanno solo i `.pyc`**, compilati con Python 3.12: il Python del server (`python3`, usato per il venv) deve essere 3.12, altrimenti i `.pyc` non si caricano. Le migrazioni Alembic non vengono copiate: si applicano solo in CI.
+- Le migrazioni girano **prima** del deploy del codice e mentre la versione precedente è ancora attiva: una migrazione deve restare compatibile con il codice vecchio per qualche minuto.
+- La cartella viene cancellata prima della copia mentre il servizio è ancora acceso; lo stop avviene dentro `backend-cd.sh`. C'è quindi un breve disservizio a ogni deploy.
+- `backend-cd.sh` sul server: ferma `boardgame` se esiste, crea il venv e installa `requirements.txt` (serve accesso a internet dal server), crea la unit **solo se manca**, poi `start` ed `enable`. Una modifica alla unit nello script non viene applicata finché non cancelli a mano `/etc/systemd/system/boardgame.service`.
+- L'utente `boardgame` deve poter eseguire `sudo systemctl` senza password.
+
+### Configurazione scritta sul server
+
+`backend-cd` genera `/opt/boardgame-hub/backend/.env`, letto da `app/config.py` (`load_dotenv` sulla cartella del backend). Valori fissi nel `.drone.yml`: `ENVIRONMENT=testing`, `CORS_ORIGINS`, `APP_URL=https://boardgamehub.kranather.eu`, `API_URL=https://api.kranather.eu`, `GOOGLE_REDIRECT_URI`, `COOKIE_DOMAIN=.kranather.eu`, `SENDER_EMAIL_FROM`, `HAVEIBEENPWNED_URL`, `DEADLINE_SCHEDULER_DISABLED=0`, `DEADLINE_SCHEDULER_INTERVAL_SECONDS=600`. Il significato di ogni variabile, e quelle scritte ma mai lette, sono in [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md).
+
+`CORS_ORIGINS` include `https://localhost` e `capacitor://localhost` per le WebView Capacitor di Android e iOS.
+
+## Pipeline `react-cicd`
+
+| Step | Dipende da | Cosa fa |
+|---|---|---|
+| `bump-version` | — | `cicd/bump-version.sh`: nuova versione in `frontend/package.json`, commit, tag `vX.Y.Z`, push su `development` (vedi [`RELEASE.md`](RELEASE.md)) |
+| `build-react` | `bump-version` | scrive `frontend/.env` (`REACT_APP_BACKEND_URL=https://api.kranather.eu`, `REACT_APP_ENABLE_REGISTRATION=false`, `REACT_APP_ENV=testing`, client id Google), `yarn install --frozen-lockfile`, test Jest, `yarn build` |
+| `deploy` | `build-react` | `rsync --delete` della build su `/opt/boardgame-hub/frontend/`, poi `cicd/frontend.sh` sul server |
+| `build-apk` | `build-react` | APK firmato, vedi [`ANDROID.md`](ANDROID.md) |
+| `github-release` | `build-apk` | release GitHub sul tag con l'APK allegato |
+
+- Drone imposta `CI=true` in ogni step: in `build-react` **ogni warning ESLint fa fallire la build** (F2-08), e quindi non c'è deploy né APK. Per riprodurre in locale: da `frontend/`, `CI=true yarn build` (Git Bash).
+- `cicd/frontend.sh` fa per il frontend quello che `backend-cd.sh` fa per il backend: unit `boardgame-frontend` creata solo se manca, `npx serve -s` (fallback su `index.html` per le route di React).
+- `deploy` e `build-apk` partono in parallelo: il sito può essere già aggiornato anche se poi l'APK fallisce.
+
+## Segreti Drone
+
+Da configurare nelle impostazioni del repository su Drone. I valori non sono mai nel repository.
+
+| Segreto | Usato da | Contenuto |
+|---|---|---|
+| `SSH_KEY_DEPLOY_STAGING` | `backend-cd`, `deploy` | chiave privata SSH dell'utente `boardgame` su `192.168.1.104` |
+| `POSTGRES_DB_APP_PASSWORD_TESTING` | `backend-ci`, `backend-cd` | password di `boardgame_hub_app_testing` |
+| `POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING` | `backend-ci` | password di `boardgame_hub_migrations_testing` |
+| `JWT_SECRET` | `backend-cd` | firma dei JWT |
+| `TOKEN_ENCRYPTION_KEY_COLL` | `backend-cd` | chiave Fernet per i refresh token Google (vedi [`AUTH.md`](AUTH.md)) |
+| `BGG_TOKEN` | `backend-cd` | token BoardGameGeek ([`BGG_API_SETUP.md`](BGG_API_SETUP.md)) |
+| `EMAIL_API_TOKEN` | `backend-cd` | API key Resend |
+| `GOOGLE_CLIENT_ID_TESTING` | `backend-cd`, `build-react`, `build-apk` | client OAuth **Web** di Google |
+| `GOOGLE_CLIENT_SECRET_TESTING` | `backend-cd` | secret dello stesso client |
+| `GITHUB_TOKEN_TESTING` | `bump-version`, `github-release` | token GitHub con scrittura sui contenuti del repository (push di commit e tag, creazione release e upload asset) |
+| `ANDROID_KEYSTORE_BASE64_TESTING`, `ANDROID_KEYSTORE_PASSWORD_TESTING`, `ANDROID_KEY_ALIAS_TESTING`, `ANDROID_KEY_PASSWORD_TESTING` | `build-apk` | firma dell'APK, vedi [`ANDROID.md`](ANDROID.md) |
+
+## Proxy HTTPS: Cloudflare Tunnel
+
+I servizi ascoltano in HTTP su `192.168.1.104` (`:8001` e `:3000`). I domini pubblici `api.kranather.eu` e `boardgamehub.kranather.eu` passano da un **Cloudflare Tunnel** (decisione Q4): il certificato HTTPS lo gestisce Cloudflare e `cloudflared` apre la connessione verso Cloudflare dalla rete locale, quindi non servono porte aperte sul router. **La configurazione del tunnel (host pubblici e servizi di destinazione) non è nel repository**: sta nel pannello Cloudflare o nel file di configurazione di `cloudflared`. Il tunnel deve:
+
+- inoltrare `api.kranather.eu` → `192.168.1.104:8001` e `boardgamehub.kranather.eu` → `192.168.1.104:3000`;
+- esporre i due domini solo in HTTPS: fuori da `development` i cookie di autenticazione sono `Secure` e `SameSite=None` sul dominio `.kranather.eu` ([`AUTH.md`](AUTH.md)), e Google accetta solo il redirect `https://api.kranather.eu/api/auth/google/callback`;
+- far arrivare al frontend `https://boardgamehub.kranather.eu/.well-known/assetlinks.json`, necessario per gli App Link Android.
+
+Controllo rapido: `curl https://api.kranather.eu/api/health` deve rispondere `{"status":"healthy"}`.
+
+## Ambiente "coll" (manuale)
+
+`cicd/backend-cd_testing.sh` e `cicd/frontend_testing.sh` sono le copie per un secondo ambiente, attivo ma **distribuito a mano**: Drone non li usa.
+
+| | Backend | Frontend |
+|---|---|---|
+| Cartella | `/opt/boardgame-hub-coll/backend` | `/opt/boardgame-hub-coll/frontend` |
+| Unit systemd | `boardgame-coll` | `boardgame-coll-frontend` |
+| Porta | `8002` | `3001` |
+| Utente | `boardgame-coll` | `boardgame-coll` |
+
+Gli script fanno le stesse operazioni di quelli di testing (venv, unit creata solo se manca, start/enable). Per questo `CORS_ORIGINS` del testing include `http://192.168.1.104:3001`. File e `.env` di questo ambiente vanno copiati sul server prima di lanciare lo script.
+
+## File non usati dal deploy
+
+`backend/Dockerfile` e `frontend/Dockerfile` non sono usati da nessuna pipeline. Quello del backend è allineato a Python 3.12 (F2-05); quello del frontend usa ancora Node 18, mentre la CI usa Node 22. `cicd/backend-ci.sh` è la versione precedente dello step `backend-ci`, oggi inline in `.drone.yml`.
+
+## Problemi comuni
+
+| Sintomo | Causa probabile | Cosa fare |
+|---|---|---|
+| `bump-version` fallisce su `git push` o `git fetch` con 401/403 | `GITHUB_TOKEN_TESTING` scaduto o senza permessi; l'intera `react-cicd` si ferma | rigenera il token su GitHub e aggiorna il segreto in Drone |
+| `github-release` stampa `Errore creazione release` | stesso token, oppure tag già usato da una release | come sopra; controlla le release esistenti |
+| `build-react`: `Treating warnings as errors because process.env.CI = true` | un warning ESLint | correggi le righe `Line ...` del log; prova in locale con `CI=true yarn build` |
+| `backend-checks` fallisce su `alembic check` | modello ORM cambiato senza migrazione | genera la migrazione ([`LOCAL_SETUP.md`](LOCAL_SETUP.md)) |
+| Il servizio non parte dopo il deploy: `bad magic number` | `python3` sul server non è 3.12 | allinea Python sul server (vedi F2-05 nel piano) |
+| Una modifica alla unit in `backend-cd.sh` non ha effetto | la unit viene creata solo se manca | sul server: cancella la unit, `sudo systemctl daemon-reload`, rilancia il deploy |

@@ -119,7 +119,7 @@ sequenceDiagram
 | Layout | `src/components/Layout.js` | Navigazione, menu utente, notifiche: polling di quelle non lette ogni 30 s. |
 | Pagine | `src/pages/` | Una per route; alcune molto grandi (creazione sessione, dettaglio sessione, libreria: F5-03…F5-05). |
 | Helper puri | `src/lib/` | Testati con Jest (giochi disponibili, destinazione delle notifiche). |
-| Android | `capacitor.config.js`, `src/helpers/` | Google Sign-In nativo, deep link. Dettagli in `ANDROID.md` (D4). |
+| Android | `capacitor.config.js`, `src/helpers/` | Google Sign-In nativo, deep link. Dettagli in [`ANDROID.md`](ANDROID.md). |
 
 Ogni pagina chiama l'API direttamente con `api()`; non c'è cache condivisa né gestione centralizzata del 401 (F5-01, F5-02). I profili dei membri si caricano con una chiamata `GET /users/{id}` per membro (F4-08, F5-06).
 
@@ -131,4 +131,4 @@ Ogni pagina chiama l'API direttamente con `api()`; non c'è cache condivisa né 
 | Testing | Server applicativo + DB `test` | Pipeline Drone su `development`, `ENVIRONMENT=testing`. |
 | Dev | DB `dev` | Usato da PC per prove e migrazioni manuali. |
 
-La pipeline Drone (`.drone.yml`) esegue i controlli (ruff, mypy, pytest contro un PostgreSQL usa-e-getta, test Jest, ESLint durante la build del frontend), applica le migrazioni al DB `test`, distribuisce i `.pyc` compilati con Python 3.12 e riavvia il servizio systemd; per il frontend fa bump di versione, build, deploy dei file statici, APK firmato e release GitHub. Dettagli in `DEPLOYMENT.md` (D4).
+La pipeline Drone (`.drone.yml`) esegue i controlli (ruff, mypy, pytest contro un PostgreSQL usa-e-getta, test Jest, ESLint durante la build del frontend), applica le migrazioni al DB `boardgame_hub_testing`, distribuisce i `.pyc` compilati con Python 3.12 e riavvia il servizio systemd; per il frontend fa bump di versione, build, deploy dei file statici, APK firmato e release GitHub. Dettagli in [`DEPLOYMENT.md`](DEPLOYMENT.md) e [`RELEASE.md`](RELEASE.md).
