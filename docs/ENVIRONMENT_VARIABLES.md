@@ -77,4 +77,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-23, task D1). Se
 | `REACT_APP_IMPORT_POLL_INTERVAL_MS` | no | `5000` | Intervallo di polling dell'import BGG. In testing: `3000`. |
 | `REACT_APP_GOOGLE_CLIENT_ID_WEB` | solo Android | vuoto | Client ID web di Google per il Sign-In nativo; letto anche da `capacitor.config.js` durante `npx cap sync`. |
 
-Variabili di build (non dell'app): `CI`, `DISABLE_ESLINT_PLUGIN` (impostate in Drone), `ENABLE_HEALTH_CHECK` (plugin Emergent in `craco.config.js`, da rimuovere in F5-08).
+Variabili di build (non dell'app):
+
+- `CI`: Drone la imposta a `true` in ogni step. Con `CI=true` la build di Create React App tratta **ogni warning ESLint come errore** (eccetto quelli delle source map) e Jest gira una volta sola. Lo step `build-apk` la forza a `false`, insieme a `DISABLE_ESLINT_PLUGIN=true`, perché il codice è già controllato da `build-react`.
+- `ENABLE_HEALTH_CHECK`: plugin Emergent in `craco.config.js`, da rimuovere in F5-08.

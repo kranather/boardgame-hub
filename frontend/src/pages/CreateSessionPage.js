@@ -9,7 +9,6 @@ import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
-import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Clock, Dice6, Users, Plus, Minus, X, Check, Search } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
@@ -207,9 +206,6 @@ export const CreateSessionPage = () => {
       console.error('Failed to load games:', error);
     }
   };
-
-  const _getGameExpansions = (game) =>
-    availableGames.filter(g => g.subtype === 'boardgameexpansion' && g.parent_bgg_id === game.bgg_id);
 
   const handleGameToggle = (game) => {
     const gameId = game.id;
