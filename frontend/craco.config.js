@@ -35,7 +35,18 @@ if (config.enableHealthCheck) {
 const webpackConfig = {
   eslint: {
     configure: {
-      extends: ["plugin:react-hooks/recommended"],
+      // Full Create React App rule set (no-unused-vars, no-undef, ...) plus the
+      // hooks rules. CRA's own base config is minimal: the full one normally
+      // comes from package.json "eslintConfig", which this project does not
+      // have. eslint-config-react-app lives inside react-scripts, so it is
+      // resolved from there (F2-08). In CI (CI=true, set by Drone) every
+      // warning fails the build.
+      extends: [
+        require.resolve("eslint-config-react-app", {
+          paths: [require.resolve("react-scripts/package.json")],
+        }),
+        "plugin:react-hooks/recommended",
+      ],
       rules: {
         "react-hooks/rules-of-hooks": "error",
         "react-hooks/exhaustive-deps": "warn",

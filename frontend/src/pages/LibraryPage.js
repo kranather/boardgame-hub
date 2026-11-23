@@ -1,16 +1,21 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
+// Label and Plus are used only by the "Add Game Manually" dialog, disabled
+// on purpose (open decision Q7 in docs/plans/IMPROVEMENT_PLAN.md).
+// eslint-disable-next-line no-unused-vars
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Progress } from '../components/ui/progress';
 import { toast } from 'sonner';
-import { Dice6, Plus, Search, Filter, Import, Clock, Users, Star, X, Trash2, Download, Loader2, ExternalLink, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Dice6, Search, Import, Clock, Users, Star, Trash2, Download, Loader2, ExternalLink, CheckCircle2 } from 'lucide-react';
+// eslint-disable-next-line no-unused-vars
+import { Plus } from 'lucide-react';
 import { PlayerCountBar } from '../components/PlayerCountBar';
 
 const IMPORT_POLL_INTERVAL_MS = parseInt(process.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
@@ -30,6 +35,8 @@ export const LibraryPage = () => {
     maxTime: null,
   });
   const [selectedGameId, setSelectedGameId] = useState(null);
+  // Manual add dialog state: kept while the dialog is disabled (Q7).
+  // eslint-disable-next-line no-unused-vars
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importResultOpen, setImportResultOpen] = useState(false);
@@ -52,6 +59,7 @@ export const LibraryPage = () => {
     image_url: '',
     description: '',
   });
+  // eslint-disable-next-line no-unused-vars
   const [adding, setAdding] = useState(false);
 
   const fetchLibrary = async () => {
@@ -156,6 +164,8 @@ export const LibraryPage = () => {
     }
   };
 
+  // Submit handler of the disabled manual add dialog (Q7).
+  // eslint-disable-next-line no-unused-vars
   const handleAddManual = async (e) => {
     e.preventDefault();
     if (!newGame.canonical_name.trim()) return;

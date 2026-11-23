@@ -267,7 +267,6 @@ const RegisterForm = () => {
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
   const { register } = useAuth();
-  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
