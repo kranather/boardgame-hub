@@ -1,5 +1,5 @@
 > **OBSOLETO — archiviato il 2026-11-23 (task D0).** Basato sulla prima versione del progetto (MongoDB, Docker Compose, Supervisor), non sul codice attuale (PostgreSQL, Drone, systemd).
-> Il deploy reale (Drone + systemd) sarà documentato in `docs/DEPLOYMENT.md` (task D4).
+> Il deploy reale (Drone + systemd) è documentato in [`docs/DEPLOYMENT.md`](../DEPLOYMENT.md).
 
 # Deployment su Linux (RHEL/CentOS/Rocky Linux)
 
