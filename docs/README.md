@@ -1,9 +1,10 @@
 # Documentazione di BoardGame Hub
 
-Indice dei documenti attuali. La documentazione completa è in corso di riscrittura dal codice (fase F3 di [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md)).
+Indice dei documenti attuali, scritti dal codice durante la fase F3 di [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md). Quando cambi un comportamento, aggiorna il documento che lo descrive.
 
 | Documento | Contenuto | Stato |
 |---|---|---|
+| [`PRD.md`](PRD.md) | Funzionalità attuali, limiti noti, backlog | aggiornato (D5) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Componenti, livelli del backend, sessioni DB, autenticazione, lavoro in background, frontend | aggiornato (D2) |
 | [`DATA_MODEL.md`](DATA_MODEL.md) | Tabelle, colonne JSONB, diagramma ER, note per le query | aggiornato (D2) |
 | [`GAME_SESSIONS.md`](GAME_SESSIONS.md) | Stati, voto, chiusura automatica, scadenze, azioni admin, notifiche | aggiornato (D3) |
@@ -21,4 +22,4 @@ Indice dei documenti attuali. La documentazione completa è in corso di riscritt
 | [`database/boardgame_hub.sql`](database/boardgame_hub.sql) | Permessi (`GRANT`) per il ruolo applicativo; la parte `CREATE TABLE` è superata (lo schema lo crea Alembic) | valido solo per i `GRANT` |
 | [`archive/`](archive/README.md) | Documenti della prima versione (MongoDB, Docker) | solo storico |
 
-Il progetto è presentato nel [`README`](../README.md) in radice; il frontend ha il proprio [`README`](../frontend/README.md).
+Il progetto è presentato nel [`README`](../README.md) in radice; il frontend ha il proprio [`README`](../frontend/README.md). Come contribuire: [`CONTRIBUTING.md`](../CONTRIBUTING.md); istruzioni per agenti AI: [`CLAUDE.md`](../CLAUDE.md).
