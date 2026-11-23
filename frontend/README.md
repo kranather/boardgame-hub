@@ -34,7 +34,7 @@ REACT_APP_ENABLE_REGISTRATION=true
 |---|---|
 | `yarn start` | Server di sviluppo con ricaricamento automatico |
 | `CI=true yarn test --watchAll=false` | Test Jest una volta sola (in Drone gira prima del build) |
-| `yarn build` | Build di produzione in `build/` |
+| `yarn build` | Build di produzione in `build/`, con ESLint (regole Create React App + hooks, vedi `craco.config.js`). Con `CI=true`, come in Drone, ogni warning ESLint fa fallire la build. |
 | `yarn android:dev` / `yarn android:release` | Build + `cap sync` + APK debug / release |
 | `yarn android:local` | APK firmato in locale (`scripts/build-apk-local.sh`) |
 

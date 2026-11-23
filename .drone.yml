@@ -207,9 +207,10 @@ steps:
     volumes:
       - name: artifacts
         path: /artifacts
+    # No CI=false / DISABLE_ESLINT_PLUGIN here (F2-08): Drone sets CI=true,
+    # so `yarn build` runs ESLint (CRA rules + hooks, see craco.config.js)
+    # and any warning fails the build, before anything is deployed.
     environment:
-      CI: false
-      DISABLE_ESLINT_PLUGIN: true
       REACT_APP_GOOGLE_CLIENT_ID_WEB:
         from_secret: GOOGLE_CLIENT_ID_TESTING
     commands:

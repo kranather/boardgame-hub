@@ -89,9 +89,11 @@ Gli stessi che esegue la pipeline Drone prima del deploy.
 .\venv\Scripts\python -m ruff check .
 .\venv\Scripts\python -m mypy app
 
-# frontend (da frontend/)
-$env:CI = "true"; yarn test --watchAll=false; Remove-Item Env:CI
+# frontend (da frontend/): test Jest e build come in Drone (ogni warning ESLint = errore)
+$env:CI = "true"; yarn test --watchAll=false; yarn build; Remove-Item Env:CI
 ```
+
+In locale, senza `CI`, gli avvisi ESLint compaiono nel terminale di `yarn start` e `yarn build` ma non bloccano nulla. In Drone fermano la build e il deploy: conviene correggerli prima del merge.
 
 I test del backend ignorano `backend/.env` (lo neutralizza `tests/conftest.py`): non toccano mai il tuo database.
 
@@ -105,5 +107,6 @@ I test del backend ignorano `backend/.env` (lo neutralizza `tests/conftest.py`):
 | Il browser segnala errori CORS | `CORS_ORIGINS` non contiene `http://localhost:3000` | aggiungila e riavvia uvicorn |
 | Le chiamate vanno a `.../undefined/api/...` | `REACT_APP_BACKEND_URL` mancante | crea `frontend/.env.development.local` e riavvia `yarn start` |
 | Il modulo di registrazione non compare | `REACT_APP_ENABLE_REGISTRATION` non è `true` | impostala e riavvia `yarn start` |
-| Warning `Failed to parse source map ... capacitor-google-auth` | source map incomplete della libreria | innocuo, l'app compila (`Compiled with warnings`) |
+| Warning `Failed to parse source map ... capacitor-google-auth` | source map incomplete della libreria | innocuo, l'app compila (`Compiled with warnings`); in CI viene ignorato |
+| In Drone `build-react` fallisce con `Treating warnings as errors because process.env.CI = true` | un warning ESLint (es. variabile inutilizzata, dipendenza mancante in `useEffect`) | correggilo (riga indicata nel log); riproducibile in locale con `$env:CI="true"; yarn build` |
 | Ricerca/import BGG: "token not configured" | `BGG_API_TOKEN` vuoto | vedi [`BGG_API_SETUP.md`](BGG_API_SETUP.md) |
