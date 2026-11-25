@@ -2,6 +2,8 @@
 
 Come il codice arriva sui server. Tutto è derivato da `.drone.yml` e dagli script in `cicd/`; dove una parte vive fuori dal repository è detto esplicitamente.
 
+Questo documento descrive lo stato attuale. I miglioramenti pianificati (permessi del `.env`, script unificati, rilasci versionati con rollback, controllo di salute, backup prima delle migrazioni, tag solo a build riuscito) sono la fase F8 del [piano](plans/IMPROVEMENT_PLAN.md#f8--pipeline-e-deploy-richiesta-utente-2026-11-25); la migrazione a Woodpecker CI è F9.
+
 ## Panoramica
 
 ```mermaid
