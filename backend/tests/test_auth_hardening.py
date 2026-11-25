@@ -13,16 +13,20 @@ from tests.conftest import BACKEND_DIR, DEFAULT_PASSWORD, EMAIL_DOMAIN
 # JWT_SECRET is mandatory outside development
 # ---------------------------------------------------------------------------
 
-def _import_config(**env) -> subprocess.CompletedProcess:
+def _run_python(code: str, **env) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-c", "import app.config as c; print(len(c.JWT_SECRET))"],
+        [sys.executable, "-c", code],
         cwd=BACKEND_DIR, env={**os.environ, **env}, capture_output=True, text=True,
     )
 
 
+def _import_config(**env) -> subprocess.CompletedProcess:
+    return _run_python("import app.config as c; print(len(c.JWT_SECRET))", **env)
+
+
 @pytest.mark.parametrize("secret", ["", "..."])
 def test_app_refuses_to_start_without_jwt_secret(secret):
-    result = _import_config(ENVIRONMENT="production", JWT_SECRET=secret)
+    result = _run_python("import server", ENVIRONMENT="production", JWT_SECRET=secret)
 
     assert result.returncode != 0
     assert "JWT_SECRET is not set" in result.stderr
@@ -30,6 +34,30 @@ def test_app_refuses_to_start_without_jwt_secret(secret):
 
 def test_development_falls_back_to_a_local_secret():
     result = _import_config(ENVIRONMENT="development", JWT_SECRET="")
+
+    assert result.returncode == 0, result.stderr
+
+
+def _migration_model_imports() -> str:
+    """The `from app... import ...` lines of alembic/env.py, i.e. what
+    `alembic upgrade head` imports before touching the database."""
+    import ast
+
+    tree = ast.parse((BACKEND_DIR / "alembic" / "env.py").read_text(encoding="utf-8"))
+    lines = [
+        ast.unparse(node)
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("app.")
+    ]
+    assert lines, "no app imports found in alembic/env.py"
+    return "\n".join(lines)
+
+
+def test_migrations_do_not_need_the_jwt_secret():
+    """F1-21: Drone runs `alembic upgrade head` in a step that only has the DB
+    credentials. Importing the ORM models pulled in app.config, which refused
+    to load without JWT_SECRET, so every deploy failed before migrating."""
+    result = _run_python(_migration_model_imports(), ENVIRONMENT="testing", JWT_SECRET="")
 
     assert result.returncode == 0, result.stderr
 

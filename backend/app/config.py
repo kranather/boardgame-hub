@@ -21,18 +21,27 @@ COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None
 
 # JWT Configuration
 # No usable default: outside development the app refuses to start without a
-# real secret (a known default would let anyone forge tokens).
+# real secret (a known default would let anyone forge tokens). The check runs
+# when the server starts (check_required_settings, called by server.py), not
+# when this module is imported: Alembic and scripts import the ORM models,
+# which import this module, and must work without the app's secrets (F1-21).
 _INSECURE_JWT_SECRETS = {"", "...", "changeme", "secret"}
 JWT_SECRET = os.environ.get("JWT_SECRET", "")
-if JWT_SECRET in _INSECURE_JWT_SECRETS:
-    if ENVIRONMENT != "development":
+if JWT_SECRET in _INSECURE_JWT_SECRETS and ENVIRONMENT == "development":
+    JWT_SECRET = "development-only-insecure-jwt-secret"
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRATION_HOURS = 24
+
+
+def check_required_settings() -> None:
+    """Refuse to start the server with an unusable configuration.
+
+    Called once by server.py before the app is created."""
+    if JWT_SECRET in _INSECURE_JWT_SECRETS:
         raise RuntimeError(
             "JWT_SECRET is not set (or uses a placeholder value). Set it in the "
             "environment, e.g. generated with: openssl rand -hex 32"
         )
-    JWT_SECRET = "development-only-insecure-jwt-secret"
-JWT_ALGORITHM = "HS256"
-JWT_EXPIRATION_HOURS = 24
 
 # BGG API Configuration
 BGG_URL_COLLECTION = "https://boardgamegeek.com/xmlapi2/collection"
