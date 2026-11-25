@@ -4,6 +4,7 @@
 # put first in PATH: no server, no root, no network. Every fake call is
 # appended to "$CALLS", so a test can check which commands a script ran.
 
+# shellcheck disable=SC2034  # ENV_* and the helpers are used by the .bats files
 CICD_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 
 setup() {
@@ -62,12 +63,36 @@ installed_units() {
   for unit in "$@"; do echo "$unit.service" >> "$UNITS"; done
 }
 
-# run_deploy <script>: runs cicd/<script> on a temporary deploy folder.
-# The unit file goes in the same folder, so "unit missing" is the default.
+# The four environments: script, service, port, user (folders are temporary
+# in the tests; the real ones are checked against .drone.yml and the docs).
+# Same values as the scripts they replaced (F8-03).
+ENV_TESTING_BACKEND="deploy-backend.sh boardgame 8001 boardgame"
+ENV_COLL_BACKEND="deploy-backend.sh boardgame-coll 8002 boardgame-coll"
+ENV_TESTING_FRONTEND="deploy-frontend.sh boardgame-frontend 3000 boardgame"
+ENV_COLL_FRONTEND="deploy-frontend.sh boardgame-coll-frontend 3001 boardgame-coll"
+
+# run_deploy <script> <service> <port> <user>: runs cicd/<script> on a
+# temporary deploy folder. The unit file goes in the same folder, so "unit
+# missing" is the default.
 run_deploy() {
-  export DEPLOY_PATH="$WORK"
   export SERVICE_FILE="$WORK/unit.service"
-  run bash "$CICD_DIR/$1"
+  run bash "$CICD_DIR/$1" "$2" "$WORK" "$3" "$4"
+}
+
+# run_env "$ENV_COLL_BACKEND"
+run_env() {
+  # shellcheck disable=SC2086  # the ENV_* strings are word lists on purpose
+  run_deploy $1
+}
+
+# The golden files in fixtures/ were recorded from the four pre-F8-03 scripts
+# (backend-cd.sh, backend-cd_testing.sh, frontend.sh, frontend_testing.sh).
+assert_calls_match() { # <fixture>
+  diff -u "$BATS_TEST_DIRNAME/fixtures/$1" "$CALLS"
+}
+
+assert_unit_matches() { # <fixture>
+  diff -u "$BATS_TEST_DIRNAME/fixtures/$1" <(sed "s|$WORK|@DEPLOY_PATH@|g" "$WORK/unit.service")
 }
 
 # shellcheck disable=SC2154  # status and output are set by bats' run

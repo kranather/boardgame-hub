@@ -55,14 +55,14 @@ Usa un servizio `postgres-test` (`postgres:15`, credenziali valide solo dentro l
 |---|---|---|---|
 | `backend-checks` | `python:3.12.3` | venv in `/tmp`, `requirements-dev.txt`, `ruff check .`, `mypy app`, attesa di `postgres-test`, `pytest -q` (incluso `alembic check` contro lo schema ORM, F2-06) | niente migrazioni, niente deploy |
 | `backend-ci` | `python:3.12.3` | venv, `requirements.txt`, `compileall -b -f .` (i `.pyc` stanno accanto ai sorgenti), copia in `/deploy` di tutti i `.pyc` e di `requirements.txt`, scrive un `.env` **solo locale allo step** con le due URL del DB, `alembic upgrade head` contro il DB testing | niente deploy |
-| `backend-cd` | `debian:12` | SSH su `192.168.1.104`, `rm -rf` e ricreazione della cartella, scrive `/deploy/.env` con la configurazione (sotto) con permessi `600`, `scp` di tutto, poi esegue `cicd/backend-cd.sh` sul server | — |
+| `backend-cd` | `debian:12` | SSH su `192.168.1.104`, `rm -rf` e ricreazione della cartella, scrive `/deploy/.env` con la configurazione (sotto) con permessi `600`, `scp` di tutto, poi esegue sul server `cicd/deploy-backend.sh boardgame /opt/boardgame-hub/backend 8001 boardgame` | — |
 
 Punti da sapere:
 
 - **Sul server vanno solo i `.pyc`**, compilati con Python 3.12: il Python del server (`python3`, usato per il venv) deve essere 3.12, altrimenti i `.pyc` non si caricano. Le migrazioni Alembic non vengono copiate: si applicano solo in CI.
 - Le migrazioni girano **prima** del deploy del codice e mentre la versione precedente è ancora attiva: una migrazione deve restare compatibile con il codice vecchio per qualche minuto.
-- La cartella viene cancellata prima della copia mentre il servizio è ancora acceso; lo stop avviene dentro `backend-cd.sh`. C'è quindi un breve disservizio a ogni deploy.
-- `backend-cd.sh` sul server: ferma `boardgame` se esiste (confronta il nome completo della unit, `boardgame.service`: un controllo per prefisso trovava anche `boardgame-frontend.service`), rimette `.env` a `600`, crea il venv e installa `requirements.txt` (serve accesso a internet dal server), crea la unit **solo se manca**, poi `start` ed `enable`. Una modifica alla unit nello script non viene applicata finché non cancelli a mano `/etc/systemd/system/boardgame.service`.
+- La cartella viene cancellata prima della copia mentre il servizio è ancora acceso; lo stop avviene dentro `deploy-backend.sh`. C'è quindi un breve disservizio a ogni deploy.
+- `deploy-backend.sh <servizio> <cartella> <porta> <utente>` sul server (gli stessi passi per ogni ambiente, F8-03): ferma il servizio se esiste (confronta il nome completo della unit, `boardgame.service`: un controllo per prefisso trovava anche `boardgame-frontend.service`), rimette `.env` a `600`, crea il venv e installa `requirements.txt` (serve accesso a internet dal server), crea la unit **solo se manca**, poi `start` ed `enable`. Una modifica alla unit nello script non viene applicata finché non cancelli a mano `/etc/systemd/system/<servizio>.service` (F8-04). Rifiuta argomenti mancanti o con spazi e caratteri speciali, perché finiscono nella unit e nei comandi `sudo`.
 - L'utente `boardgame` deve poter eseguire `sudo systemctl` senza password.
 
 ### Configurazione scritta sul server
@@ -77,12 +77,12 @@ Punti da sapere:
 |---|---|---|
 | `bump-version` | — | `cicd/bump-version.sh`: nuova versione in `frontend/package.json`, commit, tag `vX.Y.Z`, push su `development` (vedi [`RELEASE.md`](RELEASE.md)) |
 | `build-react` | `bump-version` | scrive `frontend/.env` (`REACT_APP_BACKEND_URL=https://api.kranather.eu`, `REACT_APP_ENABLE_REGISTRATION=false`, `REACT_APP_ENV=testing`, client id Google), `yarn install --frozen-lockfile`, test Jest, `yarn build` |
-| `deploy` | `build-react` | `rsync --delete` della build su `/opt/boardgame-hub/frontend/`, poi `cicd/frontend.sh` sul server |
+| `deploy` | `build-react` | `rsync --delete` della build su `/opt/boardgame-hub/frontend/`, poi sul server `cicd/deploy-frontend.sh boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame` |
 | `build-apk` | `build-react` | APK firmato, vedi [`ANDROID.md`](ANDROID.md) |
 | `github-release` | `build-apk` | release GitHub sul tag con l'APK allegato |
 
 - Drone imposta `CI=true` in ogni step: in `build-react` **ogni warning ESLint fa fallire la build** (F2-08), e quindi non c'è deploy né APK. Per riprodurre in locale: da `frontend/`, `CI=true yarn build` (Git Bash).
-- `cicd/frontend.sh` fa per il frontend quello che `backend-cd.sh` fa per il backend: unit `boardgame-frontend` creata solo se manca, `npx serve -s` (fallback su `index.html` per le route di React).
+- `cicd/deploy-frontend.sh` fa per il frontend quello che `deploy-backend.sh` fa per il backend, con gli stessi argomenti: unit creata solo se manca, `npx serve -s` (fallback su `index.html` per le route di React).
 - `deploy` e `build-apk` partono in parallelo: il sito può essere già aggiornato anche se poi l'APK fallisce.
 
 ## Segreti Drone
@@ -115,7 +115,7 @@ Controllo rapido: `curl https://api.kranather.eu/api/health` deve rispondere `{"
 
 ## Ambiente "coll" (manuale)
 
-`cicd/backend-cd_testing.sh` e `cicd/frontend_testing.sh` sono le copie per un secondo ambiente, attivo ma **distribuito a mano**: Drone non li usa.
+Un secondo ambiente, attivo ma **distribuito a mano**: Drone non lo tocca. Usa gli stessi script del testing, con altri argomenti.
 
 | | Backend | Frontend |
 |---|---|---|
@@ -124,11 +124,28 @@ Controllo rapido: `curl https://api.kranather.eu/api/health` deve rispondere `{"
 | Porta | `8002` | `3001` |
 | Utente | `boardgame-coll` | `boardgame-coll` |
 
-Gli script fanno le stesse operazioni di quelli di testing (venv, unit creata solo se manca, start/enable). Per questo `CORS_ORIGINS` del testing include `http://192.168.1.104:3001`. File e `.env` di questo ambiente vanno copiati sul server prima di lanciare lo script; `backend-cd_testing.sh` si ferma se il `.env` manca e lo rimette a `600`.
+Per questo `CORS_ORIGINS` del testing include `http://192.168.1.104:3001`.
+
+Come distribuirlo:
+
+1. Copia sul server i file dell'ambiente: per il backend i `.pyc`, `requirements.txt` e il `.env` (lo script si ferma se il `.env` manca e lo rimette a `600`); per il frontend la build.
+2. Dalla radice del repository, **in Git Bash** (PowerShell non ha la redirezione `<`), con un utente SSH proprietario dei file e con `sudo systemctl` senza password. Backend:
+
+   ```
+   ssh <utente>@192.168.1.104 "bash -s" -- boardgame-coll /opt/boardgame-hub-coll/backend 8002 boardgame-coll < cicd/deploy-backend.sh
+   ```
+
+   Frontend:
+
+   ```
+   ssh <utente>@192.168.1.104 "bash -s" -- boardgame-coll-frontend /opt/boardgame-hub-coll/frontend 3001 boardgame-coll < cicd/deploy-frontend.sh
+   ```
+
+I test `bats` controllano che questi comandi e quelli di `.drone.yml` restino gli stessi, e che per ognuno dei quattro ambienti gli script eseguano gli stessi comandi e scrivano la stessa unit degli script separati che hanno sostituito (`cicd/tests/fixtures/`).
 
 ## File non usati dal deploy
 
-`backend/Dockerfile` e `frontend/Dockerfile` non sono usati da nessuna pipeline. Quello del backend è allineato a Python 3.12 (F2-05); quello del frontend usa ancora Node 18, mentre la CI usa Node 22. `cicd/backend-ci.sh` è la versione precedente dello step `backend-ci`, oggi inline in `.drone.yml`.
+`backend/Dockerfile` e `frontend/Dockerfile` non sono usati da nessuna pipeline. Quello del backend è allineato a Python 3.12 (F2-05); quello del frontend usa ancora Node 18, mentre la CI usa Node 22.
 
 ## Problemi comuni
 
@@ -139,4 +156,4 @@ Gli script fanno le stesse operazioni di quelli di testing (venv, unit creata so
 | `build-react`: `Treating warnings as errors because process.env.CI = true` | un warning ESLint | correggi le righe `Line ...` del log; prova in locale con `CI=true yarn build` |
 | `backend-checks` fallisce su `alembic check` | modello ORM cambiato senza migrazione | genera la migrazione ([`LOCAL_SETUP.md`](LOCAL_SETUP.md)) |
 | Il servizio non parte dopo il deploy: `bad magic number` | `python3` sul server non è 3.12 | allinea Python sul server (vedi F2-05 nel piano) |
-| Una modifica alla unit in `backend-cd.sh` non ha effetto | la unit viene creata solo se manca | sul server: cancella la unit, `sudo systemctl daemon-reload`, rilancia il deploy |
+| Una modifica alla unit in `deploy-backend.sh` o `deploy-frontend.sh` non ha effetto | la unit viene creata solo se manca | sul server: cancella la unit, `sudo systemctl daemon-reload`, rilancia il deploy |

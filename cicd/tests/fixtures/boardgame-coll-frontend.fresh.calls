@@ -1,0 +1,4 @@
+systemctl list-unit-files
+systemctl daemon-reload
+systemctl start boardgame-coll-frontend
+systemctl enable boardgame-coll-frontend

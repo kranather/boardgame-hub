@@ -1,0 +1,4 @@
+systemctl list-unit-files
+systemctl stop boardgame-coll-frontend
+systemctl start boardgame-coll-frontend
+systemctl enable boardgame-coll-frontend
