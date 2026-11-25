@@ -2,8 +2,9 @@
 set -euxo pipefail
 
 SERVICE_NAME=boardgame-coll
-DEPLOY_PATH=/opt/boardgame-hub-coll/backend
-SERVICE_FILE=/etc/systemd/system/${SERVICE_NAME}.service
+# DEPLOY_PATH e SERVICE_FILE si sovrascrivono solo nei test (cicd/tests)
+DEPLOY_PATH=${DEPLOY_PATH:-/opt/boardgame-hub-coll/backend}
+SERVICE_FILE=${SERVICE_FILE:-/etc/systemd/system/${SERVICE_NAME}.service}
 PORT=8002
 USER=boardgame-coll
 
@@ -15,10 +16,11 @@ if systemctl list-unit-files | grep -q "^${SERVICE_NAME}\.service[[:space:]]"; t
   sudo systemctl stop "$SERVICE_NAME"
 fi
 
-cd $DEPLOY_PATH
+cd "$DEPLOY_PATH"
 # Il .env contiene password del DB, JWT_SECRET e chiavi Google: solo il proprietario
 chmod 600 .env
 python3 -m venv venv
+# shellcheck source=/dev/null  # il venv viene creato a runtime
 source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt

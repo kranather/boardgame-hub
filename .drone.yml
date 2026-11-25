@@ -1,6 +1,37 @@
+# Deploy and release scripts (F8-02): shellcheck plus the bats tests in
+# cicd/tests. backend-ci and react-cicd depend on it, so a broken script
+# stops every deploy before it touches the server.
+kind: pipeline
+type: docker
+name: cicd-checks
+
+trigger:
+  branch:
+    - development
+  event:
+    - custom
+
+steps:
+  - name: shellcheck
+    image: koalaman/shellcheck-alpine:v0.10.0
+    commands:
+      - shellcheck --version
+      - shellcheck cicd/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+
+  - name: bats
+    image: bats/bats:1.11.0
+    commands:
+      - bats --version
+      - bats cicd/tests
+
+---
+
 kind: pipeline
 type: docker
 name: backend-ci
+
+depends_on:
+  - cicd-checks
 
 volumes:
   - name: deploy_artifacts
@@ -172,6 +203,9 @@ steps:
 kind: pipeline
 type: docker
 name: react-cicd
+
+depends_on:
+  - cicd-checks
 
 volumes:
   - name: artifacts

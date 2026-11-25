@@ -2,8 +2,9 @@
 set -euxo pipefail
 
 SERVICE_NAME=boardgame-coll-frontend
-DEPLOY_PATH=/opt/boardgame-hub-coll/frontend
-SERVICE_FILE=/etc/systemd/system/${SERVICE_NAME}.service
+# DEPLOY_PATH e SERVICE_FILE si sovrascrivono solo nei test (cicd/tests)
+DEPLOY_PATH=${DEPLOY_PATH:-/opt/boardgame-hub-coll/frontend}
+SERVICE_FILE=${SERVICE_FILE:-/etc/systemd/system/${SERVICE_NAME}.service}
 PORT=3001
 USER=boardgame-coll
 NPX_PATH=/usr/bin/npx
@@ -16,7 +17,7 @@ if systemctl list-unit-files | grep -q "^${SERVICE_NAME}\.service[[:space:]]"; t
   sudo systemctl stop "$SERVICE_NAME"
 fi
 
-cd $DEPLOY_PATH
+cd "$DEPLOY_PATH"
 # python3 -m venv venv
 # source venv/bin/activate
 # pip install --upgrade pip

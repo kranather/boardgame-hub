@@ -29,12 +29,23 @@ L'unico ambiente distribuito da Drone si chiama **testing** (`ENVIRONMENT=testin
 
 ## Come si lancia
 
-Le due pipeline (`backend-ci` e `react-cicd`) partono **solo** con un evento `custom` sul branch `development`: un push non avvia nulla.
+Le tre pipeline (`cicd-checks`, `backend-ci` e `react-cicd`) partono **solo** con un evento `custom` sul branch `development`: un push non avvia nulla. `backend-ci` e `react-cicd` aspettano `cicd-checks` e non partono se fallisce.
 
 1. Porta su GitHub quello che vuoi distribuire: `git push origin development`. Drone clona il repository remoto, non la tua copia locale.
 2. In Drone apri il repository e premi **New Build**.
 3. Branch: `development`. Parametri: nessuno (il filtro `target` nel trigger è commentato, quindi partono sempre entrambe le pipeline).
 4. Dopo il build `bump-version` ha aggiunto un commit `chore(release): vX.Y.Z` e un tag su `development`: fai `git pull` in locale prima di creare un nuovo branch.
+
+## Pipeline `cicd-checks`
+
+Controlla gli script di deploy e rilascio prima che qualcosa tocchi il server (F8-02).
+
+| Step | Immagine | Cosa fa |
+|---|---|---|
+| `shellcheck` | `koalaman/shellcheck-alpine:v0.10.0` | `shellcheck` su `cicd/*.sh`, `frontend/scripts/*.sh`, `.githooks/commit-msg` e sui file dei test |
+| `bats` | `bats/bats:1.11.0` | test di `cicd/tests/`: gli script girano con `systemctl`, `sudo`, `python3` e `pip` finti |
+
+Se fallisce, `backend-ci` e `react-cicd` non partono: niente migrazioni, niente bump di versione, niente deploy. Come lanciare gli stessi controlli in locale è scritto in [`CONTRIBUTING.md`](../CONTRIBUTING.md#test-e-controlli-prima-del-merge).
 
 ## Pipeline `backend-ci`
 

@@ -46,6 +46,13 @@ CI=true yarn test --watchAll=false
 CI=true yarn build               # come in Drone: ogni warning ESLint è un errore
 ```
 
+Script di deploy (`cicd/`), dalla radice in Git Bash; in Drone li controlla la pipeline `cicd-checks`, da cui dipendono le altre:
+
+```
+shellcheck cicd/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+npx --yes bats@1.11.0 cicd/tests  # systemctl/sudo/pip finti nel PATH (cicd/tests/test_helper.bash)
+```
+
 ## Architettura in breve
 
 - Router in `backend/app/api/` (HTTP, permessi) → helper e service in `app/helpers/`, `app/services/` → repository in `app/repositories/postgresqldb/` (SQL). I router non importano SQLAlchemy.
