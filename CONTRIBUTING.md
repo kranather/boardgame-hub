@@ -57,9 +57,21 @@ CI=true yarn build
 
 Con `CI=true` ogni warning ESLint è un errore, come in Drone. Su Windows lancia questi comandi da Git Bash.
 
+**Script di deploy e rilascio** (dalla radice del repository, in Git Bash; servono solo se tocchi `cicd/`, `frontend/scripts/` o `.githooks/`):
+
+```
+python -m pip install shellcheck-py==0.10.0.1
+shellcheck cicd/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+npx --yes bats@1.11.0 cicd/tests
+```
+
+- I test `bats` (`cicd/tests/`) eseguono gli script veri con `systemctl`, `sudo`, `python3` e `pip` finti nel `PATH`: nessun server, nessun root. Ogni chiamata finta finisce in un log che il test controlla.
+- Su Windows i due test sui permessi del `.env` vengono saltati (NTFS non ha permessi Unix); in Drone girano.
+- `.gitattributes` tiene gli script in LF anche nelle copie Windows: con CRLF né `bash` né `shellcheck` li leggono.
+
 ### Regole per i test
 
-- Ogni correzione di bug ha un test che **fallisce sul codice vecchio** e passa con la correzione. Per verificarlo: `git stash push -- app/` (backend), lancia il test, poi `git stash pop`.
+- Ogni correzione di bug ha un test che **fallisce sul codice vecchio** e passa con la correzione. Per verificarlo: `git stash push -- app/` (backend) o `git stash push -- cicd/*.sh` (script), lancia il test, poi `git stash pop`.
 - Test backend in `backend/tests/test_<area>.py`, con le factory di `conftest.py`.
 - Test frontend accanto al file (`src/lib/foo.test.js`). La logica testabile va in funzioni pure in `src/lib/`, fuori dai componenti.
 

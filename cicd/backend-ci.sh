@@ -8,6 +8,7 @@ cd backend
 
 # 1️⃣ Creazione virtualenv
 python -m venv "$VENV_PATH"
+# shellcheck source=/dev/null  # il venv viene creato a runtime
 source "$VENV_PATH/bin/activate"
 
 # 2️⃣ Aggiornamento pip

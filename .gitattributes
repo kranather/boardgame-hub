@@ -1,0 +1,6 @@
+# Shell scripts run on Linux (Drone, server) and in Git Bash: always LF,
+# also in Windows working copies (core.autocrlf=true would make them CRLF).
+*.sh   text eol=lf
+*.bats text eol=lf
+*.bash text eol=lf
+.githooks/* text eol=lf
