@@ -322,7 +322,9 @@ async def test_scheduler_tick_closes_expired_sessions_without_a_read(
 async def test_expired_session_where_nobody_accepted_is_cancelled(client, poll_session):
     """F1-18: it used to stay VOTING forever and the scheduler re-picked it on
     every tick."""
-    from app.dependencies import get_gamesessions_repository
+    from app.repositories.postgresqldb.postgres_gamesessions_repository import (
+        PostgresGameSessionsRepository,
+    )
     from app.services.deadline_scheduler import reconcile_expired_sessions
 
     s = await poll_session(deadline=_day(1))
@@ -335,7 +337,7 @@ async def test_expired_session_where_nobody_accepted_is_cancelled(client, poll_s
     session = await _get(client, s["alice"], s["id"])
     assert all(p["status"] == "declined" for p in session["participants"])
     assert session["status"] == "cancelled"
-    expired = await get_gamesessions_repository().find_expired_voting_sessions()
+    expired = await PostgresGameSessionsRepository().find_expired_voting_sessions()
     assert all(str(e.id) != s["id"] for e in expired)
     for user in (s["admin"], s["alice"], s["bob"]):
         assert await _notifications(client, user, "session_cancelled") == []

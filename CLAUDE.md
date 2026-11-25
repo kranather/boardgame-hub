@@ -49,7 +49,8 @@ CI=true yarn build               # come in Drone: ogni warning ESLint è un erro
 ## Architettura in breve
 
 - Router in `backend/app/api/` (HTTP, permessi) → helper e service in `app/helpers/`, `app/services/` → repository in `app/repositories/postgresqldb/` (SQL). I router non importano SQLAlchemy.
-- Ogni metodo di repository apre la propria sessione DB; i read-modify-write sulle colonne JSONB usano `FOR UPDATE`. Unit of Work per richiesta: F4-01.
+- **Una transazione per richiesta** (`get_request_session` in `app/db.py`): tutti i repository di `app/dependencies.py` condividono la sessione, commit alla fine, rollback su qualsiasi eccezione, `HTTPException` compresa. Per scrivere e rispondere con un errore, restituisci la risposta invece di sollevarla. I task in background e il codice fuori dalle richieste usano repository senza sessione (`Postgres*Repository()`, `standalone_*`), che committano a ogni chiamata.
+- I read-modify-write sulle colonne JSONB usano `FOR UPDATE` con `populate_existing`.
 - Molte relazioni (membri, inviti, partecipanti, voti) sono **colonne JSONB**, non tabelle.
 - Gli enum sono salvati per **nome** maiuscolo (`status = 'VOTING'`), i valori dentro il JSONB sono minuscoli (`p->>'status' = 'accepted'`).
 - Lo scheduler delle scadenze (`app/services/deadline_scheduler.py`) gira dentro il processo uvicorn: un solo worker.

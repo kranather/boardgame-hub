@@ -4,7 +4,7 @@ from typing import List
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.db import get_db_session
+from app.repositories.postgresqldb.base import PostgresRepository
 from app.orm_models.playgroup import PlayGroupTable
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.repositories.models.playgroup_repo import (
@@ -30,21 +30,21 @@ async def _get_or_404(session, playgroup_id: uuid.UUID) -> PlayGroupTable:
     return row
 
 
-class PostgresPlaygroupRepository(PlaygroupRepository):
+class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
 
     # ------------------------------------------------------------------
     # Read
     # ------------------------------------------------------------------
 
     async def get_by_id(self, playgroup_id: uuid.UUID) -> PlayGroupDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(PlayGroupTable, playgroup_id)
         return _orm_to_pydantic(row) if row else None
 
     async def get_by_invite_code(self, invite_code: str) -> PlayGroupDb | None:
         # JSONB containment: find a group that has an invitation with this code
         # that has not been used yet
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(PlayGroupTable).where(
                     PlayGroupTable.invitations.contains(
@@ -57,7 +57,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
 
     async def get_user_playgroups(self, user_id: uuid.UUID, limit: int) -> List[PlayGroupDb]:
         user_id_str = str(user_id)
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(PlayGroupTable)
                 .where(
@@ -69,7 +69,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
         return [_orm_to_pydantic(row) for row in rows]
 
     async def users_share_a_group(self, user_a: uuid.UUID, user_b: uuid.UUID) -> bool:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(PlayGroupTable.id)
                 .where(PlayGroupTable.members.contains([{"user_id": str(user_a)}]))
@@ -83,7 +83,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
     # ------------------------------------------------------------------
 
     async def create(self, group: NewPlayGroupDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = PlayGroupTable(
                 id=group.id,
                 name=group.name,
@@ -95,7 +95,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
             session.add(row)
 
     async def update(self, group_id: uuid.UUID, update_data: UpdatePlayGroupDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, group_id)
             row.name = update_data.name
 
@@ -106,7 +106,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
     async def add_invitation(
         self, group_id: uuid.UUID, invitation: PlayGroupInvitationDb
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, group_id)
             row.invitations.append(invitation.model_dump(mode="json"))
             flag_modified(row, "invitations")
@@ -118,7 +118,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
         member: PlayGroupMemberDb,
         added_by_user_id: uuid.UUID,
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, group_id)
 
             # Mark the invitation as used
@@ -141,7 +141,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
 
     async def add_member_direct(self, group_id: uuid.UUID, member: PlayGroupMemberDb) -> None:
         from sqlalchemy.orm.attributes import flag_modified
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, group_id)
             row.members.append(member.model_dump(mode="json"))
             flag_modified(row, "members")
@@ -149,7 +149,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
     async def remove_playgroups_member(
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, group_id)
             user_id_str = str(user_id)
             row.members = [m for m in row.members if m["user_id"] != user_id_str]
@@ -158,7 +158,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
     async def promote_admin_playgroups_member(
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, group_id)
             user_id_str = str(user_id)
 
@@ -177,7 +177,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
     async def update_member_color(
         self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, group_id)
             user_id_str = str(user_id)
 
@@ -189,7 +189,7 @@ class PostgresPlaygroupRepository(PlaygroupRepository):
             flag_modified(row, "members")
 
     async def delete(self, group_id: uuid.UUID) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(PlayGroupTable, group_id)
             if row is not None:
                 await session.delete(row)

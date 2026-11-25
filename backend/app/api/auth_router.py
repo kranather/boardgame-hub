@@ -3,7 +3,7 @@ import logging
 import secrets
 import time
 from fastapi import APIRouter, Depends, HTTPException, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from app.config import COOKIE_DOMAIN
 from app.helpers.helper_user_service import AUTH_COOKIE_NAME
 from app.dependencies import (
@@ -277,11 +277,15 @@ async def verify_email(
     # 2. Check expiry
     expires_at = datetime.fromisoformat(token_record.expires_at)
     if datetime.now(timezone.utc) > expires_at:
-        # Clean up the stale token before rejecting
+        # Clean up the stale token before rejecting. Returned, not raised:
+        # an exception would roll the deletion back with the rest of the
+        # request's unit of work (F4-01).
         await verification_repo.delete_token(token)
-        raise HTTPException(
+        return JSONResponse(
             status_code=410,
-            detail="Verification link has expired. Please register again or request a new link.",
+            content={
+                "detail": "Verification link has expired. Please register again or request a new link."
+            },
         )
 
     # 3. Mark the user as verified

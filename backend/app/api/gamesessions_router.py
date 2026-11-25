@@ -25,6 +25,8 @@ from app.dependencies import (
     get_user_libraries_repository,
     get_notifications_repository,
     get_user_repository,
+    standalone_oauth_token_repository,
+    standalone_user_repository,
 )
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
@@ -80,8 +82,6 @@ async def _schedule_session_reconcile(
     gamesessions_repo: GameSessionsRepository,
     playgroups_repo: PlaygroupRepository,
     boardgames_repo: BoardgamesRepository,
-    users_repo: UserRepository,
-    oauth_tokens_repo: OAuthTokenRepository,
 ) -> None:
     """Schedule Google Calendar reconciliation for each participant of
     `session_id`. Background-only — must not affect the caller's response.
@@ -102,6 +102,10 @@ async def _schedule_session_reconcile(
             game_name = game.canonical_name
 
     cancelled = session.status == GameSessionState.CANCELLED
+    # The tasks run after the request's unit of work has been committed and
+    # closed: they get their own repositories (F4-01).
+    users_repo = standalone_user_repository()
+    oauth_tokens_repo = standalone_oauth_token_repository()
 
     for p in session.participants:
         if cancelled or p.status == GameSessionParticipantState.DECLINED:
@@ -420,7 +424,6 @@ async def withdraw_from_group_sessions(
         await _schedule_session_reconcile(
             session.id, background_tasks,
             gamesessions_repo, playgroups_repo, boardgames_repo,
-            users_repo, oauth_tokens_repo,
         )
 
 
@@ -569,7 +572,6 @@ async def create_gamesession(
     await _schedule_session_reconcile(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
 
     return GameSessionResponse.model_validate(gamesession.model_dump())
@@ -720,7 +722,6 @@ async def respond_to_session(
     await _schedule_session_reconcile(
         session_id_uuid, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
 
     return {"message": "Response recorded"}
@@ -762,7 +763,6 @@ async def vote_date(
     await _schedule_session_reconcile(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
     return {"message": "Vote recorded"}
 
@@ -804,7 +804,6 @@ async def vote_game(
     await _schedule_session_reconcile(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
     # todo: create VoteGameResponse
     return {"message": "Vote recorded"}
@@ -858,7 +857,6 @@ async def cancel_session(
     await _schedule_session_reconcile(
         session_id_uuid, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
 
     # todo: create VoteGameResponse
@@ -912,7 +910,6 @@ async def add_date_poll_option(
     await _schedule_session_reconcile(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
     return GameSessionResponse.model_validate(updated)
 
@@ -938,7 +935,6 @@ async def remove_date_poll_option(
     await _schedule_session_reconcile(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
     return GameSessionResponse.model_validate(updated)
 
@@ -1041,7 +1037,6 @@ async def force_close_session(
     await _schedule_session_reconcile(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
-        users_repo, oauth_tokens_repo,
     )
 
     updated = await gamesessions_repo.get_by_id(session_id)

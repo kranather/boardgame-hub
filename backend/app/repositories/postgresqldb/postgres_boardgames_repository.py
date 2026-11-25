@@ -4,7 +4,7 @@ from typing import List
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.db import get_db_session
+from app.repositories.postgresqldb.base import PostgresRepository
 from app.orm_models.boardgame import BoardGameTable
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.models.boardgame_repo import (
@@ -32,19 +32,19 @@ def _orm_to_pydantic(row: BoardGameTable) -> BoardGameDb:
     return BoardGameDb.model_validate(row, from_attributes=True)
 
 
-class PostgresBoardGameRepository(BoardgamesRepository):
+class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
 
     # ------------------------------------------------------------------
     # Read
     # ------------------------------------------------------------------
 
     async def get_by_id(self, boardgame_id: uuid.UUID) -> BoardGameDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(BoardGameTable, boardgame_id)
         return _orm_to_pydantic(row) if row else None
 
     async def get_by_bgg_id(self, bgg_id: str) -> BoardGameDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(BoardGameTable).where(BoardGameTable.bgg_id == bgg_id)
             )
@@ -52,7 +52,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
         return _orm_to_pydantic(row) if row else None
 
     async def get_all(self, limit: int = 1000) -> List[BoardGameDb]:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(BoardGameTable).limit(limit)
             )
@@ -60,7 +60,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
         return [_orm_to_pydantic(row) for row in rows]
 
     async def list_name_entries(self) -> List[BoardGameNameEntry]:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(
                     BoardGameTable.id,
@@ -84,7 +84,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
         # is *partial* (migration 20260413), and Postgres only infers a partial index
         # as the conflict arbiter when the ON CONFLICT clause repeats its predicate.
         # Rows with bgg_id = NULL (manual games) never conflict and are always inserted.
-        async with get_db_session() as session:
+        async with self._db() as session:
             stmt = pg_insert(BoardGameTable).values(
                 id=boardgame.id,
                 canonical_name=boardgame.canonical_name,
@@ -121,7 +121,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
             return existing_id
 
     async def update(self, boardgame_id: uuid.UUID, update_data: UpdateBoardGameDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(BoardGameTable, boardgame_id)
             if not row:
                 return
@@ -173,7 +173,7 @@ class PostgresBoardGameRepository(BoardgamesRepository):
 
         query = query.limit(limit)
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(query)
             rows = result.scalars().all()
 

@@ -63,11 +63,16 @@ flowchart TD
 
 ### Sessioni del database
 
-`app/db.py` crea un engine asincrono (asyncpg, pool 10 + 20) e il context manager `get_db_session()`: commit all'uscita, rollback su eccezione.
+`app/db.py` crea un engine asincrono (asyncpg, pool 10 + 20) e due modi di aprire una transazione (F4-01):
 
-**Ogni metodo di repository apre la propria sessione**, quindi la propria transazione. Un endpoint che chiama più metodi (es. registrazione: utente + libreria; voto + chiusura) **non è atomico**: se un passo fallisce, quelli precedenti restano salvati. La sessione per richiesta (Unit of Work) è F4-01.
+- **`get_request_session`**, dipendenza FastAPI: **una sessione, e quindi una transazione, per richiesta**. Le funzioni di `app/dependencies.py` passano questa sessione a ogni repository, e FastAPI risolve la dipendenza una sola volta per richiesta: tutti i repository di un endpoint lavorano nella stessa transazione. Commit alla fine; **qualsiasi eccezione, `HTTPException` compresa, annulla tutte le scritture della richiesta**. Un flusso a più passi (registrazione: utente + libreria; eliminazione di un gruppo con le sue sessioni; voto + chiusura + notifiche) viene quindi salvato tutto o niente (`tests/test_unit_of_work.py`). Per scrivere e rispondere comunque con un errore bisogna restituire la risposta invece di sollevarla: è il caso di `verify-email` con link scaduto, che cancella il token e risponde 410.
+- **`get_db_session()`**, context manager: commit all'uscita, rollback su eccezione. Lo usano lo scheduler (una transazione per ogni sessione chiusa, così un errore non annulla le altre) e i repository **senza sessione**.
 
-Solo alcune mutazioni read-modify-write sulle colonne JSONB bloccano la riga con `SELECT ... FOR UPDATE` dentro il metodo: voti su date e giochi, ritiro di un partecipante (`postgres_gamesessions_repository.py`), visibilità di un gioco in libreria. La risposta a un invito usa invece un `UPDATE` condizionale atomico. Le altre (membri e inviti dei gruppi, risposte alle sessioni, opzioni dei poll) possono perdere aggiornamenti concorrenti (F4-02).
+I repository (`app/repositories/postgresqldb/base.py`) funzionano in due modi: `Repo(session)` lavora nella transazione ricevuta e fa solo `flush` alla fine di ogni metodo, così le violazioni di vincoli emergono nel metodo che le causa; `Repo()` apre e committa una transazione per ogni chiamata. Il secondo modo serve a ciò che gira fuori da una richiesta o dopo la sua fine: i task in background (che ricevono i repository da `standalone_*` in `app/dependencies.py`), il job di import BGG, lo scheduler per le chiamate a Google Calendar dopo il commit, i test.
+
+FastAPI 0.110 esegue il commit dopo che l'endpoint ha restituito la risposta e **prima di inviarla**: il client non riceve mai un successo per dati che non sono stati salvati. Le chiamate esterne fatte dentro l'endpoint, invece, non si annullano: un'email inviata durante la registrazione parte anche se poi il commit fallisce.
+
+Alcune mutazioni read-modify-write sulle colonne JSONB bloccano la riga con `SELECT ... FOR UPDATE`, e il blocco dura **fino alla fine della richiesta**. La lettura bloccata usa `populate_existing`, così lavora sul contenuto attuale della riga anche se la stessa richiesta l'aveva già letta prima. Sono bloccate: voti su date e giochi, ritiro di un partecipante (`postgres_gamesessions_repository.py`), visibilità di un gioco in libreria. La risposta a un invito usa invece un `UPDATE` condizionale atomico. Le altre (membri e inviti dei gruppi, risposte alle sessioni, opzioni dei poll) possono perdere aggiornamenti concorrenti (F4-02).
 
 ### Autenticazione
 
@@ -93,6 +98,7 @@ sequenceDiagram
     R->>GS: replace_session_date_votes (FOR UPDATE)
     R->>R: check_and_close_session (può chiudere / tie_break / annullare)
     R->>BT: riconciliazione Google Calendar dei partecipanti
+    R->>R: commit della transazione della richiesta (rollback se qualcosa è fallito)
     R-->>FE: 200 {"message": "Vote recorded"}
     BT->>BT: upsert / delete eventi (dopo la risposta)
 ```
@@ -101,7 +107,7 @@ sequenceDiagram
 
 | Meccanismo | Cosa fa | Limiti |
 |---|---|---|
-| `BackgroundTasks` di FastAPI | Dopo ogni modifica di una sessione, aggiorna o rimuove gli eventi Google Calendar dei partecipanti, dopo aver risposto al client. | Nessun retry; errori solo nel log. |
+| `BackgroundTasks` di FastAPI | Dopo ogni modifica di una sessione, aggiorna o rimuove gli eventi Google Calendar dei partecipanti, dopo aver risposto al client. Usano repository senza sessione: quella della richiesta è già chiusa. | Nessun retry; errori solo nel log. |
 | APScheduler (`app/services/deadline_scheduler.py`) | Ogni `DEADLINE_SCHEDULER_INTERVAL_SECONDS` chiude le sessioni in `voting` con scadenza passata e sincronizza il calendario. Disattivabile con `DEADLINE_SCHEDULER_DISABLED=1`. | Presuppone **un solo worker** (F4-12). Come ripiego, la chiusura avviene anche alla lettura della sessione. |
 | `asyncio.create_task` (`bgg_router.py`) | Import asincrono della collezione BGG; stato del job in un dizionario in memoria (`_import_jobs`) interrogato dal frontend in polling. | Lo stato si perde al riavvio e non è condiviso tra worker (F4-06). |
 | Chiamate sincrone | Le email (Resend) partono dentro la richiesta. | Bloccano l'event loop durante l'invio (F4-07). |
