@@ -143,10 +143,13 @@ I file `.env` **non vanno letti né committati** (`.claude/settings.json` ne neg
 2. **F1-16**, poi **F1-01 → F1-08**, **F1-17**, **F1-09 → F1-15** — hotfix sicurezza e bug, ognuno con test (F1-16 per primo: blocca la factory `make_session` usata dai test successivi)
 3. **F2-03 → F2-06** — completamento rete di sicurezza e CI
 4. **F3 (D0 → D5)** — documentazione (può procedere in parallelo da F1 in poi)
-5. **F4** — refactor backend
-6. **F5** — refactor frontend
-7. **F6** — evoluzioni: richiedono decisione dell'utente prima di iniziare
-8. **F7** — logging strutturato + Seq (in coda per scelta dell'utente; F7-01…F7-04 si possono anticipare: non richiedono Seq, che resta opzionale. F7-05 attende l'infrastruttura dell'utente)
+5. **F4-01** — una transazione per richiesta
+6. **F8** — pipeline e deploy (decisione utente 2026-11-25: prima del resto dei refactor, così ogni deploy successivo è più sicuro). Ordine interno: F8-01 → F8-14 come numerati; F8-15 solo quando servirà la produzione
+7. **F9** — migrazione a Woodpecker CI (dopo F8, che rende gli script portabili)
+8. **F4** (da F4-02) — refactor backend
+9. **F5** — refactor frontend
+10. **F6** — evoluzioni: richiedono decisione dell'utente prima di iniziare
+11. **F7** — logging strutturato + Seq (in coda per scelta dell'utente; F7-01…F7-04 si possono anticipare: non richiedono Seq, che resta opzionale. F7-05 attende l'infrastruttura dell'utente)
 
 ---
 
@@ -528,6 +531,97 @@ Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a
 
 ---
 
+## F8 — Pipeline e deploy *(richiesta utente, 2026-11-25)*
+
+Obiettivo: deploy più sicuri, più leggeri per la VM (piccola, nessun cloud) e più facili da ripristinare; script di `cicd/` ripuliti. Origine: revisione di `.drone.yml` e di `cicd/` del 2026-11-25 (stato attuale descritto in [`docs/DEPLOYMENT.md`](../DEPLOYMENT.md) e [`docs/RELEASE.md`](../RELEASE.md)).
+
+Regole della fase:
+
+- **La logica sta negli script di `cicd/`, il file della pipeline resta sottile** (variabili, segreti, ordine degli step). Così quasi tutto il lavoro resta valido anche dopo la migrazione a Woodpecker (F9).
+- Branch con prefisso `build/` (il prefisso `ci/` non si può usare, vedi CONTRIBUTING).
+- Ogni script modificato passa `shellcheck` e, dove c'è logica, ha un test `bats` (da F8-02) che fallisce sullo script vecchio. Gli script girano nei test con `systemctl`, `sudo`, `ssh` e `pip` finti nel `PATH`: nessun server reale.
+- Ogni modifica che richiede un intervento sul server (sudoers, pacchetti, cartelle, configurazione del runner) va in un blocco ⚠️ AZIONE RICHIESTA, con i comandi per tornare indietro.
+- Ogni task aggiorna `DEPLOYMENT.md` e/o `RELEASE.md` nello stesso branch.
+- Verifica finale di ogni task: un build Drone completo su `development` dopo il merge (AZIONE UTENTE), annotato nel registro.
+
+### Correzioni urgenti
+
+- [ ] **F8-01 — Permessi del `.env` e controllo dei servizi**
+  - `backend-cd.sh` (e la copia `_testing`): `chmod 600 .env` prima dell'avvio. Oggi il file con password del DB, `JWT_SECRET` e chiavi Google prende i permessi predefiniti (di solito `644`): leggibile da ogni utente della VM.
+  - Controllo "il servizio esiste?" su tutti e quattro gli script di deploy: `grep -q "^${SERVICE_NAME}"` trova anche `boardgame-frontend.service` e `boardgame-coll.service`, quindi al primo deploy di un servizio nuovo `systemctl stop` fallisce e, con `set -e`, il deploy si ferma. Confrontare il nome completo (`^${SERVICE_NAME}\.service`).
+  - AZIONE UTENTE dopo il deploy: `stat -c '%a %U' /opt/boardgame-hub/backend/.env` → `600 boardgame`.
+
+### Fondamenta
+
+- [ ] **F8-02 — Controlli sugli script**: nuovo step (o pipeline) `cicd-checks` con `shellcheck` su `cicd/*.sh` e `frontend/scripts/*.sh` e test `bats` in `cicd/tests/` (immagini con versione fissata). Correggere gli avvisi di `shellcheck` esistenti. Primi test: quelli di F8-01.
+- [ ] **F8-03 — Script di deploy unificati**
+  - Un solo `cicd/deploy-backend.sh` e un solo `cicd/deploy-frontend.sh`, parametrici: nome del servizio, cartella, porta, utente, passati come argomenti (`ssh ... "bash -s" -- <args> < script`). Sostituiscono `backend-cd.sh`, `backend-cd_testing.sh`, `frontend.sh`, `frontend_testing.sh`.
+  - L'ambiente "coll" (manuale) usa gli stessi script: in `DEPLOYMENT.md` i comandi esatti per distribuirlo.
+  - Rimuovere `cicd/backend-ci.sh` (non usato) e il codice commentato.
+  - Test `bats`: stessi comandi `systemctl` e stessi file della versione precedente, per testing e coll.
+- [ ] **F8-04 — Unit systemd e prerequisiti del server**
+  - Unit in `cicd/systemd/*.service` (modelli con i parametri di F8-03), **riscritte a ogni deploy** + `daemon-reload` (oggi vengono create solo se mancano, quindi una modifica non arriva mai sul server). Aggiunte: `After=`/`Wants=network-online.target`, `RestartSec=5`, `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectSystem=full`; `enable --now` / `restart` al posto di `start` + `enable`.
+  - Controllo all'inizio del deploy backend: `python3` del server deve essere 3.12 (stessa versione con cui la CI compila i `.pyc`), altrimenti errore esplicito.
+  - Frontend: `serve` installato con versione fissata ed eseguito direttamente, invece di `npx serve` (che lo scarica da npm all'avvio, all'ultima versione).
+  - **sudoers ristretto** (AZIONE UTENTE): solo i comandi esatti, con percorsi fissi, che servono agli script (`install` della unit, `systemctl daemon-reload|restart|enable <servizio>`). Oggi un `sudo tee` senza limiti equivale a poter scrivere qualsiasi file come root. Prima di cambiare: `sudo -l -U boardgame` (sola lettura) e copia del file attuale.
+
+### Deploy più sicuri
+
+- [ ] **F8-05 — Controllo di salute dopo il deploy**: alla fine del deploy backend, `curl` a `http://127.0.0.1:<porta>/api/health` con alcuni tentativi; frontend: `index.html` servito. Se fallisce, lo step fallisce e il build diventa rosso (oggi resta verde anche se il servizio non riparte).
+- [ ] **F8-06 — Rilasci versionati, deploy senza disservizio e rollback**
+  - Ogni deploy in `/opt/boardgame-hub/<componente>/releases/<versione>/`; collegamento `current` → rilascio attivo; la unit parte da `current`. Il rilascio nuovo si prepara mentre il vecchio è attivo, poi si sposta il collegamento e si riavvia una volta sola (oggi la cartella viene cancellata a servizio acceso e il backend resta spento durante tutto il `pip install`).
+  - venv fuori dal rilascio, ricreato solo se cambia l'hash di `requirements.txt`; niente `pip install --upgrade pip` a ogni deploy.
+  - Frontend: nessun riavvio di `serve` (legge i file dal disco), salvo cambio della unit.
+  - Si tengono gli ultimi 3 rilasci; `cicd/rollback.sh <componente> [versione]` riporta `current` al rilascio precedente e riavvia. Se il controllo di salute (F8-05) fallisce, rollback automatico.
+  - AZIONE UTENTE: migrazione una tantum delle cartelle sul server (comandi pronti) e prova del rollback.
+  - Nota: il rollback riguarda il codice, non lo schema del DB (le migrazioni restano compatibili con la versione precedente, vedi `DEPLOYMENT.md`).
+- [ ] **F8-07 — Backup del DB prima delle migrazioni**: `pg_dump` del DB testing prima di `alembic upgrade head`, con gli ultimi N dump conservati e `pg_restore` documentato. Dove salvarli e con quale utente: decisione Q12. La migrazione non parte se il backup fallisce.
+- [ ] **F8-08 — Chiave SSH del server fissata**: la chiave pubblica di `192.168.1.104` in un segreto (`known_hosts`) al posto di `ssh-keyscan` a ogni build, che accetta qualsiasi chiave e quindi non protegge da un'impersonificazione in LAN. Stessa scrittura della chiave privata nei due step (`tr -d '\r'` manca nel deploy del frontend).
+
+### Versioni e release
+
+- [ ] **F8-09 — `bump-version` robusto e tag solo a build riuscito**
+  - All'inizio: `git fetch` e confronto `HEAD` = `origin/development`, con un messaggio chiaro se diversi (caso del 2026-11-25: "Restart" su un commit vecchio → push rifiutato solo alla fine dello step).
+  - Clone completo (`git fetch --unshallow --tags`): con il clone parziale di Drone `git describe` può non trovare l'ultimo tag e calcolare un salto sbagliato.
+  - Major solo per `!:` nell'oggetto o `BREAKING CHANGE:` / `BREAKING-CHANGE:` a inizio riga (oggi basta la parola in un punto qualsiasi del corpo).
+  - Versione calcolata nel primo step **senza** push; commit e tag inviati con un solo `git push --atomic` nell'ultimo step, solo se build, deploy e APK sono riusciti. Niente più tag senza release.
+  - Test `bats` sul calcolo della versione (repository git temporaneo con commit finti).
+
+### Build più leggeri per la VM
+
+- [ ] **F8-10 — Una sola build React**: `build-apk` usa la build di `build-react` dal volume `/artifacts` invece di rifare `yarn install` + `yarn build` (stesso `.env`).
+- [ ] **F8-11 — Immagini con versione fissata e cache**
+  - `mingc/android-build-box:latest` → versione precisa (immagine di diversi GB: con `latest` può cambiare tra un build e l'altro).
+  - Cache di yarn e pip su una cartella della VM (richiede il repository *trusted*: AZIONE UTENTE), con pulizia periodica.
+- [ ] **F8-12 — Un build alla volta**: runner con un job alla volta (`DRONE_RUNNER_CAPACITY=1`, AZIONE UTENTE) oppure dipendenza tra le due pipeline, perché test del backend con PostgreSQL, build React e build Android insieme saturano la RAM della VM. Misurare durata e memoria prima e dopo (annotare nel registro).
+
+### Rete, avvisi, produzione
+
+- [ ] **F8-13 — uvicorn dietro Cloudflare Tunnel**: `--forwarded-allow-ips` con l'indirizzo di `cloudflared` (oggi il backend vede l'IP del tunnel, non quello degli utenti: serve a F4-11 rate limit e a F7 log); bind su `127.0.0.1` se `cloudflared` gira sulla stessa VM. Dipende da Q10.
+- [ ] **F8-14 — Avvisi in caso di errore**: notifica solo quando un build fallisce. Canale: decisione Q11.
+- [ ] **F8-15 — Pipeline di produzione con promote** *(richiede decisione dell'utente: solo quando servirà la produzione)*: evento `promote` con `target: production` (il filtro `target` è già predisposto e commentato in `.drone.yml`), stesso artefatto del testing senza ricompilare, segreti `*_PRODUCTION`, APK `com.boardgame.hub`.
+
+---
+
+## F9 — Migrazione a Woodpecker CI *(richiesta utente, 2026-11-25)*
+
+Obiettivo: sostituire Drone con **Woodpecker CI** (fork comunitario di Drone, stesso modello a container, sviluppo attivo) restando sulla propria infrastruttura. Si fa **dopo F8**: con la logica negli script di `cicd/`, la migrazione riguarda quasi solo il file della pipeline. Drone resta installato e funzionante finché Woodpecker non ha completato due release di fila.
+
+- [ ] **F9-01 — Verifica e guida di installazione**
+  - Verificare sulla documentazione ufficiale di Woodpecker la versione stabile corrente e le differenze rispetto a Drone che toccano questo progetto: file in `.woodpecker/`, avvio manuale (`event: manual`) al posto di `custom`, sintassi dei segreti (`from_secret`), `depends_on` tra step e tra workflow, `services`, volumi e repository *trusted*, integrazione con GitHub (OAuth app), plugin o alternativa allo script `curl` per la release.
+  - Nuovo `docs/infra/WOODPECKER_SETUP.md` (come `SEQ_SETUP.md`): dove installarlo (decisione Q13), risorse, server + agent con Docker, OAuth app GitHub, primo amministratore, backup del suo database, aggiornamenti.
+- [ ] **F9-02 — Installazione** *(AZIONE UTENTE: l'agente fornisce comandi e configurazione in un blocco ⚠️ AZIONE RICHIESTA)*: server e agent attivi, repository attivato, segreti ricreati con gli stessi nomi (elenco in `DEPLOYMENT.md`, valori mai in chat). Esito annotato nel registro.
+- [ ] **F9-03 — Pipeline Woodpecker**
+  - `.woodpecker/backend.yaml` e `.woodpecker/frontend.yaml` equivalenti alle pipeline Drone, con gli stessi script di `cicd/`.
+  - Le due CI convivono: Drone parte su `custom`, Woodpecker su `manual`. Per le prove, una variabile `DEPLOY=0` che salta deploy, migrazioni, push dei tag e release.
+  - AZIONE UTENTE: un run di prova con `DEPLOY=0` su un branch di prova, con confronto dei log con Drone.
+- [ ] **F9-04 — Passaggio**: primo build completo con Woodpecker su `development` (deploy, migrazioni, APK, release), poi un secondo. Drone non si usa più ma resta installato. Se qualcosa non va: si torna a Drone, che è invariato.
+- [ ] **F9-05 — Dismissione di Drone**
+  - Rimuovere `.drone.yml`; disattivare il repository in Drone; revocare chiavi e token usati solo da Drone; spegnere server e runner (AZIONE UTENTE).
+  - Aggiornare tutti i riferimenti a Drone: `DEPLOYMENT.md`, `RELEASE.md`, `ANDROID.md`, `ARCHITECTURE.md`, `ENVIRONMENT_VARIABLES.md`, `LOCAL_SETUP.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `README.md`, i commenti negli script e i task ancora aperti di questo piano (per esempio i segreti Seq in F7-05).
+
+---
+
 ## Decisioni aperte (chiedere all'utente)
 
 | ID | Domanda | Default proposto |
@@ -540,6 +634,10 @@ Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a
 | Q9 | ~~F1-19: chi esce o viene rimosso da un gruppo cosa deve poter fare sulle sessioni del gruppo ancora aperte?~~ | **Chiusa (F1-19):** A+B — 403 sugli endpoint di sessione e `declined` (voti rimossi) nelle sessioni non chiuse |
 | Q8 | ~~F1-18: una sessione in cui nessuno ha accettato in che stato deve finire?~~ | **Chiusa (F1-18):** `CANCELLED`, senza notifiche, anche prima della deadline e senza deadline |
 | Q7 | Inserimento manuale dei giochi: il dialog "Add Game Manually" è commentato in `LibraryPage.js` (~r. 361) per scelta; l'unica fonte è l'import BGG (che richiede `BGG_API_TOKEN`). Va ripensato? | Da analizzare in un secondo momento (decisione utente, emersa in F1-15) |
+| Q10 | F8-13: `cloudflared` gira sulla stessa VM del backend (`192.168.1.104`) o su un'altra macchina? Con quale IP raggiunge uvicorn? | Da chiedere prima di F8-13 |
+| Q11 | F8-14: su quale canale arrivano gli avvisi dei build falliti (email, Telegram, Discord, altro)? | Da chiedere prima di F8-14 |
+| Q12 | F8-07: dove conservare i backup del DB (server del DB `192.168.1.106`, VM del deploy, altro), quanti, e con quale utente fare `pg_dump`? | Sul server del DB, ultimi 7, utente delle migrazioni |
+| Q13 | F9-01: dove installare Woodpecker (stessa macchina di Drone, LXC dedicato come per Seq, altro)? | Da chiedere in F9-01 |
 | Q6 | La registrazione è disattivata solo nel frontend (`REACT_APP_ENABLE_REGISTRATION=false` in Drone) ma `POST /api/auth/register` resta aperto: va bloccato anche nel backend (es. `REGISTRATION_ENABLED` / invite-only)? | Sì, flag backend con default chiuso in produzione |
 
 ---
@@ -589,3 +687,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-23 | F2-08 | fatto | `build/F2-08-frontend-eslint` | Causa del vecchio blocco CI trovata (Drone imposta `CI=true`, 6 warning `exhaustive-deps` → errori). ESLint completo (regole CRA + hooks), 15 `no-unused-vars` corretti, `build-react` senza `CI: false` / `DISABLE_ESLINT_PLUGIN` (confermato dall'utente). 20 test Jest verdi, `CI=true yarn build` ok. AZIONE UTENTE: al primo run Drone dopo il merge verificare che `build-react` passi — in attesa. Fase F2 completata. Prossimo task: D4 |
 | 2026-11-23 | D4 | fatto | `docs/D4-operations` | `DEPLOYMENT.md`, `ANDROID.md`, `RELEASE.md` dal codice (`.drone.yml`, `cicd/`, Gradle, Capacitor). Q4 chiusa (Cloudflare Tunnel, configurazione fuori dal repository); ambiente "coll" confermato attivo e distribuito a mano. CI temporaneamente bloccata da `GITHUB_TOKEN_TESTING` scaduto: l'utente lo sistemerà a fine piano (verifiche Drone di F2-05/F2-06/F2-08 rimandate). Solo documentazione: nessuna azione richiesta su DB o server. Prossimo task: D5 |
 | 2026-11-23 | D5 | fatto | `docs/D5-development` | `CONTRIBUTING.md`, `CLAUDE.md`, `docs/PRD.md` dal codice e dal piano. Solo documentazione: nessuna azione richiesta su DB o server. Fase F3 completata. Prossimo task: F4-01 (Unit of Work) |
+| 2026-11-25 | Piano F8/F9 | fatto | `docs/F8-F9-pipeline-plan` | Nuove fasi F8 (pipeline e deploy: 15 task da revisione di `.drone.yml` e `cicd/`) e F9 (migrazione a Woodpecker CI), decisioni Q10–Q13, ordine di esecuzione aggiornato (F8 e F9 dopo F4-01, prima di F4-02). Build v1.3.0: `bump-version` riuscito dopo il rinnovo di `GITHUB_TOKEN_TESTING`; **il deploy del backend è fallito**, da analizzare. Solo documentazione: nessuna azione richiesta su DB o server. Prossimo task: merge di F4-01, analisi del guasto del backend, poi F8-01 |
