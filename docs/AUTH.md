@@ -6,7 +6,7 @@ Come si entra in BoardGame Hub, ricavato da `backend/app/api/auth_router.py`, `g
 
 - Dopo ogni login il backend emette un **JWT HS256** firmato con `JWT_SECRET`, valido **24 ore**, con l'id dell'utente. Non c'è refresh token: alla scadenza si rifà il login.
 - Ogni endpoint protetto usa `get_current_user`, che legge il token da **`Authorization: Bearer <jwt>`** oppure dal cookie HttpOnly **`auth_token`**; con entrambi vince l'header. Token assente o non valido → 401.
-- `JWT_SECRET` è obbligatorio fuori da `ENVIRONMENT=development` (l'app non parte senza).
+- `JWT_SECRET` è obbligatorio fuori da `ENVIRONMENT=development`: senza, il server non parte (controllo all'avvio in `server.py`; le migrazioni non ne hanno bisogno).
 
 ## Email e password
 

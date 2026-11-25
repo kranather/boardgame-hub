@@ -17,6 +17,11 @@ from app.api.boardgames_router import boardgames_router
 from app.api.bgg_router import  bgg_router
 from app.api.calendar_router import calendar_router
 from app.services.deadline_scheduler import start_scheduler, shutdown_scheduler
+from app.config import check_required_settings
+
+# Outside development the server does not start without a real JWT_SECRET
+# (F1-14); checked here and not in app.config so migrations do not need it.
+check_required_settings()
 
 
 @asynccontextmanager
