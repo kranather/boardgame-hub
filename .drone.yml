@@ -160,6 +160,9 @@ steps:
           DEADLINE_SCHEDULER_DISABLED=0
           DEADLINE_SCHEDULER_INTERVAL_SECONDS=600
           EOF
+        # scp crea il file remoto con i permessi di quello locale: 600 da subito,
+        # non solo dopo il chmod di backend-cd.sh
+        - chmod 600 /deploy/.env
         - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
         #- alembic upgrade head
         - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
