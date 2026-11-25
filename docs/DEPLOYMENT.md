@@ -2,7 +2,7 @@
 
 Come il codice arriva sui server. Tutto è derivato da `.drone.yml` e dagli script in `cicd/`; dove una parte vive fuori dal repository è detto esplicitamente.
 
-Questo documento descrive lo stato attuale. I miglioramenti pianificati (permessi del `.env`, script unificati, rilasci versionati con rollback, controllo di salute, backup prima delle migrazioni, tag solo a build riuscito) sono la fase F8 del [piano](plans/IMPROVEMENT_PLAN.md#f8--pipeline-e-deploy-richiesta-utente-2026-11-25); la migrazione a Woodpecker CI è F9.
+Questo documento descrive lo stato attuale. I miglioramenti pianificati (script unificati, rilasci versionati con rollback, controllo di salute, backup prima delle migrazioni, tag solo a build riuscito) sono la fase F8 del [piano](plans/IMPROVEMENT_PLAN.md#f8--pipeline-e-deploy-richiesta-utente-2026-11-25); la migrazione a Woodpecker CI è F9.
 
 ## Panoramica
 
@@ -44,19 +44,19 @@ Usa un servizio `postgres-test` (`postgres:15`, credenziali valide solo dentro l
 |---|---|---|---|
 | `backend-checks` | `python:3.12.3` | venv in `/tmp`, `requirements-dev.txt`, `ruff check .`, `mypy app`, attesa di `postgres-test`, `pytest -q` (incluso `alembic check` contro lo schema ORM, F2-06) | niente migrazioni, niente deploy |
 | `backend-ci` | `python:3.12.3` | venv, `requirements.txt`, `compileall -b -f .` (i `.pyc` stanno accanto ai sorgenti), copia in `/deploy` di tutti i `.pyc` e di `requirements.txt`, scrive un `.env` **solo locale allo step** con le due URL del DB, `alembic upgrade head` contro il DB testing | niente deploy |
-| `backend-cd` | `debian:12` | SSH su `192.168.1.104`, `rm -rf` e ricreazione della cartella, scrive `/deploy/.env` con la configurazione (sotto), `scp` di tutto, poi esegue `cicd/backend-cd.sh` sul server | — |
+| `backend-cd` | `debian:12` | SSH su `192.168.1.104`, `rm -rf` e ricreazione della cartella, scrive `/deploy/.env` con la configurazione (sotto) con permessi `600`, `scp` di tutto, poi esegue `cicd/backend-cd.sh` sul server | — |
 
 Punti da sapere:
 
 - **Sul server vanno solo i `.pyc`**, compilati con Python 3.12: il Python del server (`python3`, usato per il venv) deve essere 3.12, altrimenti i `.pyc` non si caricano. Le migrazioni Alembic non vengono copiate: si applicano solo in CI.
 - Le migrazioni girano **prima** del deploy del codice e mentre la versione precedente è ancora attiva: una migrazione deve restare compatibile con il codice vecchio per qualche minuto.
 - La cartella viene cancellata prima della copia mentre il servizio è ancora acceso; lo stop avviene dentro `backend-cd.sh`. C'è quindi un breve disservizio a ogni deploy.
-- `backend-cd.sh` sul server: ferma `boardgame` se esiste, crea il venv e installa `requirements.txt` (serve accesso a internet dal server), crea la unit **solo se manca**, poi `start` ed `enable`. Una modifica alla unit nello script non viene applicata finché non cancelli a mano `/etc/systemd/system/boardgame.service`.
+- `backend-cd.sh` sul server: ferma `boardgame` se esiste (confronta il nome completo della unit, `boardgame.service`: un controllo per prefisso trovava anche `boardgame-frontend.service`), rimette `.env` a `600`, crea il venv e installa `requirements.txt` (serve accesso a internet dal server), crea la unit **solo se manca**, poi `start` ed `enable`. Una modifica alla unit nello script non viene applicata finché non cancelli a mano `/etc/systemd/system/boardgame.service`.
 - L'utente `boardgame` deve poter eseguire `sudo systemctl` senza password.
 
 ### Configurazione scritta sul server
 
-`backend-cd` genera `/opt/boardgame-hub/backend/.env`, letto da `app/config.py` (`load_dotenv` sulla cartella del backend). Valori fissi nel `.drone.yml`: `ENVIRONMENT=testing`, `CORS_ORIGINS`, `APP_URL=https://boardgamehub.kranather.eu`, `API_URL=https://api.kranather.eu`, `GOOGLE_REDIRECT_URI`, `COOKIE_DOMAIN=.kranather.eu`, `SENDER_EMAIL_FROM`, `HAVEIBEENPWNED_URL`, `DEADLINE_SCHEDULER_DISABLED=0`, `DEADLINE_SCHEDULER_INTERVAL_SECONDS=600`. Il significato di ogni variabile, e quelle scritte ma mai lette, sono in [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md).
+`backend-cd` genera `/opt/boardgame-hub/backend/.env` (permessi `600`, leggibile solo dall'utente `boardgame` che esegue il servizio: contiene password del DB, `JWT_SECRET` e chiavi Google), letto da `app/config.py` (`load_dotenv` sulla cartella del backend). Valori fissi nel `.drone.yml`: `ENVIRONMENT=testing`, `CORS_ORIGINS`, `APP_URL=https://boardgamehub.kranather.eu`, `API_URL=https://api.kranather.eu`, `GOOGLE_REDIRECT_URI`, `COOKIE_DOMAIN=.kranather.eu`, `SENDER_EMAIL_FROM`, `HAVEIBEENPWNED_URL`, `DEADLINE_SCHEDULER_DISABLED=0`, `DEADLINE_SCHEDULER_INTERVAL_SECONDS=600`. Il significato di ogni variabile, e quelle scritte ma mai lette, sono in [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md).
 
 `CORS_ORIGINS` include `https://localhost` e `capacitor://localhost` per le WebView Capacitor di Android e iOS.
 
@@ -113,7 +113,7 @@ Controllo rapido: `curl https://api.kranather.eu/api/health` deve rispondere `{"
 | Porta | `8002` | `3001` |
 | Utente | `boardgame-coll` | `boardgame-coll` |
 
-Gli script fanno le stesse operazioni di quelli di testing (venv, unit creata solo se manca, start/enable). Per questo `CORS_ORIGINS` del testing include `http://192.168.1.104:3001`. File e `.env` di questo ambiente vanno copiati sul server prima di lanciare lo script.
+Gli script fanno le stesse operazioni di quelli di testing (venv, unit creata solo se manca, start/enable). Per questo `CORS_ORIGINS` del testing include `http://192.168.1.104:3001`. File e `.env` di questo ambiente vanno copiati sul server prima di lanciare lo script; `backend-cd_testing.sh` si ferma se il `.env` manca e lo rimette a `600`.
 
 ## File non usati dal deploy
 

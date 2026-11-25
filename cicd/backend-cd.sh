@@ -10,12 +10,14 @@ USER=boardgame
 echo "===BACKEND Deploy systemd started ==="
 
 # Stop del servizio se esiste
-if systemctl list-unit-files | grep -q "^${SERVICE_NAME}"; then
+if systemctl list-unit-files | grep -q "^${SERVICE_NAME}\.service[[:space:]]"; then
   echo "Stopping existing service"
   sudo systemctl stop "$SERVICE_NAME"
 fi
 
 cd $DEPLOY_PATH
+# Il .env contiene password del DB, JWT_SECRET e chiavi Google: solo il proprietario
+chmod 600 .env
 python3 -m venv venv
 source venv/bin/activate
 pip install --upgrade pip

@@ -11,7 +11,7 @@ NPX_PATH=/usr/bin/npx
 echo "===FRONTEND Deploy systemd started ==="
 
 # Stop del servizio se esiste
-if systemctl list-unit-files | grep -q "^${SERVICE_NAME}"; then
+if systemctl list-unit-files | grep -q "^${SERVICE_NAME}\.service[[:space:]]"; then
   echo "Stopping existing service"
   sudo systemctl stop "$SERVICE_NAME"
 fi
