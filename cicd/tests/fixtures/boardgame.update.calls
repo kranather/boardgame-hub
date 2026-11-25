@@ -1,0 +1,7 @@
+systemctl list-unit-files
+systemctl stop boardgame
+python3 -m venv venv
+pip install --upgrade pip
+pip install -r requirements.txt
+systemctl start boardgame
+systemctl enable boardgame

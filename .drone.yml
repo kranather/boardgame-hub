@@ -140,9 +140,6 @@ steps:
       DB_NAME: boardgame_hub_testing
       DB_SERVER: 192.168.1.106
       DB_PORT: 5432
-      #DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
-      #DB_MIGRATIONS_PASSWORD:
-      #  from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TESTING
       DB_APP_USER: boardgame_hub_app_testing
       DB_APP_PASSWORD:
         from_secret: POSTGRES_DB_APP_PASSWORD_TESTING
@@ -166,7 +163,6 @@ steps:
         - ssh-keyscan -H $SERVER >> ~/.ssh/known_hosts
         - ssh $USERNAME@$SERVER "rm -rf $DEPLOY_FOLDER"
         - ssh $USERNAME@$SERVER "mkdir -p $DEPLOY_FOLDER"
-        #DATABASE_URL_MIGRATIONS=postgresql+asyncpg://$DB_MIGRATIONS_USER:$DB_MIGRATIONS_PASSWORD@$DB_SERVER:$DB_PORT/$DB_NAME
         - |
           cat <<EOF > /deploy/.env
           ENVIRONMENT=testing
@@ -192,11 +188,11 @@ steps:
           DEADLINE_SCHEDULER_INTERVAL_SECONDS=600
           EOF
         # scp crea il file remoto con i permessi di quello locale: 600 da subito,
-        # non solo dopo il chmod di backend-cd.sh
+        # non solo dopo il chmod di deploy-backend.sh
         - chmod 600 /deploy/.env
         - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
-        #- alembic upgrade head
-        - ssh "$USERNAME@$SERVER" "bash -s" < cicd/backend-cd.sh
+        # argomenti: servizio, cartella, porta, utente (docs/DEPLOYMENT.md)
+        - ssh "$USERNAME@$SERVER" "bash -s" -- boardgame /opt/boardgame-hub/backend 8001 boardgame < cicd/deploy-backend.sh
 
 ---
 
@@ -304,7 +300,8 @@ steps:
 
       # deploy file statici
       - rsync -avz --delete /artifacts/ $USERNAME@$SERVER:$DEPLOY_FOLDER
-      - cat cicd/frontend.sh | ssh $USERNAME@$SERVER 'bash -s'
+      # argomenti: servizio, cartella, porta, utente (docs/DEPLOYMENT.md)
+      - ssh "$USERNAME@$SERVER" "bash -s" -- boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame < cicd/deploy-frontend.sh
 
   # 3. BUILD APK — build the signed release APK (Capacitor + gradle).
   # Runs after build-react so the runner isn't saturated, and so we could

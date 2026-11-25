@@ -4,3 +4,5 @@
 *.bats text eol=lf
 *.bash text eol=lf
 .githooks/* text eol=lf
+# golden files compared byte by byte with what the scripts produce
+cicd/tests/fixtures/** text eol=lf

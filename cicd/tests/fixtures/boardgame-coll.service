@@ -1,0 +1,14 @@
+[Unit]
+Description=Boardgame Hub Backend
+After=network.target
+
+[Service]
+User=boardgame-coll
+Group=boardgame-coll
+WorkingDirectory=@DEPLOY_PATH@
+ExecStart=@DEPLOY_PATH@/venv/bin/uvicorn server:app --host 0.0.0.0 --port 8002
+Restart=always
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
