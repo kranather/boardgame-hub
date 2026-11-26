@@ -1,14 +1,19 @@
 #!/usr/bin/env bats
 # Deploy scripts cicd/deploy-backend.sh and cicd/deploy-frontend.sh
-# (F8-01, F8-02, F8-03).
+# (F8-01 ... F8-04).
 
 load test_helper
 
-# --- Same commands and same unit as the four scripts they replaced (F8-03) --
-# "fresh": first deploy, nothing installed. "update": unit installed.
+with_env_file() { # <env>: the .env the pipeline copies with the backend
+  use_env "$1"
+  touch "$DIR/.env"
+}
+
+# --- Commands and unit for each environment (golden files, F8-03/F8-04) -----
+# "fresh": first deploy on an empty server. "update": every later deploy.
 
 fresh() { # <env> <service>
-  touch "$WORK/.env"
+  with_env_file "$1"
   run_env "$1"
   assert_success
   assert_calls_match "$2.fresh.calls"
@@ -16,92 +21,159 @@ fresh() { # <env> <service>
 }
 
 update() { # <env> <service>
-  touch "$WORK/.env"
-  installed_units "$2"
-  echo "existing unit" > "$WORK/unit.service"
+  with_env_file "$1"
+  deploy_once "$1"
+  echo "unit edited by hand" > "$UNIT"
   run_env "$1"
   assert_success
   assert_calls_match "$2.update.calls"
-  [ "$(cat "$WORK/unit.service")" = "existing unit" ]
+  # the unit is rewritten at every deploy (F8-04): no more stale units
+  assert_unit_matches "$2.service"
 }
 
-@test "testing backend: first deploy as before"   { fresh  "$ENV_TESTING_BACKEND"  boardgame; }
-@test "testing backend: update as before"         { update "$ENV_TESTING_BACKEND"  boardgame; }
-@test "coll backend: first deploy as before"      { fresh  "$ENV_COLL_BACKEND"     boardgame-coll; }
-@test "coll backend: update as before"            { update "$ENV_COLL_BACKEND"     boardgame-coll; }
-@test "testing frontend: first deploy as before"  { fresh  "$ENV_TESTING_FRONTEND" boardgame-frontend; }
-@test "testing frontend: update as before"        { update "$ENV_TESTING_FRONTEND" boardgame-frontend; }
-@test "coll frontend: first deploy as before"     { fresh  "$ENV_COLL_FRONTEND"    boardgame-coll-frontend; }
-@test "coll frontend: update as before"           { update "$ENV_COLL_FRONTEND"    boardgame-coll-frontend; }
+@test "testing backend: first deploy"   { fresh  "$ENV_TESTING_BACKEND"  boardgame; }
+@test "testing backend: update"         { update "$ENV_TESTING_BACKEND"  boardgame; }
+@test "coll backend: first deploy"      { fresh  "$ENV_COLL_BACKEND"     boardgame-coll; }
+@test "coll backend: update"            { update "$ENV_COLL_BACKEND"     boardgame-coll; }
+@test "testing frontend: first deploy"  { fresh  "$ENV_TESTING_FRONTEND" boardgame-frontend; }
+@test "testing frontend: update"        { update "$ENV_TESTING_FRONTEND" boardgame-frontend; }
+@test "coll frontend: first deploy"     { fresh  "$ENV_COLL_FRONTEND"    boardgame-coll-frontend; }
+@test "coll frontend: update"           { update "$ENV_COLL_FRONTEND"    boardgame-coll-frontend; }
 
-# --- Where the real environments are deployed --------------------------------
+# --- systemd units (F8-04) ----------------------------------------------------
 
-@test ".drone.yml deploys the testing backend with the same values as before" {
-  grep -qF '"bash -s" -- boardgame /opt/boardgame-hub/backend 8001 boardgame < cicd/deploy-backend.sh' \
-    "$CICD_DIR/../.drone.yml"
+@test "units wait for the network and are hardened" {
+  local template
+  for template in "$CICD_DIR"/systemd/*.service; do
+    grep -qxF "After=network-online.target" "$template"
+    grep -qxF "Wants=network-online.target" "$template"
+    grep -qxF "RestartSec=5" "$template"
+    grep -qxF "NoNewPrivileges=yes" "$template"
+    grep -qxF "PrivateTmp=yes" "$template"
+    grep -qxF "ProtectSystem=full" "$template"
+  done
 }
 
-@test ".drone.yml deploys the testing frontend with the same values as before" {
-  grep -qF '"bash -s" -- boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame < cicd/deploy-frontend.sh' \
-    "$CICD_DIR/../.drone.yml"
+@test "frontend: serve has a fixed version and is installed only once" {
+  with_env_file "$ENV_TESTING_FRONTEND"
+  run_env "$ENV_TESTING_FRONTEND"
+  assert_success
+  called "npm install --prefix /opt/boardgame-hub/deploy/frontend/serve-14.2.4 --no-audit --no-fund serve@14.2.4"
+  grep -qxF "ExecStart=/opt/boardgame-hub/deploy/frontend/serve-14.2.4/node_modules/.bin/serve -s . -l 3000" <(sed "s|$ROOT||g" "$UNIT")
+  not_called "npx serve -s . -l 3000"
+
+  : > "$CALLS"
+  run_env "$ENV_TESTING_FRONTEND"
+  assert_success
+  if calls_log | grep -q "^npm "; then echo "serve installed again"; return 1; fi
+}
+
+# --- Python on the server (F8-04) -----------------------------------------------
+
+@test "backend: a server Python other than 3.12 stops the deploy and leaves the service running" {
+  with_env_file "$ENV_TESTING_BACKEND"
+  deploy_once "$ENV_TESTING_BACKEND"
+  export FAKE_PYTHON_VERSION=3.11
+
+  run_env "$ENV_TESTING_BACKEND"
+
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"python3 sul server è 3.11, serve 3.12"* ]]
+  not_called "systemctl stop boardgame"
+  not_called "pip install -r requirements.txt"
+}
+
+# --- sudo: exactly the commands allowed by cicd/sudoers (F8-04) -----------------
+
+@test "sudo commands of the testing deploys are exactly those in cicd/sudoers/boardgame-hub" {
+  local env used="$BATS_TEST_TMPDIR/sudo.used"
+  # an update runs every sudo command of a first deploy, plus the stop
+  for env in "$ENV_TESTING_BACKEND" "$ENV_TESTING_FRONTEND"; do
+    with_env_file "$env"
+    deploy_once "$env"
+    run_env "$env"
+    assert_success
+    calls_log | sed -n 's|^sudo systemctl |/usr/bin/systemctl |p; s|^sudo install |/usr/bin/install |p' >> "$used"
+    : > "$CALLS"
+  done
+  sort -u -o "$used" "$used"
+
+  sed -n 's|^ *\(/usr/bin/[^,\\]*[^ ,\\]\)[ ,\\]*$|\1|p' "$CICD_DIR/sudoers/boardgame-hub" | sort -u > "$BATS_TEST_TMPDIR/sudo.allowed"
+
+  diff -u "$BATS_TEST_TMPDIR/sudo.allowed" "$used"
+}
+
+# --- Where the real environments are deployed ------------------------------------
+
+@test ".drone.yml copies the tools and deploys the testing backend" {
+  local drone="$REPO_DIR/.drone.yml"
+  # shellcheck disable=SC2016  # literal text of .drone.yml
+  grep -qF 'cicd/deploy-backend.sh cicd/deploy-lib.sh cicd/systemd "$USERNAME@$SERVER:/opt/boardgame-hub/deploy/backend/"' "$drone"
+  grep -qF '"bash /opt/boardgame-hub/deploy/backend/deploy-backend.sh boardgame /opt/boardgame-hub/backend 8001 boardgame"' "$drone"
+}
+
+@test ".drone.yml copies the tools and deploys the testing frontend" {
+  local drone="$REPO_DIR/.drone.yml"
+  # shellcheck disable=SC2016  # literal text of .drone.yml
+  grep -qF 'cicd/deploy-frontend.sh cicd/deploy-lib.sh cicd/systemd "$USERNAME@$SERVER:/opt/boardgame-hub/deploy/frontend/"' "$drone"
+  grep -qF '"bash /opt/boardgame-hub/deploy/frontend/deploy-frontend.sh boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame"' "$drone"
 }
 
 @test "DEPLOYMENT.md has the commands for the coll environment" {
-  local doc="$CICD_DIR/../docs/DEPLOYMENT.md"
-  grep -qF '"bash -s" -- boardgame-coll /opt/boardgame-hub-coll/backend 8002 boardgame-coll < cicd/deploy-backend.sh' "$doc"
-  grep -qF '"bash -s" -- boardgame-coll-frontend /opt/boardgame-hub-coll/frontend 3001 boardgame-coll < cicd/deploy-frontend.sh' "$doc"
+  local doc="$REPO_DIR/docs/DEPLOYMENT.md"
+  grep -qF '"bash /opt/boardgame-hub-coll/deploy/backend/deploy-backend.sh boardgame-coll /opt/boardgame-hub-coll/backend 8002 boardgame-coll"' "$doc"
+  grep -qF '"bash /opt/boardgame-hub-coll/deploy/frontend/deploy-frontend.sh boardgame-coll-frontend /opt/boardgame-hub-coll/frontend 3001 boardgame-coll"' "$doc"
 }
 
-# --- Arguments -----------------------------------------------------------------
+# --- Arguments ---------------------------------------------------------------------
 
-@test "deploy-backend.sh: missing arguments stop before touching anything" {
-  run bash "$CICD_DIR/deploy-backend.sh" boardgame "$WORK" 8001
+@test "missing arguments stop before touching anything" {
+  use_env "$ENV_TESTING_BACKEND"
+  copy_tools
 
+  run bash "$TOOLS/deploy-backend.sh" boardgame "$DIR" 8001
   [ "$status" -eq 2 ]
   [[ "$output" == *"uso: deploy-backend.sh"* ]]
+
+  use_env "$ENV_TESTING_FRONTEND"
+  copy_tools
+  run bash "$TOOLS/deploy-frontend.sh"
+  [ "$status" -eq 2 ]
+
   [ ! -s "$CALLS" ]
 }
 
-@test "deploy-frontend.sh: missing arguments stop before touching anything" {
-  run bash "$CICD_DIR/deploy-frontend.sh"
+@test "values that would break the unit file are refused" {
+  with_env_file "$ENV_TESTING_BACKEND"
+  copy_tools
 
+  run bash "$TOOLS/deploy-backend.sh" "boardgame x" "$DIR" 8001 boardgame
+  [ "$status" -eq 2 ]
+  run bash "$TOOLS/deploy-backend.sh" boardgame "relative/path" 8001 boardgame
+  [ "$status" -eq 2 ]
+  run bash "$TOOLS/deploy-backend.sh" boardgame "$DIR" 80a1 boardgame
+  [ "$status" -eq 2 ]
+  run bash "$TOOLS/deploy-backend.sh" boardgame "$DIR" 8001 'boardgame;id'
   [ "$status" -eq 2 ]
   [ ! -s "$CALLS" ]
 }
 
-@test "deploy scripts: values that would break the unit file are refused" {
-  touch "$WORK/.env"
-
-  run bash "$CICD_DIR/deploy-backend.sh" "boardgame x" "$WORK" 8001 boardgame
-  [ "$status" -eq 2 ]
-  run bash "$CICD_DIR/deploy-backend.sh" boardgame "relative/path" 8001 boardgame
-  [ "$status" -eq 2 ]
-  run bash "$CICD_DIR/deploy-frontend.sh" boardgame-frontend "$WORK" 30a0 boardgame
-  [ "$status" -eq 2 ]
-  run bash "$CICD_DIR/deploy-frontend.sh" boardgame-frontend "$WORK" 3000 'boardgame;id'
-  [ "$status" -eq 2 ]
-  [ ! -s "$CALLS" ]
-}
-
-# --- "does the service exist?" matches the full unit name (F8-01) ------------
-# The old check, grep "^${SERVICE_NAME}", also matched boardgame-frontend and
-# boardgame-coll: on a VM without the unit, systemctl stop failed and set -e
-# aborted the deploy.
+# --- "does the service exist?" matches the full unit name (F8-01) ----------------
 
 @test "testing backend: other boardgame-* units do not count as the backend" {
   installed_units boardgame-frontend boardgame-coll
-  touch "$WORK/.env"
+  with_env_file "$ENV_TESTING_BACKEND"
 
   run_env "$ENV_TESTING_BACKEND"
 
   assert_success
   not_called "systemctl stop boardgame"
-  called "systemctl start boardgame"
+  called "systemctl restart boardgame"
 }
 
 @test "coll backend: boardgame-coll-frontend does not count as boardgame-coll" {
   installed_units boardgame-coll-frontend
-  touch "$WORK/.env"
+  with_env_file "$ENV_COLL_BACKEND"
 
   run_env "$ENV_COLL_BACKEND"
 
@@ -109,51 +181,24 @@ update() { # <env> <service>
   not_called "systemctl stop boardgame-coll"
 }
 
-@test "testing frontend: a boardgame-frontend-old unit does not count as boardgame-frontend" {
-  installed_units boardgame boardgame-frontend-old
+# --- .env readable only by its owner (F8-01) -----------------------------------------
 
-  run_env "$ENV_TESTING_FRONTEND"
-
-  assert_success
-  not_called "systemctl stop boardgame-frontend"
-}
-
-@test "coll frontend: boardgame-coll-frontend-old does not count as boardgame-coll-frontend" {
-  installed_units boardgame-coll boardgame-coll-frontend-old
-
-  run_env "$ENV_COLL_FRONTEND"
-
-  assert_success
-  not_called "systemctl stop boardgame-coll-frontend"
-}
-
-# --- .env readable only by its owner (F8-01) ----------------------------------
-
-@test "testing backend: .env ends up with mode 600" {
+@test "backend: .env ends up with mode 600" {
   [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]] && skip "NTFS has no Unix permissions"
-  touch "$WORK/.env"
-  chmod 644 "$WORK/.env"
+  with_env_file "$ENV_TESTING_BACKEND"
+  chmod 644 "$DIR/.env"
 
   run_env "$ENV_TESTING_BACKEND"
 
   assert_success
-  [ "$(stat -c %a "$WORK/.env")" = "600" ]
+  [ "$(stat -c %a "$DIR/.env")" = "600" ]
 }
 
-@test "coll backend: .env ends up with mode 600" {
-  [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]] && skip "NTFS has no Unix permissions"
-  touch "$WORK/.env"
-  chmod 644 "$WORK/.env"
-
-  run_env "$ENV_COLL_BACKEND"
-
-  assert_success
-  [ "$(stat -c %a "$WORK/.env")" = "600" ]
-}
-
-@test "backend: the deploy stops if .env is missing" {
+@test "backend: a missing .env stops the deploy and leaves the service running" {
+  installed_units boardgame
   run_env "$ENV_TESTING_BACKEND"
 
   [ "$status" -ne 0 ]
-  not_called "systemctl start boardgame"
+  not_called "systemctl stop boardgame"
+  not_called "systemctl restart boardgame"
 }

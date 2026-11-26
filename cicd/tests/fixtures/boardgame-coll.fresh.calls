@@ -1,7 +1,12 @@
+python3 -c import sys; print("%d.%d" % sys.version_info[:2])
 systemctl list-unit-files
 python3 -m venv venv
 pip install --upgrade pip
 pip install -r requirements.txt
+sudo install -m 644 /opt/boardgame-hub-coll/deploy/backend/boardgame-coll.service /etc/systemd/system/boardgame-coll.service
+sudo systemctl daemon-reload
 systemctl daemon-reload
-systemctl start boardgame-coll
+sudo systemctl enable boardgame-coll
 systemctl enable boardgame-coll
+sudo systemctl restart boardgame-coll
+systemctl restart boardgame-coll

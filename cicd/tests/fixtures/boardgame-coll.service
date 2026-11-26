@@ -1,14 +1,23 @@
+# Modello: deploy-backend.sh sostituisce i segnaposto @...@ e installa la
+# unit a ogni deploy. Modificare qui, non sul server.
 [Unit]
-Description=Boardgame Hub Backend
-After=network.target
+Description=Boardgame Hub Backend (boardgame-coll)
+# Il backend chiama servizi esterni (Google, BGG, Resend): parte quando la
+# rete è davvero pronta, non solo configurata.
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 User=boardgame-coll
 Group=boardgame-coll
-WorkingDirectory=@DEPLOY_PATH@
-ExecStart=@DEPLOY_PATH@/venv/bin/uvicorn server:app --host 0.0.0.0 --port 8002
+WorkingDirectory=/opt/boardgame-hub-coll/backend
+ExecStart=/opt/boardgame-hub-coll/backend/venv/bin/uvicorn server:app --host 0.0.0.0 --port 8002
 Restart=always
+RestartSec=5
 Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
 
 [Install]
 WantedBy=multi-user.target

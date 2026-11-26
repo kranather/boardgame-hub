@@ -65,7 +65,9 @@ shellcheck cicd/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bas
 npx --yes bats@1.11.0 cicd/tests
 ```
 
-- I test `bats` (`cicd/tests/`) eseguono gli script veri con `systemctl`, `sudo`, `python3` e `pip` finti nel `PATH`: nessun server, nessun root. Ogni chiamata finta finisce in un log che il test controlla.
+- I test `bats` (`cicd/tests/`) eseguono gli script veri con `systemctl`, `sudo`, `python3`, `pip` e `npm` finti nel `PATH`, in un filesystem finto con le cartelle del server: nessun server, nessun root. Ogni chiamata finta finisce in un log che il test controlla.
+- I file di `cicd/tests/fixtures/` sono i comandi eseguiti e le unit installate per ogni ambiente. Se cambi apposta il comportamento di uno script, rigenerali con `UPDATE_FIXTURES=1 npx --yes bats@1.11.0 cicd/tests` e rileggi il diff prima del commit.
+- Se cambi un comando `sudo` in uno script, aggiorna anche `cicd/sudoers/boardgame-hub`: un test lo controlla, e il file va reinstallato sul server (`docs/DEPLOYMENT.md`, sezione sudoers).
 - Su Windows i due test sui permessi del `.env` vengono saltati (NTFS non ha permessi Unix); in Drone girano.
 - `.gitattributes` tiene gli script in LF anche nelle copie Windows: con CRLF né `bash` né `shellcheck` li leggono.
 

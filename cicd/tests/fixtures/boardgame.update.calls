@@ -1,7 +1,14 @@
+python3 -c import sys; print("%d.%d" % sys.version_info[:2])
 systemctl list-unit-files
+sudo systemctl stop boardgame
 systemctl stop boardgame
 python3 -m venv venv
 pip install --upgrade pip
 pip install -r requirements.txt
-systemctl start boardgame
+sudo install -m 644 /opt/boardgame-hub/deploy/backend/boardgame.service /etc/systemd/system/boardgame.service
+sudo systemctl daemon-reload
+systemctl daemon-reload
+sudo systemctl enable boardgame
 systemctl enable boardgame
+sudo systemctl restart boardgame
+systemctl restart boardgame
