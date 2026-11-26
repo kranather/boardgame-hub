@@ -43,9 +43,11 @@ CREATE ROLE bgh LOGIN PASSWORD 'scegli-una-password';
 CREATE DATABASE boardgamehub_local OWNER bgh;
 ```
 
-In locale lo stesso ruolo può fare sia da utente dell'app sia da utente delle migrazioni. Sui server sono due ruoli diversi: lo script [`database/boardgame_hub.sql`](database/boardgame_hub.sql) contiene i `GRANT` per il ruolo applicativo (da adattare ai nomi); **ignora la parte `CREATE TABLE`** dello stesso file, che è superata dalle migrazioni.
+In locale lo stesso ruolo può fare sia da utente dell'app sia da utente delle migrazioni. Sui server sono due ruoli diversi, creati con [`database/boardgame_hub.sql`](database/boardgame_hub.sql): procedura e verifica in [`database/README.md`](database/README.md).
 
 ### 2C. Database condiviso (`dev` o `test`)
+
+Sul server `192.168.1.106`: `boardgame_hub_dev` con i ruoli `boardgame_hub_app_dev` e `boardgame_hub_migrations_dev` (rinominati il 2026-11-26: prima erano senza `_dev`). Elenco completo in [`database/README.md`](database/README.md).
 
 Possibile per una prova veloce, con tre cautele:
 

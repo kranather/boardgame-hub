@@ -37,6 +37,16 @@ Fino al 2026-11-25 l'ambiente servito dall'utente `boardgame` sulla `192.168.1.1
 | servizio `boardgame-frontend` (`serve` su Node) | production | sostituito da nginx nel nuovo container |
 | ambiente "coll" (`boardgame-coll`, `boardgame-coll-frontend`, utente `boardgame-coll`, `/opt/boardgame-hub-coll`, porte 8002/3001) | testing | **diventa l'ambiente testing** (decisione utente, Q17): ogni nome con `coll` diventa `test` (`boardgame-test`, `/opt/boardgame-hub-test`, ...) |
 
+## Macchine e database
+
+| Ambiente | Applicazione | Database (`192.168.1.106`) |
+|---|---|---|
+| production | CT 170 (`192.168.1.170`), Ubuntu 24.04, nginx | `boardgame_hub`, ruoli `boardgame_hub_migrations` e `boardgame_hub_app` (creato il 2026-11-26, vuoto) |
+| testing | da creare | `boardgame_hub_testing` (finora il DB del server `boardgame`) |
+| development | macchina dello sviluppatore | `boardgame_hub_dev`, ruoli `boardgame_hub_migrations_dev` e `boardgame_hub_app_dev` |
+
+CI: Woodpecker su CT 105. Dettagli sui database: [`database/README.md`](database/README.md).
+
 ## Da quale branch si pubblica (Q15)
 
 | Ambiente | Branch git | Come parte |
