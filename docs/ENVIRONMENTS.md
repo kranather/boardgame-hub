@@ -31,10 +31,18 @@ Fino al 2026-11-25 l'ambiente servito dall'utente `boardgame` sulla `192.168.1.1
 | Oggi | Ambiente reale | Cosa farne |
 |---|---|---|
 | `ENVIRONMENT=testing`, `REACT_APP_ENV=testing` nella pipeline | production | → `production` |
-| DB `boardgame_hub_testing`, ruoli `boardgame_hub_app_testing`, `boardgame_hub_migrations_testing` | production | da decidere: rinominare o tenere e documentare |
-| segreti Drone `*_TESTING` (e `SSH_KEY_DEPLOY_STAGING`, `TOKEN_ENCRYPTION_KEY_COLL`) | production | rinominare quando si ricreano per Woodpecker (F9) |
+| DB `boardgame_hub_testing`, ruoli `boardgame_hub_app_testing`, `boardgame_hub_migrations_testing` | production (oggi) | **diventa il DB dell'ambiente testing**, con il nome attuale (decisione utente, Q16: eccezione alla desinenza `_test`, che resta riservata a `pytest`). La produzione avrà un **DB nuovo** senza desinenza, creato dall'utente |
+| segreti Drone `*_TESTING` (e `SSH_KEY_DEPLOY_STAGING`, `TOKEN_ENCRYPTION_KEY_COLL`) | production | rinominare senza desinenza quando si ricreano per Woodpecker (F9). `TOKEN_ENCRYPTION_KEY_COLL` è la chiave **usata oggi dalla produzione**: si rinomina mantenendo il valore, altrimenti i refresh token Google salvati diventano illeggibili |
 | APK `com.boardgame.hub.testing`, versione `-testing` | production | → `com.boardgame.hub` (decisione utente): è un'app nuova da installare, con un nuovo client OAuth Android e `assetlinks.json` aggiornato |
 | servizio `boardgame-frontend` (`serve` su Node) | production | sostituito da nginx nel nuovo container |
-| ambiente "coll" (`boardgame-coll`, `/opt/boardgame-hub-coll`, porte 8002/3001) | non previsto dalla regola | da decidere: diventa testing o si dismette |
+| ambiente "coll" (`boardgame-coll`, `boardgame-coll-frontend`, utente `boardgame-coll`, `/opt/boardgame-hub-coll`, porte 8002/3001) | testing | **diventa l'ambiente testing** (decisione utente, Q17): ogni nome con `coll` diventa `test` (`boardgame-test`, `/opt/boardgame-hub-test`, ...) |
+
+## Da quale branch si pubblica (Q15)
+
+| Ambiente | Branch git | Come parte |
+|---|---|---|
+| production | `main` | build sul branch `main` |
+| testing | `development` | build sul branch `development` |
+| qualsiasi | un altro branch | **avvio manuale** con variabili impostate al lancio del build (per esempio l'ambiente di destinazione), che sostituiscono la scelta automatica. Serve a pubblicare un branch di prova senza fare merge |
 
 Le modifiche si fanno con i task del [piano](plans/IMPROVEMENT_PLAN.md) (riscrittura di F8 e F9), non tutte insieme. Fino ad allora i documenti che descrivono il deploy di oggi ([`DEPLOYMENT.md`](DEPLOYMENT.md), [`ANDROID.md`](ANDROID.md), [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md)) usano ancora "testing" per l'ambiente che ora è la produzione.
