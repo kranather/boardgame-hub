@@ -85,3 +85,11 @@ GOOGLE_SCOPES = [
 # refresh tokens at rest. Generate with:
 #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 TOKEN_ENCRYPTION_KEY = os.environ.get("TOKEN_ENCRYPTION_KEY", "")
+# Logging (F7-01, docs/LOGGING.md). Levels: DEBUG, INFO, WARNING, ERROR.
+# Without SEQ_URL the logs go only to the console (journald on the servers).
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+SEQ_URL = os.environ.get("SEQ_URL", "").strip()
+SEQ_API_KEY = os.environ.get("SEQ_API_KEY", "").strip()
+SEQ_MIN_LEVEL = os.environ.get("SEQ_MIN_LEVEL", "INFO")
+# Written by the pipeline (commit of the deployed code); "dev" in local.
+APP_VERSION = os.environ.get("APP_VERSION", "").strip() or "dev"

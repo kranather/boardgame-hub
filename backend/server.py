@@ -18,7 +18,7 @@ from app.api.bgg_router import  bgg_router
 from app.api.calendar_router import calendar_router
 from app.services.deadline_scheduler import start_scheduler, shutdown_scheduler
 from app.config import check_required_settings
-from app.log_redaction import install_log_redaction
+from app.logging_config import configure_logging, shutdown_logging
 
 # Outside development the server does not start without a real JWT_SECRET
 # (F1-14); checked here and not in app.config so migrations do not need it.
@@ -32,6 +32,8 @@ async def lifespan(_app: FastAPI):
         yield
     finally:
         shutdown_scheduler()
+        # last: the scheduler logs while it stops
+        shutdown_logging()
 
 
 # Create the main app
@@ -64,9 +66,9 @@ api_router.include_router(calendar_router)
 security = HTTPBearer(auto_error=False)
 
 # Logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-# No secrets or email addresses in any log record (F7-04, docs/LOGGING.md)
-install_log_redaction()
+# Console, plus Seq when SEQ_URL is set; every record is redacted (F7-01,
+# F7-04, docs/LOGGING.md)
+configure_logging()
 logger = logging.getLogger(__name__)
 
 # ==================== ROOT ====================

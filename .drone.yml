@@ -155,6 +155,10 @@ steps:
       COOKIE_DOMAIN: .kranather.eu
       TOKEN_ENCRYPTION_KEY:
         from_secret: TOKEN_ENCRYPTION_KEY_COLL
+      # logs (docs/LOGGING.md): Seq server of the LAN, ingestion port
+      SEQ_URL: http://192.168.1.169:5341
+      SEQ_API_KEY:
+        from_secret: SEQ_API_KEY
     commands:
         - apt-get update && apt-get install -y --no-install-recommends bash openssh-client rsync
         - mkdir -p ~/.ssh
@@ -186,6 +190,12 @@ steps:
 
           DEADLINE_SCHEDULER_DISABLED=0
           DEADLINE_SCHEDULER_INTERVAL_SECONDS=600
+
+          LOG_LEVEL=INFO
+          SEQ_URL=$SEQ_URL
+          SEQ_API_KEY=$SEQ_API_KEY
+          SEQ_MIN_LEVEL=INFO
+          APP_VERSION=$DRONE_COMMIT_SHA
           EOF
         # scp crea il file remoto con i permessi di quello locale: 600 da subito,
         # non solo dopo il chmod di deploy-backend.sh

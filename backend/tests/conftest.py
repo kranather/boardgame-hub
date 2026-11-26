@@ -103,6 +103,12 @@ os.environ.update(
         "TOKEN_ENCRYPTION_KEY": "",
         "HAVEIBEENPWNED_URL": "http://hibp.invalid",
         "DEADLINE_SCHEDULER_DISABLED": "1",
+        # never send test logs to a real Seq (env.example has its URL)
+        "SEQ_URL": "",
+        "SEQ_API_KEY": "",
+        "LOG_LEVEL": "INFO",
+        "SEQ_MIN_LEVEL": "INFO",
+        "APP_VERSION": "test",
     }
 )
 
