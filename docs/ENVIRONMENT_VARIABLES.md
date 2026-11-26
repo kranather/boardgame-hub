@@ -57,6 +57,13 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-23, task D1). Se
 | `DEADLINE_SCHEDULER_DISABLED` | no | attivo | `1` disattiva lo scheduler che chiude le sessioni scadute. **Mettere `1` quando un backend locale punta a un DB condiviso** (dev/test): altrimenti due scheduler lavorano sulle stesse sessioni. La chiusura avviene comunque alla lettura della sessione. |
 | `DEADLINE_SCHEDULER_INTERVAL_SECONDS` | no | `300` | Intervallo del tick; minimo 30, valori non numerici → 300. In testing: 600. |
 
+### Log
+
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `SEQ_URL` | no | vuoto = solo console | Server Seq, porta di ingestione: `http://192.168.1.169:5341`. **Non ancora letta**: la userà il backend da F7-01 ([`LOGGING.md`](LOGGING.md)). |
+| `SEQ_API_KEY` | con `SEQ_URL` | vuoto | API key di Seq con il solo permesso `Ingest`. È un segreto: mai nei file committati. **Non ancora letta** (F7-01). |
+
 ### Variabili presenti nel `.env` di Drone ma non lette dal codice
 
 `LOGIN_REDIRECT_URL` (scritta in `.drone.yml`, mai letta). I `DB_*` di `.drone.yml` servono solo a comporre gli URL sopra.
