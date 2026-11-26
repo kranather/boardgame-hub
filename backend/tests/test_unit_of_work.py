@@ -10,7 +10,6 @@ Each test makes a later step fail and checks that the earlier ones are gone.
 """
 from datetime import datetime, timedelta, timezone
 
-import pytest
 from sqlalchemy import update
 
 from app.repositories.postgresqldb.postgres_email_verification_repository import (
@@ -49,11 +48,11 @@ async def test_register_is_rolled_back_when_a_later_step_fails(client, monkeypat
     monkeypatch.setattr(PostgresUserLibrariesRepository, "create", _boom)
     email = f"uow-register@{EMAIL_DOMAIN}"
 
-    with pytest.raises(Boom):
-        await client.post(
-            "/api/auth/register",
-            json={"email": email, "password": DEFAULT_PASSWORD, "nickname": "uowregister"},
-        )
+    response = await client.post(
+        "/api/auth/register",
+        json={"email": email, "password": DEFAULT_PASSWORD, "nickname": "uowregister"},
+    )
+    assert response.status_code == 500  # logged and answered by the middleware (F7-02)
 
     assert await PostgresUserRepository().get_by_email(email) is None
 
@@ -68,8 +67,8 @@ async def test_group_deletion_keeps_the_sessions_when_it_fails(
     session = await make_session(admin, group)
     monkeypatch.setattr(PostgresPlaygroupRepository, "delete", _boom)
 
-    with pytest.raises(Boom):
-        await client.delete(f"/api/playgroups/{group['id']}", headers=admin.headers)
+    response = await client.delete(f"/api/playgroups/{group['id']}", headers=admin.headers)
+    assert response.status_code == 500
 
     assert await PostgresGameSessionsRepository().get_by_id(session["id"]) is not None
     assert await PostgresPlaygroupRepository().get_by_id(group["id"]) is not None
@@ -104,11 +103,11 @@ async def test_last_vote_is_rolled_back_when_closing_fails(
     assert response.status_code == 200, response.text
 
     monkeypatch.setattr(PostgresNotificationsRepository, "create_new_notification", _boom)
-    with pytest.raises(Boom):
-        await client.post(
-            f"/api/gamesessions/{session_id}/vote/game",
-            json={"option_ids": [option_id]}, headers=alice.headers,
-        )
+    response = await client.post(
+        f"/api/gamesessions/{session_id}/vote/game",
+        json={"option_ids": [option_id]}, headers=alice.headers,
+    )
+    assert response.status_code == 500
 
     stored = await PostgresGameSessionsRepository().get_by_id(session_id)
     assert stored is not None

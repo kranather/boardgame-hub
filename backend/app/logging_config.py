@@ -28,6 +28,7 @@ from typing import Any
 import httpx
 
 from app.log_redaction import install_log_redaction, redact
+from app.request_logging import install_request_id_on_records
 
 CONSOLE_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 APPLICATION = "BoardGameHub"
@@ -317,6 +318,7 @@ def configure_logging(settings: LoggingSettings | None = None) -> SeqHandler | N
     """Configure console and (optional) Seq logging. Safe to call again."""
     settings = settings or LoggingSettings.from_config()
     install_log_redaction()
+    install_request_id_on_records()
     shutdown_logging()
 
     root = logging.getLogger()
@@ -327,6 +329,10 @@ def configure_logging(settings: LoggingSettings | None = None) -> SeqHandler | N
     logging.getLogger("sqlalchemy").setLevel(logging.WARNING)
     for name in ("httpx", "httpcore"):
         logging.getLogger(name).addFilter(_SENDER_FILTER)  # idempotent
+    # One line per request is written by the app, with the route template,
+    # the duration and the RequestId (app/request_logging.py, F7-02): the
+    # access log of uvicorn would be a second, poorer copy.
+    logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
     # Like basicConfig: no console handler if someone (pytest) already set
     # up the root logger.
@@ -353,8 +359,7 @@ def configure_logging(settings: LoggingSettings | None = None) -> SeqHandler | N
     setattr(seq, _OWN_HANDLER, True)
     root.addHandler(seq)
     # uvicorn's loggers do not propagate to root ("uvicorn.error" propagates
-    # to "uvicorn"). The access log stays on the console: requests are
-    # logged by the app (F7-02).
+    # to "uvicorn").
     logging.getLogger("uvicorn").addHandler(seq)
     return seq
 

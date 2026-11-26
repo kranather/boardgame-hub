@@ -8,6 +8,7 @@ from app.config import JWT_SECRET, JWT_ALGORITHM
 from app.dependencies import get_user_repository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.models.user import UserResponse
+from app.request_logging import set_current_user_id
 
 # Name of the HttpOnly cookie that carries the application JWT after a Google
 # OAuth login. Kept as a module-level constant so that the Google auth router
@@ -37,6 +38,7 @@ async def get_current_user(
         user_dto = await repo.get_by_id(user_id=user_id_uuid)
         if not user_dto:
             raise HTTPException(status_code=401, detail="User not found")
+        set_current_user_id(user_id_uuid)  # UserId of the request log (F7-02)
 
         return UserResponse(**user_dto.model_dump(mode="json"))
     except jwt.ExpiredSignatureError:
