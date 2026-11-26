@@ -18,7 +18,7 @@ Indice dei documenti attuali, scritti dal codice durante la fase F3 di [`plans/I
 | [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md) | Tutte le variabili d'ambiente di backend, frontend e test | aggiornato (D1) |
 | [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md) | Piano di miglioramento, protocollo di lavoro, registro avanzamento | aggiornato |
 | [`BGG_API_SETUP.md`](BGG_API_SETUP.md) | Token e configurazione della BoardGameGeek XML API | valido |
-| [`LOGGING.md`](LOGGING.md) | Log del backend: dati personali e segreti esclusi, pulizia automatica (F7-04) | aggiornato (F7-04) |
+| [`LOGGING.md`](LOGGING.md) | Log del backend: console e Seq, variabili, query utili, dati personali e segreti esclusi | aggiornato (F7-01) |
 | [`infra/SEQ_SETUP.md`](infra/SEQ_SETUP.md) | Installazione di Seq per i log (F7-05) | valido |
 | [`database/boardgame_hub.sql`](database/boardgame_hub.sql) | Permessi (`GRANT`) per il ruolo applicativo; la parte `CREATE TABLE` è superata (lo schema lo crea Alembic) | valido solo per i `GRANT` |
 | [`archive/`](archive/README.md) | Documenti della prima versione (MongoDB, Docker) | solo storico |

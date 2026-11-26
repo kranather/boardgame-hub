@@ -74,7 +74,7 @@ Punti da sapere:
 
 ### Configurazione scritta sul server
 
-`backend-cd` genera `/opt/boardgame-hub/backend/.env` (permessi `600`, leggibile solo dall'utente `boardgame` che esegue il servizio: contiene password del DB, `JWT_SECRET` e chiavi Google), letto da `app/config.py` (`load_dotenv` sulla cartella del backend). Valori fissi nel `.drone.yml`: `ENVIRONMENT=testing`, `CORS_ORIGINS`, `APP_URL=https://boardgamehub.kranather.eu`, `API_URL=https://api.kranather.eu`, `GOOGLE_REDIRECT_URI`, `COOKIE_DOMAIN=.kranather.eu`, `SENDER_EMAIL_FROM`, `HAVEIBEENPWNED_URL`, `DEADLINE_SCHEDULER_DISABLED=0`, `DEADLINE_SCHEDULER_INTERVAL_SECONDS=600`. Il significato di ogni variabile, e quelle scritte ma mai lette, sono in [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md).
+`backend-cd` genera `/opt/boardgame-hub/backend/.env` (permessi `600`, leggibile solo dall'utente `boardgame` che esegue il servizio: contiene password del DB, `JWT_SECRET` e chiavi Google), letto da `app/config.py` (`load_dotenv` sulla cartella del backend). Valori fissi nel `.drone.yml`: `ENVIRONMENT=testing`, `CORS_ORIGINS`, `APP_URL=https://boardgamehub.kranather.eu`, `API_URL=https://api.kranather.eu`, `GOOGLE_REDIRECT_URI`, `COOKIE_DOMAIN=.kranather.eu`, `SENDER_EMAIL_FROM`, `HAVEIBEENPWNED_URL`, `DEADLINE_SCHEDULER_DISABLED=0`, `DEADLINE_SCHEDULER_INTERVAL_SECONDS=600`, `LOG_LEVEL=INFO`, `SEQ_URL=http://192.168.1.169:5341`, `SEQ_MIN_LEVEL=INFO`, `APP_VERSION` (commit del build). Il significato di ogni variabile, e quelle scritte ma mai lette, sono in [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md).
 
 `CORS_ORIGINS` include `https://localhost` e `capacitor://localhost` per le WebView Capacitor di Android e iOS.
 
@@ -105,6 +105,7 @@ Da configurare nelle impostazioni del repository su Drone. I valori non sono mai
 | `TOKEN_ENCRYPTION_KEY_COLL` | `backend-cd` | chiave Fernet per i refresh token Google (vedi [`AUTH.md`](AUTH.md)) |
 | `BGG_TOKEN` | `backend-cd` | token BoardGameGeek ([`BGG_API_SETUP.md`](BGG_API_SETUP.md)) |
 | `EMAIL_API_TOKEN` | `backend-cd` | API key Resend |
+| `SEQ_API_KEY` | `backend-cd` | API key di Seq con il solo permesso `Ingest` ([`LOGGING.md`](LOGGING.md)) |
 | `GOOGLE_CLIENT_ID_TESTING` | `backend-cd`, `build-react`, `build-apk` | client OAuth **Web** di Google |
 | `GOOGLE_CLIENT_SECRET_TESTING` | `backend-cd` | secret dello stesso client |
 | `GITHUB_TOKEN_TESTING` | `bump-version`, `github-release` | token GitHub con scrittura sui contenuti del repository (push di commit e tag, creazione release e upload asset) |

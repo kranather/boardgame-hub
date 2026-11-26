@@ -61,8 +61,11 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-23, task D1). Se
 
 | Variabile | Obbligatoria | Default | Note |
 |---|---|---|---|
-| `SEQ_URL` | no | vuoto = solo console | Server Seq, porta di ingestione: `http://192.168.1.169:5341`. **Non ancora letta**: la userà il backend da F7-01 ([`LOGGING.md`](LOGGING.md)). |
-| `SEQ_API_KEY` | con `SEQ_URL` | vuoto | API key di Seq con il solo permesso `Ingest`. È un segreto: mai nei file committati. **Non ancora letta** (F7-01). |
+| `LOG_LEVEL` | no | `INFO` | Livello minimo dei log: `DEBUG`, `INFO`, `WARNING`, `ERROR`. Valori sconosciuti → `INFO`. `sqlalchemy` resta comunque a `WARNING`. |
+| `SEQ_URL` | no | vuoto = solo console | Server Seq, porta di ingestione: `http://192.168.1.169:5341`. Il backend aggiunge `/ingest/clef`. Dettagli in [`LOGGING.md`](LOGGING.md). |
+| `SEQ_API_KEY` | con `SEQ_URL` | vuoto | API key di Seq con il solo permesso `Ingest`. È un segreto: mai nei file committati; in testing è il segreto Drone `SEQ_API_KEY`. Se manca, Seq rifiuta gli eventi (errore su stderr, l'app continua). |
+| `SEQ_MIN_LEVEL` | no | `INFO` | Livello minimo degli eventi inviati a Seq (la console segue `LOG_LEVEL`). |
+| `APP_VERSION` | no | `dev` | Proprietà `Version` degli eventi. In testing la pipeline scrive il commit (`$DRONE_COMMIT_SHA`). |
 
 ### Variabili presenti nel `.env` di Drone ma non lette dal codice
 
