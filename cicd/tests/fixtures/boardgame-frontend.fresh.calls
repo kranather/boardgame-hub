@@ -1,4 +1,8 @@
-systemctl list-unit-files
+npm install --prefix /opt/boardgame-hub/deploy/frontend/serve-14.2.4 --no-audit --no-fund serve@14.2.4
+sudo install -m 644 /opt/boardgame-hub/deploy/frontend/boardgame-frontend.service /etc/systemd/system/boardgame-frontend.service
+sudo systemctl daemon-reload
 systemctl daemon-reload
-systemctl start boardgame-frontend
+sudo systemctl enable boardgame-frontend
 systemctl enable boardgame-frontend
+sudo systemctl restart boardgame-frontend
+systemctl restart boardgame-frontend

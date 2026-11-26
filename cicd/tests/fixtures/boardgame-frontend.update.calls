@@ -1,4 +1,7 @@
-systemctl list-unit-files
-systemctl stop boardgame-frontend
-systemctl start boardgame-frontend
+sudo install -m 644 /opt/boardgame-hub/deploy/frontend/boardgame-frontend.service /etc/systemd/system/boardgame-frontend.service
+sudo systemctl daemon-reload
+systemctl daemon-reload
+sudo systemctl enable boardgame-frontend
 systemctl enable boardgame-frontend
+sudo systemctl restart boardgame-frontend
+systemctl restart boardgame-frontend

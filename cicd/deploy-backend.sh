@@ -1,73 +1,44 @@
 #!/bin/bash
-# Deploy del backend sul server: venv, dipendenze, unit systemd, avvio.
+# Deploy del backend sul server: venv, dipendenze, unit systemd, riavvio.
 # I file (.pyc, requirements.txt, .env) devono essere già nella cartella.
 #
-# Uso, dal runner o dal PC:
-#   ssh <utente>@<server> "bash -s" -- <servizio> <cartella> <porta> <utente> < cicd/deploy-backend.sh
-# Ambienti in docs/DEPLOYMENT.md (testing: Drone; coll: a mano).
+# Si esegue dalla cartella degli strumenti sul server, dove la pipeline (o chi
+# distribuisce a mano) copia deploy-backend.sh, deploy-lib.sh e systemd/:
+#   bash /opt/<ambiente>/deploy/backend/deploy-backend.sh <servizio> <cartella> <porta> <utente>
+# Ambienti e comandi esatti in docs/DEPLOYMENT.md.
 set -euxo pipefail
 
-usage() {
-  echo "uso: deploy-backend.sh <servizio> <cartella> <porta> <utente>" >&2
-  exit 2
-}
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=cicd/deploy-lib.sh
+source "$SCRIPT_DIR/deploy-lib.sh"
 
-[ "$#" -eq 4 ] || usage
-SERVICE_NAME=$1
-DEPLOY_PATH=$2
-PORT=$3
-SERVICE_USER=$4
+# La CI compila i .pyc con questa versione (immagine python:3.12.x in
+# .drone.yml): con un altro Python il backend non li carica.
+REQUIRED_PYTHON=3.12
 
-# I valori finiscono nella unit systemd e nei comandi sudo: niente spazi o
-# caratteri speciali.
-[[ "$SERVICE_NAME" =~ ^[a-z][a-z0-9-]*$ ]] || usage
-[[ "$DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]] || usage
-[[ "$PORT" =~ ^[0-9]+$ ]] || usage
-[[ "$SERVICE_USER" =~ ^[a-z][a-z0-9-]*$ ]] || usage
-
-# SERVICE_FILE si sovrascrive solo nei test (cicd/tests)
-SERVICE_FILE=${SERVICE_FILE:-/etc/systemd/system/${SERVICE_NAME}.service}
-
+parse_args "$@"
 echo "=== Deploy backend $SERVICE_NAME started ==="
 
-# Stop del servizio se esiste (nome completo: boardgame non è boardgame-frontend)
-if systemctl list-unit-files | grep -q "^${SERVICE_NAME}\.service[[:space:]]"; then
-  echo "Stopping existing service"
-  sudo systemctl stop "$SERVICE_NAME"
+cd "$DEPLOY_PATH"
+
+# Controlli prima di fermare il servizio: se falliscono, resta attivo.
+# Il .env contiene password del DB, JWT_SECRET e chiavi Google: solo il proprietario.
+chmod 600 .env
+server_python=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+if [ "$server_python" != "$REQUIRED_PYTHON" ]; then
+  echo "ERRORE: python3 sul server è $server_python, serve $REQUIRED_PYTHON (versione con cui la CI compila i .pyc)" >&2
+  exit 1
 fi
 
-cd "$DEPLOY_PATH"
-# Il .env contiene password del DB, JWT_SECRET e chiavi Google: solo il proprietario
-chmod 600 .env
+stop_if_installed
+
 python3 -m venv venv
 # shellcheck source=/dev/null  # il venv viene creato a runtime
 source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-# Crea la unit se manca
-if [ ! -f "$SERVICE_FILE" ]; then
-  echo "Creating systemd service"
-  sudo tee "$SERVICE_FILE" > /dev/null <<EOF
-[Unit]
-Description=Boardgame Hub Backend
-After=network.target
-
-[Service]
-User=$SERVICE_USER
-Group=$SERVICE_USER
-WorkingDirectory=$DEPLOY_PATH
-ExecStart=$DEPLOY_PATH/venv/bin/uvicorn server:app --host 0.0.0.0 --port $PORT
-Restart=always
-Environment=PYTHONUNBUFFERED=1
-
-[Install]
-WantedBy=multi-user.target
-EOF
-  sudo systemctl daemon-reload
-fi
-
-sudo systemctl start "$SERVICE_NAME"
-sudo systemctl enable "$SERVICE_NAME"
+install_unit backend.service
+restart_service
 
 echo "=== Deploy backend $SERVICE_NAME finished ==="

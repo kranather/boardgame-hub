@@ -191,8 +191,11 @@ steps:
         # non solo dopo il chmod di deploy-backend.sh
         - chmod 600 /deploy/.env
         - scp -r /deploy/. "$USERNAME@$SERVER:$DEPLOY_FOLDER"
-        # argomenti: servizio, cartella, porta, utente (docs/DEPLOYMENT.md)
-        - ssh "$USERNAME@$SERVER" "bash -s" -- boardgame /opt/boardgame-hub/backend 8001 boardgame < cicd/deploy-backend.sh
+        # strumenti di deploy sul server, poi deploy (argomenti: servizio,
+        # cartella, porta, utente; docs/DEPLOYMENT.md)
+        - ssh "$USERNAME@$SERVER" "mkdir -p /opt/boardgame-hub/deploy/backend"
+        - scp -r cicd/deploy-backend.sh cicd/deploy-lib.sh cicd/systemd "$USERNAME@$SERVER:/opt/boardgame-hub/deploy/backend/"
+        - ssh "$USERNAME@$SERVER" "bash /opt/boardgame-hub/deploy/backend/deploy-backend.sh boardgame /opt/boardgame-hub/backend 8001 boardgame"
 
 ---
 
@@ -300,8 +303,11 @@ steps:
 
       # deploy file statici
       - rsync -avz --delete /artifacts/ $USERNAME@$SERVER:$DEPLOY_FOLDER
-      # argomenti: servizio, cartella, porta, utente (docs/DEPLOYMENT.md)
-      - ssh "$USERNAME@$SERVER" "bash -s" -- boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame < cicd/deploy-frontend.sh
+      # strumenti di deploy sul server, poi deploy (argomenti: servizio,
+      # cartella, porta, utente; docs/DEPLOYMENT.md)
+      - ssh "$USERNAME@$SERVER" "mkdir -p /opt/boardgame-hub/deploy/frontend"
+      - scp -r cicd/deploy-frontend.sh cicd/deploy-lib.sh cicd/systemd "$USERNAME@$SERVER:/opt/boardgame-hub/deploy/frontend/"
+      - ssh "$USERNAME@$SERVER" "bash /opt/boardgame-hub/deploy/frontend/deploy-frontend.sh boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame"
 
   # 3. BUILD APK — build the signed release APK (Capacitor + gradle).
   # Runs after build-react so the runner isn't saturated, and so we could

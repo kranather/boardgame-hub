@@ -6,3 +6,6 @@
 .githooks/* text eol=lf
 # golden files compared byte by byte with what the scripts produce
 cicd/tests/fixtures/** text eol=lf
+# copied to the server as they are (systemd, visudo)
+cicd/systemd/** text eol=lf
+cicd/sudoers/** text eol=lf
