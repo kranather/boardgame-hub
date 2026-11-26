@@ -20,6 +20,7 @@ most calendar apps handle the redirect transparently.
 """
 
 from datetime import datetime, timedelta, timezone
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
@@ -42,6 +43,8 @@ from app.repositories.models.game_session_repo import (
 )
 
 calendar_router = APIRouter(prefix="/calendars", tags=["calendars"])
+
+logger = logging.getLogger(__name__)
 
 _PRODID = "-//BoardGameHub//Board Game Session Calendar//EN"
 _CAL_NAME = "BoardGameHub — Sessions"
@@ -193,6 +196,10 @@ async def get_user_calendar(
                         game = await boardgames_repo.get_by_id(game_id)
                         game_name = game.canonical_name if game else None
                     except Exception:
+                        # the event is still listed, without the game name
+                        logger.exception(
+                            "ICS feed: game %(BoardgameId)s not loaded", {"BoardgameId": str(game_id)}
+                        )
                         game_name = None
                     game_name_cache[game_id] = game_name
 

@@ -1,3 +1,4 @@
+import logging
 from typing import List
 import uuid
 
@@ -45,6 +46,8 @@ from app.repositories.models.notification_repo import (
 from app.services.email_services import EmailService
 
 playgroups_router = APIRouter(prefix="/playgroups", tags=["playgroups"])
+
+logger = logging.getLogger(__name__)
 
 
 def _validated_group_name(name: str) -> str:
@@ -461,7 +464,11 @@ async def direct_invite(
                 invited_by=current_user.nickname,
             )
         except Exception:
-            pass  # email failure must not block the request
+            # an email failure must not block the request
+            logger.exception(
+                "Email %(EmailType)s to user %(RecipientId)s failed",
+                {"EmailType": "group_invite", "RecipientId": str(target.id)},
+            )
 
     return {"message": "Invite sent!"}
 
@@ -541,6 +548,9 @@ async def invite_response(
                     accepted=body.accepted,
                 )
             except Exception:
-                pass
+                logger.exception(
+                    "Email %(EmailType)s to user %(RecipientId)s failed",
+                    {"EmailType": "group_invite_response", "RecipientId": str(admin_user.id)},
+                )
 
     return {"message": "Response recorded"}

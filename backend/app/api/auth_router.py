@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import logging
 import secrets
 import time
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from app.config import COOKIE_DOMAIN
@@ -83,7 +84,7 @@ async def _send_verification_email(
         )
         return True
     except Exception:
-        logger.exception("Failed to send verification email")
+        logger.exception("Failed to send verification email", extra={"EmailType": "welcome"})
         return False
 
 @auth_router.post("/register", response_model=BaseResponse)
@@ -204,6 +205,14 @@ async def resend_verification(
     return BaseResponse(message=RESEND_GENERIC_MESSAGE)
 
 
+def _log_failed_login(reason: str, user_id: uuid.UUID | None) -> None:
+    logger.warning(
+        "Login failed: %(Reason)s",
+        {"Reason": reason},
+        extra={"TargetUserId": str(user_id)} if user_id else None,
+    )
+
+
 @auth_router.post("/login", response_model=TokenResponse)
 async def login(
     credentials: UserLogin, users_repo: UserRepository = Depends(get_user_repository)
@@ -221,10 +230,16 @@ async def login(
     password_hash = user_dto.password_hash if user_dto else _DUMMY_PASSWORD_HASH
     password_ok = verify_password(credentials.password, password_hash)
     if not user_dto or not password_ok:
+        # never the identifier typed in: it may be an email (docs/LOGGING.md)
+        if user_dto:
+            _log_failed_login("wrong password", user_dto.id)
+        else:
+            _log_failed_login("unknown user", None)
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     # Only revealed to someone who knows the password.
     if not user_dto.is_email_verified:
+        _log_failed_login("email not verified", user_dto.id)
         raise HTTPException(
             status_code=403,
             detail="Email not verified. Check your inbox or request a new verification email.",

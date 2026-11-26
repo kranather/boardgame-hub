@@ -23,7 +23,7 @@ def _app_logging():
     ("text", "secret"),
     [
         ("GET /api/auth/verify-email?token=abc123 HTTP/1.1", "abc123"),
-        ("/api/calendar/feed.ics?token=s3cr3t&x=1", "s3cr3t"),
+        ("/api/calendars/feed.ics?token=s3cr3t&x=1", "s3cr3t"),
         ("/api/auth/google/callback?state=st4te&code=4/0Ab-code", "4/0Ab-code"),
         ("Authorization: Bearer opaque-token-value", "opaque-token-value"),
         ("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl here", "eyJhbGciOiJIUzI1NiJ9"),
@@ -52,13 +52,13 @@ def test_uvicorn_access_log_hides_query_tokens(caplog):
     caplog.set_level(logging.INFO, logger="uvicorn.access")
     logging.getLogger("uvicorn.access").info(
         '%s - "%s %s HTTP/%s" %d',
-        "192.168.1.10:51234", "GET", "/api/calendar/feed.ics?token=feed-secret", "1.1", 200,
+        "192.168.1.10:51234", "GET", "/api/calendars/feed.ics?token=feed-secret", "1.1", 200,
     )
 
     record = caplog.records[-1]
     line = AccessFormatter('%(client_addr)s - "%(request_line)s" %(status_code)s').format(record)
     assert "feed-secret" not in line
-    assert "GET /api/calendar/feed.ics?token=[REDACTED]" in line
+    assert "GET /api/calendars/feed.ics?token=[REDACTED]" in line
     assert line.endswith(" 200 OK")
 
 

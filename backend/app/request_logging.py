@@ -57,16 +57,21 @@ def set_current_user_id(user_id: Any) -> None:
 
 
 def install_request_id_on_records() -> None:
-    """Add ``RequestId`` to every log record written during a request (idempotent)."""
+    """Add ``RequestId`` (and ``UserId`` once authenticated) to every log
+    record written during a request (idempotent)."""
     current = logging.getLogRecordFactory()
     if getattr(current, "_bgh_request_id", False):
         return
 
     def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
         record = current(*args, **kwargs)
-        request_id = current_request_id()
-        if request_id is not None:
-            record.RequestId = request_id
+        context = _current.get()
+        if context is not None:
+            record.RequestId = context.request_id
+            if context.user_id is not None:
+                # the user who made the request; the user an event is about
+                # is called TargetUserId (docs/LOGGING.md)
+                record.UserId = context.user_id
         return record
 
     factory._bgh_request_id = True  # type: ignore[attr-defined]
@@ -151,6 +156,5 @@ class RequestLoggingMiddleware:
                         "StatusCode": status,
                         "ElapsedMs": elapsed_ms,
                     },
-                    extra={"UserId": context.user_id} if context.user_id else None,
                 )
             _current.reset(token)

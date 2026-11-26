@@ -49,6 +49,8 @@ BGG_IMPORT_BATCH_SIZE = 20  # BGG Thing API supports up to 20 IDs per request
 
 async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
     job = _import_jobs[user_id_str]
+    # the BGG username is not logged: the user id identifies the job
+    logger.info("BGG import job started for user %(UserId)s", {"UserId": user_id_str})
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
             collection_xml = await _fetch_bgg_collection(client, bgg_username)
@@ -59,6 +61,7 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
 
         if not items:
             job["status"] = "done"
+            logger.info("BGG import job for user %(UserId)s done: empty collection", {"UserId": user_id_str})
             return
 
         boardgames_repo = PostgresBoardGameRepository()
@@ -92,7 +95,7 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
                     for bgg_id, _ in chunk:
                         thing_item = thing_by_id.get(bgg_id)
                         if thing_item is None:
-                            logger.warning(f"BGG import: bgg_id={bgg_id} missing from batch response")
+                            logger.warning("BGG import: game %(BggId)s missing from batch response", {"BggId": bgg_id})
                             job["errors"] += 1
                             job["processed"] += 1
                             continue
@@ -109,25 +112,39 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
                             else:
                                 job["skipped"] += 1
                         except Exception as e:
-                            logger.warning(f"BGG import: skipping bgg_id={bgg_id}: {e}")
+                            logger.warning(
+                                "BGG import: game %(BggId)s skipped: %(Error)s",
+                                {"BggId": bgg_id, "Error": f"{type(e).__name__}: {e}"},
+                            )
                             job["errors"] += 1
                         finally:
                             job["processed"] += 1
 
                 except Exception as e:
                     # Whole batch request failed — mark all items in chunk as errors
-                    logger.warning(f"BGG import batch failed for ids={chunk_ids}: {e}")
+                    logger.warning(
+                        "BGG import: batch of %(Count)d games failed: %(Error)s",
+                        {"Count": len(chunk_ids), "Error": f"{type(e).__name__}: {e}"},
+                        extra={"BggIds": chunk_ids},
+                    )
                     for _ in chunk:
                         job["errors"] += 1
                         job["processed"] += 1
 
         job["status"] = "done"
         logger.info(
-            f"BGG collection import for user {user_id_str} completed: "
-            f"{job['imported']} imported, {job['skipped']} skipped, {job['errors']} errors"
+            "BGG import job for user %(UserId)s done: %(Total)d found, %(Imported)d imported, "
+            "%(Skipped)d skipped, %(Errors)d errors",
+            {
+                "UserId": user_id_str,
+                "Total": job["total"],
+                "Imported": job["imported"],
+                "Skipped": job["skipped"],
+                "Errors": job["errors"],
+            },
         )
     except Exception as e:
-        logger.error(f"BGG collection import failed for user {user_id_str}: {e}")
+        logger.exception("BGG import job for user %(UserId)s failed", {"UserId": user_id_str})
         job["status"] = "error"
         job["error_message"] = str(e)
 
@@ -346,7 +363,10 @@ def _parse_collection_item(item: ET.Element) -> BggGameData | None:
             subtype=item.get("subtype", "boardgame"),
         )
     except Exception as e:
-        logger.error(f"Error parsing collection item: {e}")
+        logger.warning(
+            "BGG collection item %(BggId)s not parsed: %(Error)s",
+            {"BggId": item.get("objectid", ""), "Error": f"{type(e).__name__}: {e}"},
+        )
         return None
 
 
@@ -372,11 +392,14 @@ async def _fetch_bgg_search(client: httpx.AsyncClient, query: str) -> ET.Element
                 raise HTTPException(
                     status_code=401, detail="Invalid or expired BGG API token"
                 )
-            logger.warning(f"BGG responded with status {response.status_code}")
+            logger.warning("BGG search responded with status %(StatusCode)d", {"StatusCode": response.status_code})
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"BGG search attempt {attempt + 1} failed: {e}")
+            logger.warning(
+                "BGG search attempt %(Attempt)d failed: %(Error)s",
+                {"Attempt": attempt + 1, "Error": f"{type(e).__name__}: {e}"},
+            )
         if attempt < 2:
             await asyncio.sleep(1)
 
@@ -441,7 +464,7 @@ async def _fetch_bgg_collection(client: httpx.AsyncClient, username: str) -> byt
                     status_code=401, detail="Invalid or expired BGG API token"
                 )
             if response.status_code == 202:
-                logger.info(f"BGG collection queued, attempt {attempt + 1}")
+                logger.info("BGG collection queued by BGG, attempt %(Attempt)d", {"Attempt": attempt + 1})
                 await asyncio.sleep(3)
                 continue
             if response.status_code == 404:
@@ -449,14 +472,17 @@ async def _fetch_bgg_collection(client: httpx.AsyncClient, username: str) -> byt
                     status_code=404, detail=f"BGG user '{username}' not found"
                 )
             logger.warning(
-                f"BGG collection ha risposto con status {response.status_code}"
+                "BGG collection responded with status %(StatusCode)d", {"StatusCode": response.status_code}
             )
         except httpx.TimeoutException:
-            logger.error(f"BGG collection timeout on attempt {attempt + 1}")
+            logger.warning("BGG collection timeout, attempt %(Attempt)d", {"Attempt": attempt + 1})
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"BGG collection error: {e}")
+            logger.warning(
+                "BGG collection attempt %(Attempt)d failed: %(Error)s",
+                {"Attempt": attempt + 1, "Error": f"{type(e).__name__}: {e}"},
+            )
         if attempt < 4:
             await asyncio.sleep(2)
 
@@ -671,7 +697,7 @@ async def import_bgg_collection(
     try:
         root = ET.fromstring(collection_xml)
     except ET.ParseError as e:
-        logger.error(f"Error parsing BGG collection XML: {e}")
+        logger.error("BGG collection XML not parsed: %(Error)s", {"Error": str(e)})
         raise HTTPException(status_code=502, detail="Invalid response from BGG API")
 
     items = root.findall("item")
@@ -699,14 +725,22 @@ async def import_bgg_collection(
             else:
                 skipped += 1
         except Exception as e:
-            logger.error(
-                f"Error importing BGG game '{game_data.canonical_name}': {e}"
+            logger.warning(
+                "BGG import: game %(BggId)s not imported: %(Error)s",
+                {"BggId": game_data.bgg_id, "Error": f"{type(e).__name__}: {e}"},
             )
             errors += 1
 
     logger.info(
-        f"BGG collection import for {bgg_username}: "
-        f"{len(imported_games)} imported, {skipped} skipped, {errors} errors"
+        "BGG import for user %(UserId)s done: %(Total)d found, %(Imported)d imported, "
+        "%(Skipped)d skipped, %(Errors)d errors",
+        {
+            "UserId": str(current_user.id),
+            "Total": len(items),
+            "Imported": len(imported_games),
+            "Skipped": skipped,
+            "Errors": errors,
+        },
     )
 
     return CollectionImportResponse(

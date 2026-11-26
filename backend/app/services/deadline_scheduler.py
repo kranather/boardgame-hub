@@ -68,8 +68,8 @@ async def _sync_calendar_for_session(session, group, boardgames_repo, users_repo
                 )
         except Exception:
             logger.exception(
-                "deadline scheduler: calendar sync failed for user=%s session=%s",
-                participant.user_id, session.id,
+                "deadline scheduler: calendar sync failed for user %(TargetUserId)s, session %(SessionId)s",
+                {"TargetUserId": str(participant.user_id), "SessionId": str(session.id)},
             )
 
 
@@ -91,8 +91,10 @@ async def reconcile_expired_sessions() -> None:
     if not expired:
         return
 
-    logger.info("deadline scheduler: reconciling %d expired session(s)", len(expired))
+    logger.info("deadline scheduler: reconciling %(Expired)d expired session(s)", {"Expired": len(expired)})
 
+    # outcome of the tick: new status -> count ("unchanged", "failed" too)
+    outcome: dict[str, int] = {}
     for session in expired:
         try:
             # One unit of work per session (F4-01): closing, poll updates and
@@ -114,15 +116,32 @@ async def reconcile_expired_sessions() -> None:
 
             # Google Calendar calls happen after the commit, outside the
             # transaction: standalone repositories.
-            if updated and updated.status != previous_status:
+            changed = bool(updated and updated.status != previous_status)
+            key = updated.status.name.lower() if changed and updated else "unchanged"
+            outcome[key] = outcome.get(key, 0) + 1
+            if changed and updated:
                 await _sync_calendar_for_session(
                     updated, group, PostgresBoardGameRepository(),
                     PostgresUserRepository(), PostgresOAuthTokenRepository(),
                 )
         except Exception:
+            outcome["failed"] = outcome.get("failed", 0) + 1
             logger.exception(
-                "deadline scheduler: reconcile failed for session=%s", session.id,
+                "deadline scheduler: reconcile failed for session %(SessionId)s",
+                {"SessionId": str(session.id)},
             )
+
+    logger.info(
+        "deadline scheduler: tick done, %(Closed)d closed, %(TieBreak)d tie-break, "
+        "%(Cancelled)d cancelled, %(Unchanged)d unchanged, %(Failed)d failed",
+        {
+            "Closed": outcome.get("closed", 0),
+            "TieBreak": outcome.get("tie_break", 0),
+            "Cancelled": outcome.get("cancelled", 0),
+            "Unchanged": outcome.get("unchanged", 0),
+            "Failed": outcome.get("failed", 0),
+        },
+    )
 
 
 def start_scheduler() -> None:
