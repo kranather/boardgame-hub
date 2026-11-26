@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 from typing import List, Literal
 import uuid
 
@@ -61,6 +62,8 @@ from app.repositories.models.playgroup_repo import PlayGroupMemberRole
 from app.repositories.models.boardgame_repo import BoardGameFilter, RecommendType
 
 gamesessions_router = APIRouter(prefix="/gamesessions", tags=["gamesessions"])
+
+logger = logging.getLogger(__name__)
 
 # Helper
 
@@ -336,6 +339,11 @@ async def check_and_close_session(
         # VOTING kept it open forever and the scheduler re-picked it on every
         # tick (F1-18). No notification: every participant has declined.
         await gamesessions_repo.cancel_session(session_id)
+        logger.info(
+            "Game session %(SessionId)s cancelled: nobody accepted",
+            {"SessionId": str(session_id)},
+            extra={"DeadlineExpired": deadline_fired},
+        )
         return
 
     if not deadline_fired:
@@ -354,6 +362,15 @@ async def check_and_close_session(
     has_tie = len(date_winners) > 1 or len(game_winners) > 1
     if has_tie:
         await gamesessions_repo.move_to_tie_break(session_id)
+        logger.info(
+            "Game session %(SessionId)s moved to tie-break",
+            {"SessionId": str(session_id)},
+            extra={
+                "DateTie": len(date_winners) > 1,
+                "GameTie": len(game_winners) > 1,
+                "DeadlineExpired": deadline_fired,
+            },
+        )
         if notifications_repo and playgroups_repo:
             group = await playgroups_repo.get_by_id(session.play_group_id)
             if group:
@@ -377,6 +394,11 @@ async def check_and_close_session(
     closed_summary = _build_summary(group_name, GameSessionState.CLOSED, game_name)
     await gamesessions_repo.close_session(
         session_id, final_date, final_game, summary=closed_summary
+    )
+    logger.info(
+        "Game session %(SessionId)s closed (%(Trigger)s)",
+        {"SessionId": str(session_id), "Trigger": "deadline" if deadline_fired else "all voted"},
+        extra={"BoardgameId": str(final_game)},
     )
     if notifications_repo:
         closed_session = await gamesessions_repo.get_by_id(session_id)
@@ -841,6 +863,10 @@ async def cancel_session(
             raise HTTPException(status_code=409, detail="Closed sessions cannot be cancelled")
 
     await gamesessions_repo.cancel_session(session_id_uuid)
+    logger.info(
+        "Game session %(SessionId)s cancelled by %(By)s",
+        {"SessionId": str(session_id_uuid), "By": "group admin" if is_admin else "creator"},
+    )
 
     # Notify every other non-declined participant (previously the canceller
     # received one copy per participant and nobody else was notified).
@@ -1022,6 +1048,11 @@ async def force_close_session(
     game_name = game_obj.canonical_name if game_obj else None
     closed_summary = _build_summary(group.name, GameSessionState.CLOSED, game_name)
     await gamesessions_repo.close_session(session_id, final_date, final_game, summary=closed_summary)
+    logger.info(
+        "Game session %(SessionId)s closed (%(Trigger)s)",
+        {"SessionId": str(session_id), "Trigger": "forced by admin"},
+        extra={"BoardgameId": str(final_game)},
+    )
 
     closed_session = await gamesessions_repo.get_by_id(session_id)
     if closed_session:

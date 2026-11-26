@@ -53,11 +53,11 @@ async def test_path_is_the_route_template(client, make_user, request_logs):
 
 
 async def test_query_string_and_tokens_never_in_path(client, request_logs):
-    response = await client.get("/api/calendar/feed.ics", params={"token": "feed-secret"})
+    response = await client.get("/api/calendars/feed.ics", params={"token": "feed-secret"})
 
     assert response.status_code >= 400
     record = _only(request_logs())
-    assert record.args["Path"] == "/api/calendar/feed.ics"
+    assert record.args["Path"] == "/api/calendars/feed.ics"
     assert record.levelno == logging.WARNING
     assert not hasattr(record, "UserId")
     assert "feed-secret" not in record.getMessage()

@@ -33,7 +33,7 @@ HTTP GET /api/users/{user_id} responded 200 in 12.4 ms
 | `Path` | **modello** della route (`/api/users/{user_id}`), mai l'URL con id e query string. Per un URL che non corrisponde a nessuna route (404): il percorso senza query |
 | `StatusCode` | status della risposta |
 | `ElapsedMs` | durata, in millisecondi, compresi gli eventuali `BackgroundTasks` della richiesta |
-| `UserId` | solo se la richiesta è autenticata (impostato da `get_current_user`) |
+| `UserId` | solo se la richiesta è autenticata (impostato da `get_current_user`); come `RequestId`, finisce su ogni log della richiesta scritto dopo l'autenticazione |
 | `RequestId` | vedi sotto |
 
 - Il livello dipende dallo status: `INFO` per 2xx e 3xx, `WARNING` per 4xx, `ERROR` per 5xx.
@@ -45,7 +45,7 @@ HTTP GET /api/users/{user_id} responded 200 in 12.4 ms
 - È l'header `X-Request-ID` della richiesta, se è un valore sicuro (fino a 64 caratteri tra lettere, cifre, `.`, `_` e `-`); altrimenti viene generato.
 - Torna nella risposta come `X-Request-ID`, leggibile anche dal frontend (`expose_headers` del CORS).
 - Viene aggiunto a **ogni** log scritto durante la richiesta, compresi gli errori dei service e dei repository. In Seq `RequestId = '...'` mostra tutto quello che è successo in una richiesta.
-- Fuori dalle richieste (scheduler, import BGG in background) non c'è.
+- Lo scheduler non ce l'ha: non nasce da una richiesta. L'import BGG in background (`asyncio.create_task`) invece eredita il contesto della richiesta che l'ha avviato, quindi i suoi log hanno il `RequestId` e lo `UserId` di quella richiesta.
 
 **Errori non gestiti.** Un'eccezione che nessuno gestisce viene registrata **una volta**, a livello `ERROR`, con il traceback e il `RequestId`: `Unhandled error on GET /api/auth/me`. Poi riceve la stessa risposta di prima, `500 Internal Server Error` in testo semplice, con gli header CORS, così il browser vede la risposta invece di un errore CORS. uvicorn non vede più l'eccezione, quindi non ne scrive una seconda copia senza `RequestId`. La transazione della richiesta viene comunque annullata (`get_request_session`).
 
@@ -60,18 +60,50 @@ Ogni evento ha queste proprietà:
 | `Version` | `$APP_VERSION` |
 | `SourceContext` | nome del logger, es. `app.services.deadline_scheduler` |
 
-I messaggi diventano **modelli**: `logger.info("reconciling %d expired session(s)", 3)` arriva come `reconciling {Arg0} expired session(s)` con `Arg0 = 3`. Seq raggruppa gli eventi con lo stesso modello e permette di filtrare per valore. Per una proprietà con un nome si usa `extra`:
+I messaggi diventano **modelli**: `logger.info("reconciling %d expired session(s)", 3)` arriva come `reconciling {Arg0} expired session(s)` con `Arg0 = 3`. Seq raggruppa gli eventi con lo stesso modello e permette di filtrare per valore.
+
+**Come si scrive un log nel codice** (F7-03): segnaposto con nome e un dizionario, così ogni valore diventa una proprietà con un nome. I valori che non stanno nel messaggio vanno in `extra`:
 
 ```python
-logger.info("session %s closed", session.id, extra={"SessionId": str(session.id)})
+logger.info(
+    "Game session %(SessionId)s closed (%(Trigger)s)",
+    {"SessionId": str(session_id), "Trigger": "deadline"},
+    extra={"BoardgameId": str(final_game)},
+)
 ```
 
-e in Seq si filtra con `SessionId = '...'`. Gli errori con traceback (`logger.exception`) arrivano con l'eccezione nel campo apposito.
+In Seq arriva `Game session {SessionId} closed ({Trigger})`, e si filtra con `SessionId = '...'`. Niente f-string: il modello cambierebbe a ogni evento e i valori non sarebbero proprietà. Gli errori con traceback (`logger.exception`) arrivano con l'eccezione nel campo apposito.
+
+**Nomi delle proprietà sugli utenti**
+
+| Proprietà | Significato |
+|---|---|
+| `UserId` | l'utente che ha fatto la richiesta (aggiunto in automatico) |
+| `TargetUserId` | l'utente di cui parla l'evento, se può essere un altro: partecipante, account del login fallito, proprietario del calendario Google |
+| `RecipientId` | il destinatario di un'email |
+
+Un `extra` con una chiave già presente sul record (per esempio `UserId` durante una richiesta) fa fallire la chiamata di log: per questo esistono i nomi della tabella.
+
+### Eventi nei punti critici (F7-03)
+
+| Area | Eventi (modello del messaggio) | Livello |
+|---|---|---|
+| Sessioni (`app.api.gamesessions_router`) | `Game session {SessionId} closed ({Trigger})`: `all voted`, `deadline` o `forced by admin`, con `BoardgameId`; `... moved to tie-break` (`DateTie`, `GameTie`, `DeadlineExpired`); `... cancelled: nobody accepted`; `... cancelled by {By}` (`creator` o `group admin`) | INFO |
+| Scheduler (`app.services.deadline_scheduler`) | `reconciling {Expired} expired session(s)`; a fine giro `tick done, {Closed} closed, {TieBreak} tie-break, {Cancelled} cancelled, {Unchanged} unchanged, {Failed} failed`; `reconcile failed for session {SessionId}` con traceback; `calendar sync failed for user {TargetUserId}, session {SessionId}` | INFO / ERROR |
+| Login (`app.api.auth_router`) | `Login failed: {Reason}`: `unknown user`, `wrong password`, `email not verified`, con `TargetUserId` se l'account esiste. Mai l'identificativo digitato | WARNING |
+| Email (`app.services.email_services`) | `Email {EmailType} sent` (`welcome`, `group_invite`, `group_invite_response`); `Email {EmailType} to user {RecipientId} failed` e `Failed to send verification email`, con traceback. Mai l'indirizzo | INFO / ERROR |
+| Import BGG (`app.api.bgg_router`) | `BGG import job started for user {UserId}`; `... done: {Total} found, {Imported} imported, {Skipped} skipped, {Errors} errors`; `... failed` con traceback; per gioco `game {BggId} skipped/missing`; `batch of {Count} games failed` con `BggIds`. Mai lo username BGG | INFO / WARNING / ERROR |
+| Google Calendar (`app.helpers.google_calendar_service`) | `Google Calendar {Operation} failed for user {TargetUserId}: HTTP {StatusCode}` con `Response` (primi 500 caratteri) e `SessionId`; `Google Calendar disconnected for user {TargetUserId}`; `Google refresh token rejected ...`; `transport error on {Method}` (senza URL, che contiene l'id del calendario) | INFO / WARNING |
+| Feed ICS (`app.api.calendar_router`) | `ICS feed: game {BoardgameId} not loaded` con traceback (l'evento resta nel feed, senza il nome del gioco) | ERROR |
+
+Non ci sono più `except Exception: pass`: le email fallite di inviti e risposte agli inviti erano ignorate in silenzio.
 
 Query utili in Seq:
 
 - `Environment = 'testing' and @Level = 'Error'`: gli errori del server di testing;
 - `SourceContext like 'app.services.deadline_scheduler%'`: lo scheduler;
+- `SessionId = '<id>'`: la storia di una sessione (chiusura, spareggio, calendario);
+- `@MessageTemplate like 'Login failed%'`: i login falliti, raggruppabili per `Reason`;
 - `Version = '<commit>'`: cosa è successo dopo un certo deploy.
 
 ### Se Seq non risponde
@@ -104,7 +136,7 @@ Le regole valgono per il codice che scrive i log: si registra l'id dell'utente, 
 
 ### Rete di sicurezza: `app/log_redaction.py`
 
-Alcuni testi non li scrive il nostro codice: i messaggi delle eccezioni delle librerie, i corpi di errore delle API esterne, gli URL registrati da `httpx` e il log di accesso di uvicorn. Il log di accesso di uvicorn, spento da F7-02, stampava l'URL completo, e quindi conteneva in chiaro il token di `/api/auth/verify-email?token=…`, quello del feed `/api/calendar/feed.ics?token=…` e il `code` del callback Google.
+Alcuni testi non li scrive il nostro codice: i messaggi delle eccezioni delle librerie, i corpi di errore delle API esterne, gli URL registrati da `httpx` e il log di accesso di uvicorn. Il log di accesso di uvicorn, spento da F7-02, stampava l'URL completo, e quindi conteneva in chiaro il token di `/api/auth/verify-email?token=…`, quello del feed `/api/calendars/feed.ics?token=…` e il `code` del callback Google.
 
 Per questo `configure_logging()` chiama `install_log_redaction()`, che sostituisce la fabbrica dei record di `logging`, quindi ogni record viene ripulito **quando nasce**: vale per ogni logger e ogni handler, compreso quello di Seq.
 

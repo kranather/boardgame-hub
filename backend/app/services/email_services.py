@@ -1,8 +1,11 @@
 import html as html_lib
+import logging
 
 import resend
 from app.templates.emails.welcome import WELCOME_EMAIL_BODY, WELCOME_EMAIL_SUBJECT
 from app.config import EMAIL_API_TOKEN, SENDER_EMAIL_FROM
+
+logger = logging.getLogger(__name__)
 
 def _e(value: str) -> str:
     """Escape user-provided text (nicknames, group names) before putting it
@@ -42,11 +45,7 @@ class EmailService:
             nickname=_e(nickname), verification_url=_e(verification_url)
         )
 
-        self._send(
-            to=to,
-            subject=WELCOME_EMAIL_SUBJECT,
-            html=html,
-        )
+        self._deliver("welcome", to=to, subject=WELCOME_EMAIL_SUBJECT, html=html)
 
     def send_group_invite_email(self, *, to: str, group_name: str, invited_by: str) -> None:
         """Notify an existing user that they've been invited to a group."""
@@ -56,7 +55,7 @@ class EmailService:
             f"<p>Open the app and check your notifications to accept or decline.</p>"
             f"<p>— BoardGame Hub</p>"
         )
-        self._send(to=to, subject=_subject(f"You've been invited to join {group_name}"), html=html)
+        self._deliver("group_invite", to=to, subject=_subject(f"You've been invited to join {group_name}"), html=html)
 
     def send_group_invite_response_email(self, *, to: str, invitee_nickname: str, group_name: str, accepted: bool) -> None:
         """Notify the admin of the invitee's response."""
@@ -66,11 +65,20 @@ class EmailService:
             f"<p><strong>{_e(invitee_nickname)}</strong> has <strong>{action}</strong> your invitation to join <strong>{_e(group_name)}</strong>.</p>"
             f"<p>— BoardGame Hub</p>"
         )
-        self._send(to=to, subject=_subject(f"{invitee_nickname} {action} your group invitation"), html=html)
+        self._deliver(
+            "group_invite_response", to=to,
+            subject=_subject(f"{invitee_nickname} {action} your group invitation"), html=html,
+        )
 
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
+
+    def _deliver(self, email_type: str, *, to: str, subject: str, html: str) -> None:
+        """Send and log the outcome. Never the recipient (docs/LOGGING.md):
+        a failure is re-raised, and logged by the caller with its context."""
+        self._send(to=to, subject=subject, html=html)
+        logger.info("Email %(EmailType)s sent", {"EmailType": email_type})
 
     def _send(self, *, to: str, subject: str, html: str) -> None:
         """
