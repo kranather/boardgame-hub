@@ -27,10 +27,13 @@ setup() {
   FAKE_PYTHON_VERSION=3.12
   export CALLS UNITS FAKE_PYTHON_VERSION
 
+  # The fakes start with "#!/usr/bin/env bash": the bats image used by Drone
+  # (bats/bats, Alpine) has bash in /usr/local/bin and no /bin/bash.
+
   # systemctl: list-unit-files prints the units in "$UNITS"; stop fails, like
   # the real one, for a unit that is not installed.
   cat > "$FAKE_BIN/systemctl" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 echo "systemctl $*" >> "$CALLS"
 case "$1" in
   list-unit-files)
@@ -47,14 +50,14 @@ exit 0
 EOF
 
   cat > "$FAKE_BIN/sudo" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 echo "sudo $*" >> "$CALLS"
 exec "$@"
 EOF
 
   # python3 -c ...: prints the fake version; -m venv: the activate script
   cat > "$FAKE_BIN/python3" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 echo "python3 $*" >> "$CALLS"
 case "$1" in
   -c) echo "$FAKE_PYTHON_VERSION" ;;
@@ -63,13 +66,13 @@ esac
 EOF
 
   cat > "$FAKE_BIN/pip" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 echo "pip $*" >> "$CALLS"
 EOF
 
   # npm install --prefix DIR ...: the serve executable in DIR
   cat > "$FAKE_BIN/npm" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 echo "npm $*" >> "$CALLS"
 if [ "$1 $2" = "install --prefix" ]; then
   mkdir -p "$3/node_modules/.bin"

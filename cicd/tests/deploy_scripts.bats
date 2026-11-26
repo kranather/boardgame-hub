@@ -125,6 +125,12 @@ update() { # <env> <service>
   grep -qF '"bash /opt/boardgame-hub-coll/deploy/frontend/deploy-frontend.sh boardgame-coll-frontend /opt/boardgame-hub-coll/frontend 3001 boardgame-coll"' "$doc"
 }
 
+# --- The tests themselves run in the bats image of Drone -------------------------
+
+@test "fake commands do not need /bin/bash (missing in the bats image)" {
+  if grep -n '^#!/bin/bash' "$CICD_DIR/tests/test_helper.bash"; then return 1; fi
+}
+
 # --- Arguments ---------------------------------------------------------------------
 
 @test "missing arguments stop before touching anything" {
