@@ -116,6 +116,8 @@ sequenceDiagram
 
 `server.py` ammette solo le origini di `CORS_ORIGINS`, con credenziali (necessarie per il cookie). Non c'è protezione CSRF dedicata per le richieste autenticate via cookie (F4-04).
 
+Dentro il CORS c'è `RequestLoggingMiddleware`: una riga di log per richiesta, `X-Request-ID` su ogni risposta e il 500 generico per le eccezioni non gestite ([`LOGGING.md`](LOGGING.md)).
+
 ## Frontend
 
 | Elemento | Dove | Note |

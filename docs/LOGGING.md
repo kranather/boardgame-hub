@@ -17,7 +17,37 @@ Dove vanno i log del backend, come si configurano e cosa non ci deve finire mai.
 | `SEQ_MIN_LEVEL` | `INFO` | livello minimo degli eventi inviati a Seq |
 | `APP_VERSION` | `dev` | proprietà `Version`; in testing è il commit del build |
 
-Arrivano a Seq i log dell'app (`app.*`), di uvicorn (avvio, arresto, errori), di APScheduler e delle librerie. `sqlalchemy` resta a `WARNING` anche con `LOG_LEVEL=DEBUG`, perché a `INFO` scriverebbe ogni query con i parametri. Il log di accesso di uvicorn (`uvicorn.access`, una riga per richiesta) resta solo sulla console: le richieste le registrerà l'app, con più dettagli (F7-02).
+Arrivano a Seq i log dell'app (`app.*`), di uvicorn (avvio, arresto, errori), di APScheduler e delle librerie. `sqlalchemy` resta a `WARNING` anche con `LOG_LEVEL=DEBUG`, perché a `INFO` scriverebbe ogni query con i parametri. Il log di accesso di uvicorn (`uvicorn.access`) è spento: ogni richiesta la registra l'app, con più dettagli (vedi sotto).
+
+### Richieste ed errori non gestiti (F7-02)
+
+`RequestLoggingMiddleware` (`app/request_logging.py`) scrive un evento per ogni richiesta, con il logger `app.requests`:
+
+```
+HTTP GET /api/users/{user_id} responded 200 in 12.4 ms
+```
+
+| Proprietà | Valore |
+|---|---|
+| `Method` | metodo HTTP |
+| `Path` | **modello** della route (`/api/users/{user_id}`), mai l'URL con id e query string. Per un URL che non corrisponde a nessuna route (404): il percorso senza query |
+| `StatusCode` | status della risposta |
+| `ElapsedMs` | durata, in millisecondi, compresi gli eventuali `BackgroundTasks` della richiesta |
+| `UserId` | solo se la richiesta è autenticata (impostato da `get_current_user`) |
+| `RequestId` | vedi sotto |
+
+- Il livello dipende dallo status: `INFO` per 2xx e 3xx, `WARNING` per 4xx, `ERROR` per 5xx.
+- `/api/health` non viene registrata.
+- Le richieste preflight `OPTIONS` non vengono registrate: le risponde il middleware CORS, che sta all'esterno.
+
+**`RequestId`**
+
+- È l'header `X-Request-ID` della richiesta, se è un valore sicuro (fino a 64 caratteri tra lettere, cifre, `.`, `_` e `-`); altrimenti viene generato.
+- Torna nella risposta come `X-Request-ID`, leggibile anche dal frontend (`expose_headers` del CORS).
+- Viene aggiunto a **ogni** log scritto durante la richiesta, compresi gli errori dei service e dei repository. In Seq `RequestId = '...'` mostra tutto quello che è successo in una richiesta.
+- Fuori dalle richieste (scheduler, import BGG in background) non c'è.
+
+**Errori non gestiti.** Un'eccezione che nessuno gestisce viene registrata **una volta**, a livello `ERROR`, con il traceback e il `RequestId`: `Unhandled error on GET /api/auth/me`. Poi riceve la stessa risposta di prima, `500 Internal Server Error` in testo semplice, con gli header CORS, così il browser vede la risposta invece di un errore CORS. uvicorn non vede più l'eccezione, quindi non ne scrive una seconda copia senza `RequestId`. La transazione della richiesta viene comunque annullata (`get_request_session`).
 
 ### Cosa arriva a Seq
 
@@ -74,7 +104,7 @@ Le regole valgono per il codice che scrive i log: si registra l'id dell'utente, 
 
 ### Rete di sicurezza: `app/log_redaction.py`
 
-Alcuni testi non li scrive il nostro codice: i messaggi delle eccezioni delle librerie, i corpi di errore delle API esterne, il log di accesso di uvicorn. Il log di accesso di uvicorn, per esempio, stampa l'URL completo, e quindi conteneva in chiaro il token di `/api/auth/verify-email?token=…`, quello del feed `/api/calendar/feed.ics?token=…` e il `code` del callback Google.
+Alcuni testi non li scrive il nostro codice: i messaggi delle eccezioni delle librerie, i corpi di errore delle API esterne, gli URL registrati da `httpx` e il log di accesso di uvicorn. Il log di accesso di uvicorn, spento da F7-02, stampava l'URL completo, e quindi conteneva in chiaro il token di `/api/auth/verify-email?token=…`, quello del feed `/api/calendar/feed.ics?token=…` e il `code` del callback Google.
 
 Per questo `configure_logging()` chiama `install_log_redaction()`, che sostituisce la fabbrica dei record di `logging`, quindi ogni record viene ripulito **quando nasce**: vale per ogni logger e ogni handler, compreso quello di Seq.
 

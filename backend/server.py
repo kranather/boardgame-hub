@@ -19,6 +19,7 @@ from app.api.calendar_router import calendar_router
 from app.services.deadline_scheduler import start_scheduler, shutdown_scheduler
 from app.config import check_required_settings
 from app.logging_config import configure_logging, shutdown_logging
+from app.request_logging import RequestLoggingMiddleware
 
 # Outside development the server does not start without a real JWT_SECRET
 # (F1-14); checked here and not in app.config so migrations do not need it.
@@ -93,12 +94,19 @@ _cors_origins = [
     if o.strip()
 ]
 
+# Request log and unhandled errors (F7-02). Added before CORS, so it runs
+# inside it: a 500 still carries the CORS headers (the browser can read it)
+# and preflight requests are not logged.
+app.add_middleware(RequestLoggingMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
     allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
+    # readable by the frontend, to quote it when reporting an error
+    expose_headers=["X-Request-ID"],
 )
 
 # @app.on_event("shutdown")
