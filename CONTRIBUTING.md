@@ -90,6 +90,7 @@ npx --yes bats@1.11.0 cicd/tests
 - Python 3.12, ruff con le regole predefinite (`backend/ruff.toml`), mypy non strict (`backend/mypy.ini`).
 - Livelli: router (HTTP e permessi) → service e helper → repository (SQL). I router non usano SQLAlchemy direttamente. Vedi [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - I controlli di permesso restituiscono 404 quando la risorsa non deve nemmeno risultare esistente (per esempio il profilo di un utente con cui non condividi un gruppo), altrimenti 403.
+- Log: segnaposto con nome e un dizionario (`logger.info("Session %(SessionId)s closed", {"SessionId": ...})`), mai f-string, mai email o token, mai `except Exception: pass`. Lista di controllo in [`docs/LOGGING.md`](docs/LOGGING.md#aggiungere-un-log).
 
 **Frontend**
 

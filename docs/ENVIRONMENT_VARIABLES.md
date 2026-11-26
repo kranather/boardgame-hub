@@ -1,6 +1,6 @@
 # Variabili d'ambiente
 
-Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-23, task D1). Se aggiungi una variabile, aggiorna questa pagina e il relativo `env.example`.
+Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06). Se aggiungi una variabile, aggiorna questa pagina e il relativo `env.example`.
 
 - **Backend:** letto da `backend/.env` (con `python-dotenv`) oppure dall'ambiente del processo; le variabili già presenti nell'ambiente **vincono** sul file. Modello: [`backend/env.example`](../backend/env.example) (da copiare in `backend/.env`).
 - **Frontend:** letto da Create React App **solo all'avvio/build** e incorporato nel bundle (quindi niente segreti). Modello: [`frontend/env.example`](../frontend/env.example) (in locale da copiare in `frontend/.env.development.local`).

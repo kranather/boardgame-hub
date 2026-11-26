@@ -63,6 +63,7 @@ npx --yes bats@1.11.0 cicd/tests  # systemctl/sudo/pip finti nel PATH (cicd/test
 - Molte relazioni (membri, inviti, partecipanti, voti) sono **colonne JSONB**, non tabelle.
 - Gli enum sono salvati per **nome** maiuscolo (`status = 'VOTING'`), i valori dentro il JSONB sono minuscoli (`p->>'status' = 'accepted'`).
 - Lo scheduler delle scadenze (`app/services/deadline_scheduler.py`) gira dentro il processo uvicorn: un solo worker.
+- Log ([`docs/LOGGING.md`](docs/LOGGING.md)): console + Seq opzionale (`SEQ_URL`), `RequestId` e `UserId` su ogni record della richiesta, pulizia automatica di token ed email. Nel codice: `logger.info("... %(SessionId)s ...", {"SessionId": ...})`, mai f-string, mai dati personali, mai `except Exception: pass`.
 - Frontend: route in `src/App.js`, autenticazione e client HTTP in `src/contexts/AuthContext.js`, logica testabile in `src/lib/`.
 
 Dettagli: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md), [`docs/GAME_SESSIONS.md`](docs/GAME_SESSIONS.md), [`docs/AUTH.md`](docs/AUTH.md).
