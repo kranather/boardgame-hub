@@ -123,11 +123,11 @@ Nella UI di Seq:
 
 **Data → Ingestion → Add API key**:
 
-- Title: `boardgamehub-backend-testing` (una chiave per ambiente: crearne un'altra per `dev` se serve).
+- Title: una chiave per ambiente, con i nomi di [`ENVIRONMENTS.md`](../ENVIRONMENTS.md): `boardgamehub-backend` (produzione), `boardgamehub-backend-test`, `boardgamehub-backend-dev`.
 - Permissions: **solo `Ingest`**.
 - Save → copiare la chiave **subito** (viene mostrata una volta) e salvarla in `vault`.
 
-La chiave verrà configurata come secret Drone `SEQ_API_KEY` quando si implementa F7 (non serve ora).
+La chiave di produzione va nel segreto `SEQ_API_KEY` della CI, che la pipeline scrive nel `.env` del server; in locale va in `backend/.env`. Configurazione e comportamento del backend: [`LOGGING.md`](../LOGGING.md).
 
 ## 7. Prova di invio (facoltativa)
 
@@ -138,7 +138,7 @@ curl -i -X POST "http://<IP_DEL_CONTAINER>:5341/ingest/clef" -H "Content-Type: a
 ```
 
 Atteso: risposta `201 Created` e, nella UI, l'evento "Test from manual-check".
-Se la risposta non è 201, annotarla: l'endpoint di ingestione verrà comunque verificato durante F7.
+Se la risposta non è 201: `401` = chiave sbagliata o senza permesso `Ingest`; nessuna risposta = porta 5341 non raggiungibile dalla macchina di prova.
 
 ## 8. Sicurezza di rete
 

@@ -1,13 +1,32 @@
 # Log del backend
 
-Dove vanno i log del backend, come si configurano e cosa non ci deve finire mai. Il resto di F7 nel [piano](plans/IMPROVEMENT_PLAN.md) aggiunge il log delle richieste (F7-02) e degli eventi importanti (F7-03).
+Dove vanno i log del backend, come si configurano, cosa contengono e cosa non ci deve finire mai. Scritto con la fase F7 del [piano](plans/IMPROVEMENT_PLAN.md) (F7-01 → F7-06).
+
+- **Cerchi un errore?** Parti da [Come trovare cosa è andato storto](#come-trovare-cosa-è-andato-storto).
+- **Aggiungi un log nel codice?** Segui la [lista di controllo](#aggiungere-un-log).
+
+## Come trovare cosa è andato storto
+
+1. **Un utente segnala un errore.** Ogni risposta ha l'header `X-Request-ID`: con quel valore, in Seq `RequestId = '<valore>'` mostra la richiesta, l'eventuale `Unhandled error` con il traceback e tutto quello che il codice ha registrato nel frattempo.
+2. **Senza `RequestId`.** In Seq `@Level = 'Error'` sull'ambiente giusto, oppure `UserId = '<id>'` per le richieste di un utente.
+3. **Seq non è raggiungibile o non ha l'evento.** Sul server, journald ha sempre tutto, anche quando l'invio a Seq fallisce:
+
+   ```
+   sudo journalctl -u boardgame --since "1 hour ago" --no-pager
+   ```
+   ```
+   sudo journalctl -u boardgame --since today --no-pager | grep -E "ERROR|Traceback"
+   ```
+4. **Si sospetta Seq.** `sudo journalctl -u boardgame --no-pager | grep "seq logging"` mostra gli invii falliti (al massimo una riga al minuto).
+
+Il valore di `Environment` segue `ENVIRONMENT` del `.env`. Il server dell'utente `boardgame`, che dal 2026-11-26 è la **produzione** ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)), manda ancora `Environment = 'testing'`, finché la pipeline non viene riscritta (F8/F9): fino ad allora, nelle query, `testing` indica la produzione.
 
 ## Dove vanno (F7-01)
 
 `server.py` chiama all'avvio `configure_logging()` (`app/logging_config.py`):
 
 - **console** sempre, con il formato `data - logger - livello - messaggio`. Sui server la console finisce in journald: `journalctl -u boardgame`;
-- **Seq** solo se `SEQ_URL` è impostata: `http://192.168.1.169:5341`, la porta di ingestione ([`infra/SEQ_SETUP.md`](infra/SEQ_SETUP.md)). In testing la pipeline scrive `SEQ_URL` nel `.env` e prende la chiave dal segreto Drone `SEQ_API_KEY`.
+- **Seq** solo se `SEQ_URL` è impostata: `http://192.168.1.169:5341`, la porta di ingestione ([`infra/SEQ_SETUP.md`](infra/SEQ_SETUP.md)). Sul server la pipeline scrive `SEQ_URL` nel `.env` e prende la chiave dal segreto Drone `SEQ_API_KEY`.
 
 | Variabile | Default | Effetto |
 |---|---|---|
@@ -15,7 +34,9 @@ Dove vanno i log del backend, come si configurano e cosa non ci deve finire mai.
 | `SEQ_URL` | vuoto | server Seq; vuoto = solo console |
 | `SEQ_API_KEY` | vuoto | API key con il solo permesso `Ingest` |
 | `SEQ_MIN_LEVEL` | `INFO` | livello minimo degli eventi inviati a Seq |
-| `APP_VERSION` | `dev` | proprietà `Version`; in testing è il commit del build |
+| `APP_VERSION` | `dev` | proprietà `Version`; sul server è il commit del build |
+
+Livelli: `DEBUG` (dettagli per lo sviluppo, mai sui server), `INFO` (eventi normali: richieste, sessioni chiuse, email inviate), `WARNING` (qualcosa non è andato ma l'app continua: 4xx, login falliti, una chiamata esterna fallita), `ERROR` (un'operazione è fallita: 5xx, eccezioni, email non inviate). Valori non validi diventano `INFO`.
 
 Arrivano a Seq i log dell'app (`app.*`), di uvicorn (avvio, arresto, errori), di APScheduler e delle librerie. `sqlalchemy` resta a `WARNING` anche con `LOG_LEVEL=DEBUG`, perché a `INFO` scriverebbe ogni query con i parametri. Il log di accesso di uvicorn (`uvicorn.access`) è spento: ogni richiesta la registra l'app, con più dettagli (vedi sotto).
 
@@ -56,7 +77,7 @@ Ogni evento ha queste proprietà:
 | Proprietà | Valore |
 |---|---|
 | `Application` | `BoardGameHub` |
-| `Environment` | `$ENVIRONMENT` (`testing`, `development`, ...) |
+| `Environment` | `$ENVIRONMENT`: `development`, `testing`, `production` (vedi sopra per il server di oggi) |
 | `Version` | `$APP_VERSION` |
 | `SourceContext` | nome del logger, es. `app.services.deadline_scheduler` |
 
@@ -100,11 +121,22 @@ Non ci sono più `except Exception: pass`: le email fallite di inviti e risposte
 
 Query utili in Seq:
 
-- `Environment = 'testing' and @Level = 'Error'`: gli errori del server di testing;
+- `Environment = 'testing' and @Level = 'Error'`: gli errori del server di oggi (la produzione, vedi sopra);
+- `RequestId = '<valore di X-Request-ID>'`: tutto quello che è successo in una richiesta;
+- `UserId = '<id>'`: le richieste di un utente;
 - `SourceContext like 'app.services.deadline_scheduler%'`: lo scheduler;
 - `SessionId = '<id>'`: la storia di una sessione (chiusura, spareggio, calendario);
 - `@MessageTemplate like 'Login failed%'`: i login falliti, raggruppabili per `Reason`;
 - `Version = '<commit>'`: cosa è successo dopo un certo deploy.
+
+### Aggiungere un log
+
+- [ ] Logger del modulo: `logger = logging.getLogger(__name__)`, così `SourceContext` dice da dove arriva l'evento.
+- [ ] Segnaposto con nome e un dizionario, mai f-string: `logger.info("Session %(SessionId)s closed", {"SessionId": str(sid)})`. I nomi delle proprietà in `PascalCase`, come quelli già in uso (tabella sopra).
+- [ ] Gli id come stringhe (`str(uuid)`); niente oggetti interi (modelli, risposte HTTP), che finirebbero nel log con tutti i loro campi.
+- [ ] Gli utenti con `UserId` (automatico), `TargetUserId` o `RecipientId`: mai email, nickname, username BGG, password, token o corpi delle richieste ([sotto](#dati-personali-e-segreti-f7-04)).
+- [ ] Un'eccezione intercettata e non rilanciata: `logger.exception(...)` (livello `ERROR`, con traceback), oppure `logger.warning(..., exc_info=True)` se l'app ha un'alternativa. Mai `except Exception: pass`.
+- [ ] Un test che controlla modello e proprietà (`caplog`; esempi in `backend/tests/test_critical_logs.py`) e che non ci siano dati personali.
 
 ### Se Seq non risponde
 
