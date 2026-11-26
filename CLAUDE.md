@@ -11,6 +11,8 @@ BoardGame Hub: gruppi di gioco, sessioni con votazione di data e gioco, librerie
 - `cicd/` e `.drone.yml`: pipeline Drone e script di deploy (systemd).
 - `docs/`: documentazione in italiano, derivata dal codice. Indice: [`docs/README.md`](docs/README.md).
 
+**Ambienti** ([`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md)): development (`-dev`, macchina dello sviluppatore), testing (`-test`, container in LAN, ancora da creare), production (**nessuna desinenza**, pubblico via Cloudflare). Un nome senza desinenza è produzione: l'utente `boardgame` sulla `192.168.1.104`, finora chiamato "testing", è la produzione.
+
 **La documentazione in `docs/archive/` è obsoleta** (parla di MongoDB e Docker): non usarla come fonte.
 
 ## Piano di lavoro

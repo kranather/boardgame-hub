@@ -11,6 +11,7 @@ Indice dei documenti attuali, scritti dal codice durante la fase F3 di [`plans/I
 | [`AUTH.md`](AUTH.md) | Email/password, Google web e Android, riautorizzazione calendario, limiti | aggiornato (D3) |
 | [`INTEGRATIONS.md`](INTEGRATIONS.md) | BoardGameGeek, Google Calendar, feed ICS, email Resend | aggiornato (D3) |
 | [`API.md`](API.md) | Indice degli endpoint con i permessi (schemi su `/docs`) | aggiornato (D3) |
+| [`ENVIRONMENTS.md`](ENVIRONMENTS.md) | Ambienti development, testing, production e regola dei nomi (desinenze `-dev`, `-test`, nessuna) | aggiornato (2026-11-26) |
 | [`DEPLOYMENT.md`](DEPLOYMENT.md) | Pipeline Drone, server e servizi systemd, segreti, proxy HTTPS, ambiente "coll", problemi comuni | aggiornato (D4) |
 | [`ANDROID.md`](ANDROID.md) | Capacitor, Google Sign-In nativo, App Link, firma, build in CI e in locale | aggiornato (D4) |
 | [`RELEASE.md`](RELEASE.md) | Calcolo della versione, tag, release GitHub con APK | aggiornato (D4) |
