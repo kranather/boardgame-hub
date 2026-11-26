@@ -45,7 +45,10 @@ def verify_google_id_token(
             clock_skew_in_seconds=10,
         )
     except ValueError as exc:
-        _logger.warning("Google id_token verification failed: %s", exc)
+        # google-auth puts the whole token in some messages
+        # ("Wrong number of segments in token: b'...'")
+        reason = str(exc).replace(raw_id_token, "[REDACTED]")
+        _logger.warning("Google id_token verification failed: %s: %s", type(exc).__name__, reason)
         raise HTTPException(status_code=401, detail="Invalid Google token")
 
     if not claims.get("email"):
