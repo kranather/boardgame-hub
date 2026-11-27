@@ -39,20 +39,31 @@ Nel browser il login Google è il redirect gestito dal backend; nell'app usa il 
 Su Google Cloud Console servono:
 
 - il client OAuth **Web** (lo stesso del backend): il suo id va in `REACT_APP_GOOGLE_CLIENT_ID_WEB`. Il plugin vuole questo, **non** il client Android;
-- un client OAuth **Android** per ogni coppia pacchetto + certificato: `com.boardgame.hub.testing` con lo SHA-1 del keystore di testing. Se il pacchetto o la chiave di firma cambiano, il login nativo fallisce finché non registri la nuova coppia.
+- un client OAuth **Android** per ogni coppia pacchetto + certificato: `com.boardgame.hub` con lo SHA-1 del keystore di produzione, `com.boardgame.hub.testing` con quello del keystore di testing. Se il pacchetto o la chiave di firma cambiano, il login nativo fallisce finché non registri la nuova coppia.
 
 Per leggere SHA-1 e SHA-256 del keystore: `keytool -list -v -keystore <file> -alias <alias>`.
+
+### Keystore e impronte
+
+Le impronte sono pubbliche; keystore e password stanno solo nel KeePass e nei segreti della CI.
+
+| Keystore | Pacchetto | Segreti | SHA-1 | SHA-256 |
+|---|---|---|---|---|
+| produzione (`boardgamehub-production.p12`, PKCS12, RSA 4096, alias `boardgame-hub`, valido fino al 2056, creato il 2026-11-27) | `com.boardgame.hub` | `ANDROID_*` in Woodpecker ([`PRODUCTION.md`](PRODUCTION.md)) | `D0:90:02:82:15:AE:62:C8:56:C8:69:1F:3B:81:43:1A:BD:E9:29:3F` | `16:2D:4A:90:6B:3A:3A:75:C8:26:FC:26:90:59:85:05:56:69:A2:B4:AF:5C:02:21:C8:CC:F4:C4:C4:90:EC:23` |
+| testing (il vecchio, usato per gli APK v1.0.1–v1.0.5 come `com.boardgame.hub` e poi per `.testing`) | `com.boardgame.hub.testing` | per il futuro ambiente testing (segreti `_TEST`) | `9D:98:EB:AC:69:E6:03:37:01:31:8C:5D:00:9A:51:57:DB:72:80:F7` | `BA:CE:8F:94:9E:5F:BB:7E:27:F9:5F:27:FA:D5:67:84:22:35:B5:3D:E4:4F:63:39:9A:AE:7F:D1:A3:EB:EA:72` |
+
+Gli APK v1.0.1–v1.0.5 firmati come `com.boardgame.hub` con il keystore di testing non si aggiornano con l'APK di produzione: Android rifiuta una firma diversa, quindi chi li ha disinstalla e reinstalla.
 
 ## App Link (deep link)
 
 Un link `https://boardgamehub.kranather.eu/sessions/...` aperto sul telefono apre l'app invece del browser, se:
 
 1. l'intent-filter del manifest ha quell'host (da `variables.gradle` o `ANDROID_APPLINKS_HOST`);
-2. il sito pubblica `https://boardgamehub.kranather.eu/.well-known/assetlinks.json` con il pacchetto e lo **SHA-256** del certificato di firma. Il file è `frontend/public/.well-known/assetlinks.json`, finisce nella build e viene distribuito con il frontend; oggi elenca `com.boardgame.hub` e `com.boardgame.hub.testing` con la stessa impronta.
+2. il sito pubblica `https://boardgamehub.kranather.eu/.well-known/assetlinks.json` con il pacchetto e lo **SHA-256** del certificato di firma. Il file è `frontend/public/.well-known/assetlinks.json`, finisce nella build e viene distribuito con il frontend; elenca `com.boardgame.hub` con l'impronta del keystore di produzione e `com.boardgame.hub.testing` con quella del keystore di testing (tabella sopra).
 
 Nell'app, `registerDeepLinkHandler` (`src/helpers/deepLinks.js`, registrato in `App.js`) ascolta `appUrlOpen` e passa percorso, query e hash a React Router. Fuori dall'app nativa non fa nulla.
 
-Se cambi chiave di firma, aggiorna l'impronta in `assetlinks.json`, altrimenti Android non verifica il dominio e i link si aprono nel browser. Verifica sul telefono: `adb shell pm get-app-links com.boardgame.hub.testing` (stato `verified`).
+Se cambi chiave di firma, aggiorna l'impronta in `assetlinks.json`, altrimenti Android non verifica il dominio e i link si aprono nel browser. Verifica sul telefono: `adb shell pm get-app-links com.boardgame.hub` (stato `verified`).
 
 ## Build in CI
 
