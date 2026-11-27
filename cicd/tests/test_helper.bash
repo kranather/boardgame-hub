@@ -10,11 +10,16 @@
 CICD_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 REPO_DIR="$(cd "$CICD_DIR/.." && pwd)"
 
-# The four environments: component, service, folder, port, user.
+# The four environments of deploy-backend.sh / deploy-frontend.sh:
+# component, service, folder, port, user.
 ENV_TESTING_BACKEND="backend boardgame /opt/boardgame-hub/backend 8001 boardgame"
 ENV_COLL_BACKEND="backend boardgame-coll /opt/boardgame-hub-coll/backend 8002 boardgame-coll"
 ENV_TESTING_FRONTEND="frontend boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame"
 ENV_COLL_FRONTEND="frontend boardgame-coll-frontend /opt/boardgame-hub-coll/frontend 3001 boardgame-coll"
+
+# deploy-nginx.sh in production (CT 170): site, frontend folder, backend
+# port, app host, API host.
+NGINX_PRODUCTION="boardgame-hub /opt/boardgame-hub/frontend 8001 boardgamehub.kranather.eu api.kranather.eu"
 
 setup() {
   ROOT="$BATS_TEST_TMPDIR/root"
@@ -25,7 +30,10 @@ setup() {
   : > "$CALLS"
   : > "$UNITS"
   FAKE_PYTHON_VERSION=3.12
-  export CALLS UNITS FAKE_PYTHON_VERSION
+  # health checks: no waiting, two attempts
+  HEALTH_INTERVAL=0
+  HEALTH_ATTEMPTS=2
+  export CALLS UNITS FAKE_PYTHON_VERSION HEALTH_INTERVAL HEALTH_ATTEMPTS
 
   # The fakes start with "#!/usr/bin/env bash": the bats image used by Drone
   # (bats/bats, Alpine) has bash in /usr/local/bin and no /bin/bash.
@@ -81,8 +89,53 @@ if [ "$1 $2" = "install --prefix" ]; then
 fi
 EOF
 
+  # curl: succeeds unless FAKE_CURL_FAIL=1 (service not answering)
+  cat > "$FAKE_BIN/curl" <<'EOF'
+#!/usr/bin/env bash
+echo "curl $*" >> "$CALLS"
+[ "${FAKE_CURL_FAIL:-0}" != 1 ]
+EOF
+
+  # nginx -t: exit status FAKE_NGINX_TEST_STATUS (0 = valid configuration)
+  cat > "$FAKE_BIN/nginx" <<'EOF'
+#!/usr/bin/env bash
+echo "nginx $*" >> "$CALLS"
+exit "${FAKE_NGINX_TEST_STATUS:-0}"
+EOF
+
+  # ssh, rsync, psql: only logged (psql prints FAKE_PSQL_OUTPUT)
+  cat > "$FAKE_BIN/ssh" <<'EOF'
+#!/usr/bin/env bash
+echo "ssh $*" >> "$CALLS"
+EOF
+  cat > "$FAKE_BIN/rsync" <<'EOF'
+#!/usr/bin/env bash
+echo "rsync $*" >> "$CALLS"
+EOF
+  cat > "$FAKE_BIN/psql" <<'EOF'
+#!/usr/bin/env bash
+echo "psql $* PGPASSWORD=${PGPASSWORD:-}" >> "$CALLS"
+printf '%b' "${FAKE_PSQL_OUTPUT:-}"
+EOF
+
   chmod +x "$FAKE_BIN"/*
   export PATH="$FAKE_BIN:$PATH"
+}
+
+# run_nginx "$NGINX_PRODUCTION": tools folder as on the server, the React
+# build already copied (unless NO_BUILD=1), then deploy-nginx.sh.
+run_nginx() {
+  local site frontend port app api
+  read -r site frontend port app api <<< "$1"
+  NGINX_TOOLS="$ROOT/opt/boardgame-hub/deploy/nginx"
+  NGINX_FILE="$ROOT/etc/nginx/sites-enabled/$site.conf"
+  FRONTEND_DIR="$ROOT$frontend"
+  mkdir -p "$NGINX_TOOLS" "$FRONTEND_DIR" "$(dirname "$NGINX_FILE")"
+  [ "${NO_BUILD:-0}" = 1 ] || echo "<html></html>" > "$FRONTEND_DIR/index.html"
+  cp "$CICD_DIR/deploy-nginx.sh" "$CICD_DIR/deploy-lib.sh" "$NGINX_TOOLS/"
+  cp -r "$CICD_DIR/nginx" "$NGINX_TOOLS/"
+  export NGINX_CONF="$NGINX_FILE"
+  run bash "$NGINX_TOOLS/deploy-nginx.sh" "$site" "$FRONTEND_DIR" "$port" "$app" "$api"
 }
 
 installed_units() {

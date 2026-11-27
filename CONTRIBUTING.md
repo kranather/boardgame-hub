@@ -61,7 +61,7 @@ Con `CI=true` ogni warning ESLint è un errore, come in Drone. Su Windows lancia
 
 ```
 python -m pip install shellcheck-py==0.10.0.1
-shellcheck cicd/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+shellcheck cicd/*.sh cicd/ci/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
 npx --yes bats@1.11.0 cicd/tests
 ```
 

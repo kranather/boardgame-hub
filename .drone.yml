@@ -16,7 +16,7 @@ steps:
     image: koalaman/shellcheck-alpine:v0.10.0
     commands:
       - shellcheck --version
-      - shellcheck cicd/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+      - shellcheck cicd/*.sh cicd/ci/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
 
   - name: bats
     image: bats/bats:1.11.0

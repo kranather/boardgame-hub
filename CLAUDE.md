@@ -8,7 +8,7 @@ BoardGame Hub: gruppi di gioco, sessioni con votazione di data e gioco, librerie
 
 - `backend/`: FastAPI, SQLAlchemy 2 async (asyncpg), Alembic, APScheduler, PostgreSQL 15. Python 3.12.
 - `frontend/`: React 19 (Create React App + craco), shadcn/ui, Tailwind; Android con Capacitor 8.
-- `cicd/` e `.drone.yml`: pipeline Drone e script di deploy (systemd).
+- `cicd/`, `.woodpecker/` e `.drone.yml`: script di deploy (systemd, nginx), pipeline di produzione Woodpecker ([`docs/PRODUCTION.md`](docs/PRODUCTION.md)) e la vecchia pipeline Drone. Nel YAML di Woodpecker niente `$`: la logica sta in `cicd/ci/*.sh`.
 - `docs/`: documentazione in italiano, derivata dal codice. Indice: [`docs/README.md`](docs/README.md).
 
 **Ambienti** ([`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md)): development (`-dev`, macchina dello sviluppatore), testing (`-test`, container in LAN, ancora da creare), production (**nessuna desinenza**, pubblico via Cloudflare). Un nome senza desinenza è produzione: l'utente `boardgame` sulla `192.168.1.104`, finora chiamato "testing", è la produzione.
@@ -51,7 +51,7 @@ CI=true yarn build               # come in Drone: ogni warning ESLint è un erro
 Script di deploy (`cicd/`), dalla radice in Git Bash; in Drone li controlla la pipeline `cicd-checks`, da cui dipendono le altre:
 
 ```
-shellcheck cicd/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+shellcheck cicd/*.sh cicd/ci/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
 npx --yes bats@1.11.0 cicd/tests  # systemctl/sudo/pip finti nel PATH (cicd/tests/test_helper.bash)
 ```
 
@@ -79,4 +79,4 @@ Dettagli: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATA_MODEL.md`]
 
 - **Non leggere né committare i file `.env*`**: le regole di permesso li bloccano. I modelli si chiamano `backend/env.example` e `frontend/env.example`, senza punto iniziale.
 - Non chiedere mai segreti o password in chat; niente email o dati personali nei log o nei test.
-- I segreti di deploy sono solo in Drone ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
+- I segreti di deploy sono solo nella CI: Woodpecker per la produzione ([`docs/PRODUCTION.md`](docs/PRODUCTION.md)), Drone per il vecchio server.

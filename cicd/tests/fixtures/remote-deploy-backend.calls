@@ -1,0 +1,5 @@
+ssh 192.168.1.170 mkdir -p /opt/boardgame-hub/backend /opt/boardgame-hub/deploy/backend
+rsync -rlptz --delete --exclude venv/ --exclude __pycache__/ --exclude tests/ --exclude .env backend/ 192.168.1.170:/opt/boardgame-hub/backend/
+rsync -tz --chmod=F600 <tmp> 192.168.1.170:/opt/boardgame-hub/backend/.env
+rsync -rlptz --delete cicd/deploy-backend.sh cicd/deploy-lib.sh cicd/systemd 192.168.1.170:/opt/boardgame-hub/deploy/backend/
+ssh 192.168.1.170 BIND_HOST=127.0.0.1 bash /opt/boardgame-hub/deploy/backend/deploy-backend.sh boardgame /opt/boardgame-hub/backend 8001 boardgame

@@ -11,6 +11,9 @@ Wants=network-online.target
 User=boardgame-coll
 Group=boardgame-coll
 WorkingDirectory=/opt/boardgame-hub-coll/backend
+# --host: 127.0.0.1 dietro nginx (CT 170), 0.0.0.0 altrove (BIND_HOST). uvicorn
+# accetta X-Forwarded-For e X-Forwarded-Proto solo da 127.0.0.1 (default),
+# cioè da nginx.
 ExecStart=/opt/boardgame-hub-coll/backend/venv/bin/uvicorn server:app --host 0.0.0.0 --port 8002
 Restart=always
 RestartSec=5

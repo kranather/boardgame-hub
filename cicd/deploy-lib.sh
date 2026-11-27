@@ -67,3 +67,33 @@ restart_service() {
   sudo systemctl enable "$SERVICE_NAME"
   sudo systemctl restart "$SERVICE_NAME"
 }
+
+# BIND_HOST (variabile d'ambiente, facoltativa): indirizzo su cui ascolta
+# uvicorn. 0.0.0.0 dove il backend è raggiunto direttamente da un'altra
+# macchina (192.168.1.104); 127.0.0.1 dietro nginx sulla stessa macchina
+# (CT 170, F9-03): così il backend non è raggiungibile dalla LAN.
+parse_bind_host() {
+  BIND_HOST=${BIND_HOST:-0.0.0.0}
+  if [[ ! "$BIND_HOST" =~ ^(0\.0\.0\.0|127\.0\.0\.1)$ ]]; then
+    echo "ERRORE: BIND_HOST deve essere 0.0.0.0 o 127.0.0.1, non '$BIND_HOST'" >&2
+    exit 2
+  fi
+}
+
+# wait_healthy <url> [opzioni curl...]: dopo un riavvio, aspetta che <url>
+# risponda 2xx (F8-05). Fallisce dopo HEALTH_ATTEMPTS tentativi (15) a
+# HEALTH_INTERVAL secondi (2): il deploy diventa rosso invece di finire
+# "verde" con il servizio fermo.
+wait_healthy() {
+  local url=$1 attempt
+  shift
+  for attempt in $(seq 1 "${HEALTH_ATTEMPTS:-15}"); do
+    if curl -fsS -o /dev/null --max-time 5 "$@" "$url"; then
+      echo "OK: $url risponde (tentativo $attempt)"
+      return 0
+    fi
+    sleep "${HEALTH_INTERVAL:-2}"
+  done
+  echo "ERRORE: $url non risponde dopo ${HEALTH_ATTEMPTS:-15} tentativi" >&2
+  return 1
+}

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Deploy del backend sul server: venv, dipendenze, unit systemd, riavvio.
-# I file (.pyc, requirements.txt, .env) devono essere già nella cartella.
+# Deploy del backend sul server: venv, dipendenze, unit systemd, riavvio,
+# controllo di salute. I file (codice o .pyc, requirements.txt, .env) devono
+# essere già nella cartella. BIND_HOST (facoltativa): vedi deploy-lib.sh.
 #
 # Si esegue dalla cartella degli strumenti sul server, dove la pipeline (o chi
 # distribuisce a mano) copia deploy-backend.sh, deploy-lib.sh e systemd/:
@@ -12,11 +13,12 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=cicd/deploy-lib.sh
 source "$SCRIPT_DIR/deploy-lib.sh"
 
-# La CI compila i .pyc con questa versione (immagine python:3.12.x in
-# .drone.yml): con un altro Python il backend non li carica.
+# La versione della CI (immagine python:3.12.x): Drone compila i .pyc con
+# questa versione, e i test girano con questa.
 REQUIRED_PYTHON=3.12
 
 parse_args "$@"
+parse_bind_host
 echo "=== Deploy backend $SERVICE_NAME started ==="
 
 cd "$DEPLOY_PATH"
@@ -38,7 +40,8 @@ source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
-install_unit backend.service
+install_unit backend.service "@BIND_HOST@=$BIND_HOST"
 restart_service
+wait_healthy "http://127.0.0.1:$PORT/api/health"
 
 echo "=== Deploy backend $SERVICE_NAME finished ==="

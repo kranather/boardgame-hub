@@ -9,3 +9,8 @@ cicd/tests/fixtures/** text eol=lf
 # copied to the server as they are (systemd, visudo)
 cicd/systemd/** text eol=lf
 cicd/sudoers/** text eol=lf
+cicd/nginx/** text eol=lf
+cicd/known_hosts text eol=lf
+# read by Woodpecker and by the cicd/tests greps
+.woodpecker/** text eol=lf
+*.py text eol=lf

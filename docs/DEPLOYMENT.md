@@ -1,5 +1,7 @@
 # Deploy
 
+> **La produzione nuova** (CT 170, nginx, Woodpecker, DB `boardgame_hub`) è descritta in [`PRODUCTION.md`](PRODUCTION.md). Questo documento descrive il vecchio server `192.168.1.104` con Drone, che resta come riserva finché la produzione nuova non è verificata (F9-04) e poi verrà dismesso (F9-05). Gli script `cicd/deploy-*.sh` e i test valgono per entrambi.
+
 Come il codice arriva sui server. Tutto è derivato da `.drone.yml` e dagli script in `cicd/`; dove una parte vive fuori dal repository è detto esplicitamente.
 
 Questo documento descrive lo stato attuale. I miglioramenti pianificati (script unificati, rilasci versionati con rollback, controllo di salute, backup prima delle migrazioni, tag solo a build riuscito) sono la fase F8 del [piano](plans/IMPROVEMENT_PLAN.md#f8--pipeline-e-deploy-richiesta-utente-2026-11-25); la migrazione a Woodpecker CI è F9.
