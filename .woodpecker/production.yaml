@@ -159,8 +159,8 @@ steps:
         from_secret: GOOGLE_CLIENT_ID
       GOOGLE_CLIENT_SECRET:
         from_secret: GOOGLE_CLIENT_SECRET
-      BGG_TOKEN:
-        from_secret: BGG_TOKEN
+      BGG_API_TOKEN:
+        from_secret: BGG_API_TOKEN
       EMAIL_API_TOKEN:
         from_secret: EMAIL_API_TOKEN
       SEQ_API_KEY:

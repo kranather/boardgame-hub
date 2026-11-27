@@ -40,7 +40,7 @@ backend_step_env() {
   export SENDER_EMAIL_FROM=noreply@mail.example SEQ_URL=http://192.168.1.169:5341
   export DB_HOST=192.168.1.106 DB_PORT=5432 DB_NAME=boardgame_hub DB_APP_USER=boardgame_hub_app
   export DB_APP_PASSWORD='p@ss:w/rd#?%' JWT_SECRET=jwt TOKEN_ENCRYPTION_KEY=fernet
-  export GOOGLE_CLIENT_ID=gid GOOGLE_CLIENT_SECRET=gsecret BGG_TOKEN=bgg
+  export GOOGLE_CLIENT_ID=gid GOOGLE_CLIENT_SECRET=gsecret BGG_API_TOKEN=bgg
   export EMAIL_API_TOKEN=resend SEQ_API_KEY=seq CI_COMMIT_SHA=abc1234
 }
 
@@ -208,7 +208,7 @@ backend_step_env() {
 
 @test "backend .env: a value with a single quote is refused" {
   backend_step_env
-  export BGG_TOKEN="it's"
+  export BGG_API_TOKEN="it's"
   run bash "$CICD_DIR/ci/write-backend-env.sh" "$BATS_TEST_TMPDIR/backend.env"
 
   [ "$status" -ne 0 ]
@@ -291,6 +291,27 @@ backend_step_env() {
   if grep -n '\$' "$REPO_DIR/.woodpecker/production.yaml"; then return 1; fi
 }
 
+@test "woodpecker: a secret copied into the backend .env keeps the name of the variable" {
+  # step variables that come from a secret: "NAME SECRET"
+  awk '/^ *[A-Z_]+: *$/ { key = $1; sub(":", "", key); next }
+       /^ *from_secret:/ { print key, $2 }' "$REPO_DIR/.woodpecker/production.yaml" \
+    | sort -u > "$BATS_TEST_TMPDIR/bound"
+  # .env lines written as-is from one variable: line NAME "$VARIABLE"
+  sed -n 's|^ *line \([A-Z_]*\) "\$\([A-Z_]*\)"$|\1 \2|p' "$CICD_DIR/ci/write-backend-env.sh" > "$BATS_TEST_TMPDIR/written"
+  [ -s "$BATS_TEST_TMPDIR/written" ]
+
+  bad=0
+  while read -r env_name variable; do
+    secret=$(awk -v v="$variable" '$1 == v { print $2 }' "$BATS_TEST_TMPDIR/bound" | head -n1)
+    [ -n "$secret" ] || continue
+    if [ "$env_name" != "$variable" ] || [ "$secret" != "$env_name" ]; then
+      echo "$env_name nel .env viene dal segreto $secret (variabile $variable)"
+      bad=1
+    fi
+  done < "$BATS_TEST_TMPDIR/written"
+  [ "$bad" -eq 0 ]
+}
+
 @test "woodpecker: the secrets used are exactly those created for production" {
   sed -n 's|^ *from_secret: *||p' "$REPO_DIR/.woodpecker/production.yaml" | sort -u > "$BATS_TEST_TMPDIR/used"
   sort > "$BATS_TEST_TMPDIR/created" <<'EOF'
@@ -298,7 +319,7 @@ ANDROID_KEYSTORE_BASE64
 ANDROID_KEYSTORE_PASSWORD
 ANDROID_KEY_ALIAS
 ANDROID_KEY_PASSWORD
-BGG_TOKEN
+BGG_API_TOKEN
 EMAIL_API_TOKEN
 GITHUB_TOKEN
 GOOGLE_CLIENT_ID
