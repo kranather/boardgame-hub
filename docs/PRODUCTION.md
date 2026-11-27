@@ -82,9 +82,11 @@ Segreti di Woodpecker, tutti limitati all'evento `manual`. Un test `bats` contro
 | `SSH_KEY_DEPLOY` | `deploy-backend`, `deploy-frontend` | chiave privata dell'utente `boardgame` sul CT 170 |
 | `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` | `deploy-backend` | firma dei JWT, chiave Fernet dei token Google |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `deploy-backend` (il client id anche in `frontend-build`) | client OAuth **Web** |
-| `BGG_TOKEN`, `EMAIL_API_TOKEN`, `SEQ_API_KEY` | `deploy-backend` | BoardGameGeek, Resend, Seq (`boardgamehub-backend`, solo `Ingest`) |
+| `BGG_API_TOKEN`, `EMAIL_API_TOKEN`, `SEQ_API_KEY` | `deploy-backend` | BoardGameGeek, Resend, Seq (`boardgamehub-backend`, solo `Ingest`) |
 | `GITHUB_TOKEN` | `version`, `release` | push di commit e tag, release |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `build-apk` | keystore PKCS12 di produzione (le due password coincidono) |
+
+Un segreto che finisce nel `.env` del backend ha lo **stesso nome** della variabile letta dall'app (per esempio `BGG_API_TOKEN`, come in `backend/env.example`); un test `bats` lo controlla. Fanno eccezione le due password del DB, che entrano negli URL `DATABASE_URL*`, e la chiave SSH e il keystore, che nel `.env` non ci vanno.
 
 ## Chiave host del CT 170
 
