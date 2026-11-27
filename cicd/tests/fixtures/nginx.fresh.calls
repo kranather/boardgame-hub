@@ -1,0 +1,7 @@
+sudo install -m 644 /opt/boardgame-hub/deploy/nginx/boardgame-hub.conf /etc/nginx/sites-enabled/boardgame-hub.conf
+sudo nginx -t
+nginx -t
+sudo systemctl reload nginx
+systemctl reload nginx
+curl -fsS -o /dev/null --max-time 5 -H Host: boardgamehub.kranather.eu http://127.0.0.1/
+curl -fsS -o /dev/null --max-time 5 -H Host: api.kranather.eu http://127.0.0.1/api/health

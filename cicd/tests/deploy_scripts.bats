@@ -83,22 +83,41 @@ update() { # <env> <service>
   not_called "pip install -r requirements.txt"
 }
 
-# --- sudo: exactly the commands allowed by cicd/sudoers (F8-04) -----------------
+# --- sudo: exactly the commands allowed by cicd/sudoers (F8-04, F9-03) ---------
 
-@test "sudo commands of the testing deploys are exactly those in cicd/sudoers/boardgame-hub" {
-  local env used="$BATS_TEST_TMPDIR/sudo.used"
-  # an update runs every sudo command of a first deploy, plus the stop
-  for env in "$ENV_TESTING_BACKEND" "$ENV_TESTING_FRONTEND"; do
-    with_env_file "$env"
-    deploy_once "$env"
-    run_env "$env"
-    assert_success
-    calls_log | sed -n 's|^sudo systemctl |/usr/bin/systemctl |p; s|^sudo install |/usr/bin/install |p' >> "$used"
+@test "sudo commands of the production deploys are exactly those in cicd/sudoers/boardgame-hub" {
+  local used="$BATS_TEST_TMPDIR/sudo.used"
+  to_sudoers() {
+    calls_log | sed -n \
+      -e 's|^sudo systemctl |/usr/bin/systemctl |p' \
+      -e 's|^sudo install |/usr/bin/install |p' \
+      -e 's|^sudo nginx |/usr/sbin/nginx |p' >> "$used"
     : > "$CALLS"
-  done
-  sort -u -o "$used" "$used"
+  }
 
-  sed -n 's|^ *\(/usr/bin/[^,\\]*[^ ,\\]\)[ ,\\]*$|\1|p' "$CICD_DIR/sudoers/boardgame-hub" | sort -u > "$BATS_TEST_TMPDIR/sudo.allowed"
+  # backend (CT 170: same service, folder and user as the testing env of
+  # .104): an update runs every sudo command of a first deploy, plus the stop
+  with_env_file "$ENV_TESTING_BACKEND"
+  deploy_once "$ENV_TESTING_BACKEND"
+  export BIND_HOST=127.0.0.1
+  run_env "$ENV_TESTING_BACKEND"
+  unset BIND_HOST
+  assert_success
+  to_sudoers
+
+  # nginx: a good deploy, then one whose configuration fails nginx -t
+  # (restore of the previous one)
+  run_nginx "$NGINX_PRODUCTION"
+  assert_success
+  to_sudoers
+  export FAKE_NGINX_TEST_STATUS=1
+  run_nginx "$NGINX_PRODUCTION"
+  unset FAKE_NGINX_TEST_STATUS
+  [ "$status" -ne 0 ]
+  to_sudoers
+
+  sort -u -o "$used" "$used"
+  sed -n 's|^ *\(/usr/[^,\\]*[^ ,\\]\)[ ,\\]*$|\1|p' "$CICD_DIR/sudoers/boardgame-hub" | sort -u > "$BATS_TEST_TMPDIR/sudo.allowed"
 
   diff -u "$BATS_TEST_TMPDIR/sudo.allowed" "$used"
 }

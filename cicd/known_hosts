@@ -1,0 +1,12 @@
+# Host keys of the deploy servers (F8-08, F9-03), used by cicd/ci/ssh-setup.sh
+# with StrictHostKeyChecking=yes: the pipeline connects only to a machine
+# that shows exactly this key. Public keys: not secrets.
+#
+# One line per server, in the format of /etc/ssh/ssh_host_ed25519_key.pub
+# preceded by the address:
+#   192.168.1.170 ssh-ed25519 AAAA...
+# The key is read ON the server (docs/DEPLOYMENT.md), never with ssh-keyscan
+# from the network, which would accept whatever key it is shown.
+#
+# If a server is reinstalled its key changes: the deploy stops with
+# "REMOTE HOST IDENTIFICATION HAS CHANGED" until this file is updated.

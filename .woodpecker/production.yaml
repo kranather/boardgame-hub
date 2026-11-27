@@ -1,0 +1,222 @@
+# Production pipeline (Woodpecker 3, CT 105): checks, migrations, deploy to
+# CT 170 (192.168.1.170), APK and GitHub release. docs/DEPLOYMENT.md.
+#
+# Started only by hand (event manual: no webhook reaches Woodpecker).
+# Branch: main (docs/ENVIRONMENTS.md, Q15). Another branch only with the
+# variable DEPLOY_ANY_BRANCH=yes set when starting the run: it is deployed,
+# without a new version, APK or release (cicd/ci/guard-branch.sh).
+#
+# No dollar sign in this file: Woodpecker substitutes variables in the YAML before
+# running it, and an unknown one silently becomes empty. The logic is in
+# cicd/ci/*.sh, checked by shellcheck and bats.
+#
+# Order: what can fail without touching anything comes first; the database
+# is migrated only once code and builds are good; the version is pushed and
+# the release created only after a successful deploy (F8-09).
+
+when:
+  - event: manual
+
+# Throwaway PostgreSQL for the test-suite (same major version as the
+# servers). The credentials exist only inside this run: not a secret.
+services:
+  - name: postgres-test
+    image: postgres:15
+    environment:
+      POSTGRES_USER: bgh
+      POSTGRES_PASSWORD: bgh-ci-only
+      POSTGRES_DB: boardgame_hub_test
+
+steps:
+  - name: branch
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.170
+    commands:
+      - sh cicd/ci/guard-branch.sh
+
+  # --- checks: nothing is touched yet ------------------------------------------
+
+  - name: shellcheck
+    image: koalaman/shellcheck-alpine:v0.10.0
+    commands:
+      - shellcheck --version
+      - shellcheck cicd/*.sh cicd/ci/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+
+  - name: bats
+    image: bats/bats:1.11.0
+    commands:
+      - bats --version
+      - bats cicd/tests
+
+  - name: backend-checks
+    image: python:3.12.3
+    environment:
+      TEST_DATABASE_URL: postgresql://bgh:bgh-ci-only@postgres-test:5432/boardgame_hub_test
+    commands:
+      - python -m venv /tmp/venv-checks
+      - /tmp/venv-checks/bin/pip install --quiet --upgrade pip
+      - /tmp/venv-checks/bin/pip install --quiet -r backend/requirements-dev.txt
+      - cd backend
+      - /tmp/venv-checks/bin/ruff check .
+      - /tmp/venv-checks/bin/mypy app
+      - /tmp/venv-checks/bin/python ../cicd/ci/wait_for_port.py postgres-test 5432
+      - /tmp/venv-checks/bin/python -m pytest -q
+
+  # Next version into frontend/package.json, without committing it: the
+  # React build and the APK use it; "release" pushes it at the end.
+  - name: version
+    image: node:24.11
+    environment:
+      GITHUB_TOKEN:
+        from_secret: GITHUB_TOKEN
+    commands:
+      - bash cicd/ci/version.sh prepare
+    when:
+      - evaluate: 'CI_COMMIT_BRANCH == "main"'
+
+  - name: frontend-build
+    image: node:24.11
+    environment:
+      REACT_APP_BACKEND_URL: https://api.kranather.eu
+      REACT_APP_ENV: production
+      REACT_APP_ENABLE_REGISTRATION: "true"
+      GOOGLE_CLIENT_ID:
+        from_secret: GOOGLE_CLIENT_ID
+    commands:
+      - node --version
+      - bash cicd/ci/write-frontend-env.sh frontend/.env
+      - cd frontend
+      - yarn install --frozen-lockfile --network-timeout 600000
+      # CI=true: every ESLint warning fails the build (F2-08)
+      - CI=true yarn test --watchAll=false
+      - CI=true yarn build
+
+  # --- database ------------------------------------------------------------------
+
+  - name: migrate
+    image: python:3.12.3
+    environment:
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub
+      DB_APP_USER: boardgame_hub_app
+      DB_MIGRATIONS_USER: boardgame_hub_migrations
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD
+      DB_MIGRATIONS_PASSWORD:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD
+    commands:
+      - bash cicd/ci/migrate.sh
+
+  - name: db-privileges
+    image: postgres:15
+    environment:
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub
+      DB_APP_USER: boardgame_hub_app
+      DB_MIGRATIONS_USER: boardgame_hub_migrations
+      DB_MIGRATIONS_PASSWORD:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD
+    commands:
+      - bash cicd/ci/check-db-privileges.sh
+
+  # --- deploy to CT 170 -------------------------------------------------------------
+
+  - name: deploy-backend
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.170
+      DEPLOY_USER: boardgame
+      DEPLOY_ROOT: /opt/boardgame-hub
+      SERVICE_NAME: boardgame
+      BACKEND_PORT: "8001"
+      # behind nginx on the same machine: not reachable from the LAN
+      BIND_HOST: 127.0.0.1
+      APP_ENVIRONMENT: production
+      APP_URL: https://boardgamehub.kranather.eu
+      API_URL: https://api.kranather.eu
+      # https://localhost and capacitor://localhost: Capacitor WebViews
+      CORS_ORIGINS: https://boardgamehub.kranather.eu,https://localhost,capacitor://localhost
+      COOKIE_DOMAIN: .kranather.eu
+      GOOGLE_REDIRECT_URI: https://api.kranather.eu/api/auth/google/callback
+      SENDER_EMAIL_FROM: noreply@mail.kranather.eu
+      SEQ_URL: http://192.168.1.169:5341
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub
+      DB_APP_USER: boardgame_hub_app
+      SSH_KEY:
+        from_secret: SSH_KEY_DEPLOY
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD
+      JWT_SECRET:
+        from_secret: JWT_SECRET
+      TOKEN_ENCRYPTION_KEY:
+        from_secret: TOKEN_ENCRYPTION_KEY
+      GOOGLE_CLIENT_ID:
+        from_secret: GOOGLE_CLIENT_ID
+      GOOGLE_CLIENT_SECRET:
+        from_secret: GOOGLE_CLIENT_SECRET
+      BGG_TOKEN:
+        from_secret: BGG_TOKEN
+      EMAIL_API_TOKEN:
+        from_secret: EMAIL_API_TOKEN
+      SEQ_API_KEY:
+        from_secret: SEQ_API_KEY
+    commands:
+      - apk add --no-cache bash openssh-client rsync
+      - bash cicd/ci/remote-deploy.sh backend
+
+  - name: deploy-frontend
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.170
+      DEPLOY_USER: boardgame
+      DEPLOY_ROOT: /opt/boardgame-hub
+      SERVICE_NAME: boardgame
+      BACKEND_PORT: "8001"
+      NGINX_SITE: boardgame-hub
+      APP_HOST: boardgamehub.kranather.eu
+      API_HOST: api.kranather.eu
+      SSH_KEY:
+        from_secret: SSH_KEY_DEPLOY
+    commands:
+      - apk add --no-cache bash openssh-client rsync
+      - bash cicd/ci/remote-deploy.sh frontend
+
+  # --- APK and release (main only) ----------------------------------------------------
+
+  # Uses frontend/build and node_modules of frontend-build (F8-10).
+  # Unpinned image, as in .drone.yml: to be pinned with F8-11.
+  - name: build-apk
+    image: mingc/android-build-box:latest
+    environment:
+      ENV_NAME: production
+      ANDROID_KEYSTORE_BASE64:
+        from_secret: ANDROID_KEYSTORE_BASE64
+      ANDROID_KEYSTORE_PASSWORD:
+        from_secret: ANDROID_KEYSTORE_PASSWORD
+      ANDROID_KEY_ALIAS:
+        from_secret: ANDROID_KEY_ALIAS
+      ANDROID_KEY_PASSWORD:
+        from_secret: ANDROID_KEY_PASSWORD
+    commands:
+      - bash cicd/ci/build-apk.sh
+    when:
+      - evaluate: 'CI_COMMIT_BRANCH == "main"'
+
+  # The version is committed, tagged and pushed only now: a failed deploy or
+  # APK leaves no tag behind (F8-09).
+  - name: release
+    image: node:24.11
+    environment:
+      GITHUB_TOKEN:
+        from_secret: GITHUB_TOKEN
+    commands:
+      - apt-get update -qq && apt-get install -y -qq --no-install-recommends jq
+      - bash cicd/ci/version.sh publish
+      - bash cicd/ci/github-release.sh
+    when:
+      - evaluate: 'CI_COMMIT_BRANCH == "main"'

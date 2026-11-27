@@ -12,3 +12,4 @@ sudo systemctl enable boardgame-coll
 systemctl enable boardgame-coll
 sudo systemctl restart boardgame-coll
 systemctl restart boardgame-coll
+curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:8002/api/health

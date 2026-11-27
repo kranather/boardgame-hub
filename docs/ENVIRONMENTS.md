@@ -41,7 +41,7 @@ Fino al 2026-11-25 l'ambiente servito dall'utente `boardgame` sulla `192.168.1.1
 
 | Ambiente | Applicazione | Database (`192.168.1.106`) |
 |---|---|---|
-| production | CT 170 (`192.168.1.170`), Ubuntu 24.04, nginx | `boardgame_hub`, ruoli `boardgame_hub_migrations` e `boardgame_hub_app` (creato il 2026-11-26, vuoto) |
+| production | CT 170 (`192.168.1.170`), Ubuntu 24.04, nginx; pipeline [`.woodpecker/production.yaml`](../.woodpecker/production.yaml) ([`PRODUCTION.md`](PRODUCTION.md)) | `boardgame_hub`, ruoli `boardgame_hub_migrations` e `boardgame_hub_app` (creato il 2026-11-26, vuoto) |
 | testing | da creare | `boardgame_hub_testing` (finora il DB del server `boardgame`) |
 | development | macchina dello sviluppatore | `boardgame_hub_dev`, ruoli `boardgame_hub_migrations_dev` e `boardgame_hub_app_dev` |
 

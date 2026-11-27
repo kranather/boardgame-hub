@@ -3,12 +3,41 @@
 # Bump logic: Conventional Commits on messages since the last v* tag.
 # If no commit implies a bump, a patch is applied by default
 # (every manual release trigger produces a new version).
+#
+#   bump-version.sh            both steps at once (Drone)
+#   bump-version.sh prepare    new version in package.json and .release-version,
+#                              no commit: the build uses it
+#   bump-version.sh publish    commit, tag and push the prepared version: last
+#                              step of the Woodpecker pipeline, so a failed
+#                              deploy leaves no tag (F8-09)
 set -euo pipefail
+
+MODE=${1:-all}
+case "$MODE" in
+  all|prepare|publish) ;;
+  *) echo "uso: $(basename "$0") [prepare|publish]" >&2; exit 2 ;;
+esac
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
-BRANCH="${DRONE_BRANCH:-development}"
+BRANCH="${CI_COMMIT_BRANCH:-${DRONE_BRANCH:-development}}"
+
+publish() {
+  local version
+  version=$(cat .release-version)
+  git add frontend/package.json
+  git commit -m "chore(release): v${version}"
+  git tag "v${version}"
+  git push origin "HEAD:${BRANCH}"
+  git push origin "v${version}"
+  echo "Published v${version} on ${BRANCH}"
+}
+
+if [ "$MODE" = publish ]; then
+  publish
+  exit 0
+fi
 
 last_tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "")
 
@@ -55,12 +84,10 @@ echo "New version:     $NEW_VERSION"
 
 node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('frontend/package.json','utf8')); p.version='$NEW_VERSION'; fs.writeFileSync('frontend/package.json', JSON.stringify(p, null, 2) + '\n');"
 
-git add frontend/package.json
-git commit -m "chore(release): v${NEW_VERSION}"
-git tag "v${NEW_VERSION}"
-git push origin "HEAD:${BRANCH}"
-git push origin "v${NEW_VERSION}"
-
-# Export for downstream steps (Drone reads /drone/src/.release-version)
+# For the next steps (APK name, release) and for publish
 echo "$NEW_VERSION" > .release-version
-echo "Bump complete: v${NEW_VERSION}"
+
+if [ "$MODE" = all ]; then
+  publish
+fi
+echo "Bump complete: v${NEW_VERSION} ($MODE)"

@@ -11,7 +11,10 @@ Wants=network-online.target
 User=@SERVICE_USER@
 Group=@SERVICE_USER@
 WorkingDirectory=@DEPLOY_PATH@
-ExecStart=@DEPLOY_PATH@/venv/bin/uvicorn server:app --host 0.0.0.0 --port @PORT@
+# --host: 127.0.0.1 dietro nginx (CT 170), 0.0.0.0 altrove (BIND_HOST). uvicorn
+# accetta X-Forwarded-For e X-Forwarded-Proto solo da 127.0.0.1 (default),
+# cioè da nginx.
+ExecStart=@DEPLOY_PATH@/venv/bin/uvicorn server:app --host @BIND_HOST@ --port @PORT@
 Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1
