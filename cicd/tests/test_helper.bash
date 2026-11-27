@@ -22,6 +22,15 @@ ENV_COLL_FRONTEND="frontend boardgame-coll-frontend /opt/boardgame-hub-coll/fron
 NGINX_PRODUCTION="boardgame-hub /opt/boardgame-hub/frontend 8001 boardgamehub.kranather.eu api.kranather.eu"
 
 setup() {
+  # The bats step of the pipeline gets the variables of the manual run
+  # (DEPLOY_ANY_BRANCH=yes) and those of the CI: a test sees only what it
+  # sets, wherever it runs.
+  unset DEPLOY_ANY_BRANCH DEPLOY_HOST CI_COMMIT_BRANCH CI_COMMIT_SHA DRONE_BRANCH \
+    APP_VERSION BIND_HOST NGINX_CONF SERVICE_FILE LOG_LEVEL SEQ_URL SEQ_API_KEY \
+    SEQ_MIN_LEVEL TOKEN_EXPIRY_HOURS HAVEIBEENPWNED_URL \
+    DEADLINE_SCHEDULER_DISABLED DEADLINE_SCHEDULER_INTERVAL_SECONDS \
+    REACT_APP_IMPORT_POLL_INTERVAL_MS
+
   ROOT="$BATS_TEST_TMPDIR/root"
   FAKE_BIN="$BATS_TEST_TMPDIR/bin"
   CALLS="$BATS_TEST_TMPDIR/calls.log"
