@@ -279,6 +279,12 @@ backend_step_env() {
   [ ! -s "$CALLS" ]
 }
 
+@test "cicd/known_hosts has the key of the production server" {
+  CI_COMMIT_BRANCH=main DEPLOY_HOST=192.168.1.170 run sh "$CICD_DIR/ci/guard-branch.sh"
+  assert_success
+  grep -qE '^192\.168\.1\.170 ssh-ed25519 AAAA[A-Za-z0-9+/=]+$' "$CICD_DIR/known_hosts"
+}
+
 # --- .woodpecker/production.yaml -------------------------------------------------------
 
 @test "woodpecker: no \$ in the pipeline (Woodpecker would substitute it)" {

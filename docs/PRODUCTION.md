@@ -14,8 +14,9 @@ flowchart LR
       nginx[nginx :80] -->|boardgamehub.kranather.eu| fe[/opt/boardgame-hub/frontend/]
       nginx -->|api.kranather.eu| be[boardgame.service<br/>uvicorn 127.0.0.1:8001]
     end
-    cf[Cloudflare Tunnel] --> nginx
-    utenti((browser e app)) --> cf
+    npm[Nginx Proxy Manager<br/>CT 168 · 192.168.1.168] -->|Host invariato| nginx
+    cf[cloudflared<br/>CT 168] --> npm
+    utenti((browser e app)) -->|Cloudflare| cf
 ```
 
 | Cosa | Dove | Come gira |
@@ -26,6 +27,14 @@ flowchart LR
 | nginx | CT 170, `/etc/nginx/sites-enabled/boardgame-hub.conf` | generato da [`cicd/nginx/site.conf`](../cicd/nginx/site.conf) a ogni deploy |
 | Database | `192.168.1.106`, DB `boardgame_hub` | ruoli `boardgame_hub_migrations` e `boardgame_hub_app` ([`database/README.md`](database/README.md)) |
 | Log | Seq `http://192.168.1.169:5341` | `Environment = 'production'` ([`LOGGING.md`](LOGGING.md)) |
+
+### Traffico in ingresso
+
+Utenti → Cloudflare → `cloudflared` → **Nginx Proxy Manager** sul CT 168 (`192.168.1.168`) → `http://192.168.1.170:80`, con l'header `Host` originale (`boardgamehub.kranather.eu` o `api.kranather.eu`). È l'header che sceglie il `server` di nginx.
+
+- `cloudflared` e NPM sono gestiti dall'utente fuori dal repository, con la dashboard Cloudflare e l'interfaccia di NPM. Fino al passaggio (F9-04) `cloudflared` gira sulla VM 104 e punta al vecchio server.
+- Per il CT 170 l'unico client esterno atteso è quindi `192.168.1.168`. Il backend vede come indirizzo del client quello di nginx (`127.0.0.1`), e in `X-Forwarded-For` la catena aggiunta da `cloudflared` e da NPM. Per usare l'IP reale degli utenti (rate limit F4-11, log) servirà `set_real_ip_from 192.168.1.168` in nginx (F8-13).
+- La porta 80 del CT 170 è raggiungibile da tutta la LAN. Limitarla a NPM (`allow 192.168.1.168; allow 127.0.0.1; deny all;`) è un rafforzamento possibile, non ancora fatto.
 
 ## Come si lancia
 
@@ -82,6 +91,7 @@ Segreti di Woodpecker, tutti limitati all'evento `manual`. Un test `bats` contro
 La pipeline si connette al CT 170 con `StrictHostKeyChecking=yes` e con la chiave scritta in [`cicd/known_hosts`](../cicd/known_hosts) ([`ssh-setup.sh`](../cicd/ci/ssh-setup.sh)). Una macchina che in LAN si spacciasse per il CT 170 non riceverebbe né il codice né il `.env`. Prima, `ssh-keyscan` accettava qualsiasi chiave (F8-08).
 
 - La riga si legge **sul CT 170**, mai con `ssh-keyscan` dalla rete: `cat /etc/ssh/ssh_host_ed25519_key.pub`. In `known_hosts` va preceduta dall'indirizzo (`192.168.1.170 ssh-ed25519 AAAA...`).
+- Chiave attuale (inserita il 2026-11-27): impronta `SHA256:z0U5c1yBhZKxZBqkELdrigFO1GO/+8skvXFcM+dJP74`. Sul CT si verifica con `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 - Se il CT viene reinstallato la chiave cambia. Il deploy si ferma con `REMOTE HOST IDENTIFICATION HAS CHANGED` finché il file non viene aggiornato con un commit.
 - Lo step `branch` controlla subito che il server sia nel file, così la pipeline si ferma prima delle migrazioni.
 
@@ -111,6 +121,8 @@ Sul CT 170, l'utente `boardgame` può eseguire come root solo i comandi di [`cic
 - `systemctl reload nginx`.
 
 Un test `bats` controlla che corrispondano esattamente ai comandi `sudo` degli script. Il file va reinstallato sul server ogni volta che cambia, sempre dopo `visudo -cf`.
+
+Sul CT 170 ci sono solo `root` e `boardgame`, e nessun amministratore con `sudo`. Le operazioni manuali si fanno come `root` dalla console di Proxmox (`pct enter 170`), quindi senza `sudo` e senza `scp` dal PC.
 
 ## Problemi comuni
 
