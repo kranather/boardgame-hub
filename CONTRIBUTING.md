@@ -6,7 +6,7 @@ Come si lavora su questo repository: branch, commit, test e stile. Per avviare i
 
 | Branch | Ruolo |
 |---|---|
-| `development` | integrazione: tutto il lavoro entra qui, e da qui Drone distribuisce l'ambiente testing ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) |
+| `development` | integrazione: tutto il lavoro entra qui. Distribuirà l'ambiente testing quando sarà ricreato ([`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md)) |
 | `main` | stabile; si aggiorna solo da `development` |
 | `<tipo>/<ID>-<descrizione>` | un branch per ogni modifica, creato da `development` aggiornato |
 

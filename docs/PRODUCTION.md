@@ -1,6 +1,6 @@
 # Produzione: Woodpecker e CT 170
 
-Come il codice arriva in produzione dal 2026-11-27 (task F9-03 del [piano](plans/IMPROVEMENT_PLAN.md)). La pipeline è [`.woodpecker/production.yaml`](../.woodpecker/production.yaml); la logica è negli script di [`cicd/ci/`](../cicd/ci/) e in quelli di deploy di [`cicd/`](../cicd/). Nomi e ambienti: [`ENVIRONMENTS.md`](ENVIRONMENTS.md). Il vecchio server `192.168.1.104` con Drone è descritto in [`DEPLOYMENT.md`](DEPLOYMENT.md) e resta come riserva finché la produzione nuova non è verificata.
+Come il codice arriva in produzione dal 2026-11-27 (task F9-03 del [piano](plans/IMPROVEMENT_PLAN.md)). La pipeline è [`.woodpecker/production.yaml`](../.woodpecker/production.yaml); la logica è negli script di [`cicd/ci/`](../cicd/ci/) e in quelli di deploy di [`cicd/`](../cicd/). Nomi e ambienti: [`ENVIRONMENTS.md`](ENVIRONMENTS.md); cosa fanno gli script sul server: [`DEPLOYMENT.md`](DEPLOYMENT.md). Il traffico pubblico arriva al CT 170 dal 2026-11-28 (F9-04); il vecchio server (VM 104, Drone) è spento.
 
 ## Panoramica
 
@@ -14,9 +14,11 @@ flowchart LR
       nginx[nginx :80] -->|boardgamehub.kranather.eu| fe[/opt/boardgame-hub/frontend/]
       nginx -->|api.kranather.eu| be[boardgame.service<br/>uvicorn 127.0.0.1:8001]
     end
-    npm[Nginx Proxy Manager<br/>CT 168 · 192.168.1.168] -->|Host invariato| nginx
-    cf[cloudflared<br/>CT 168] --> npm
-    utenti((browser e app)) -->|Cloudflare| cf
+    subgraph ct168[CT 168 · 192.168.1.168 · /opt/npm]
+      cf[cloudflared<br/>tunnel homelab-npm] -->|http://npm:80| npm[Nginx Proxy Manager]
+    end
+    npm -->|Host invariato| nginx
+    utenti((browser e app)) -->|HTTPS| cloudflare[Cloudflare] --> cf
 ```
 
 | Cosa | Dove | Come gira |
@@ -30,11 +32,21 @@ flowchart LR
 
 ### Traffico in ingresso
 
-Utenti → Cloudflare → `cloudflared` → **Nginx Proxy Manager** sul CT 168 (`192.168.1.168`) → `http://192.168.1.170:80`, con l'header `Host` originale (`boardgamehub.kranather.eu` o `api.kranather.eu`). È l'header che sceglie il `server` di nginx.
+Cloudflare → `cloudflared` (CT 168) → **Nginx Proxy Manager** (CT 168) → nginx sul CT 170, porta 80 → file statici, o uvicorn su `127.0.0.1:8001`. L'HTTPS termina a Cloudflare: da lì in poi è HTTP in LAN, con l'header `Host` originale (`boardgamehub.kranather.eu` o `api.kranather.eu`), che è quello che sceglie il `server` di nginx. Attivo dal 2026-11-28 (F9-04, Q10).
 
-- `cloudflared` e NPM sono gestiti dall'utente fuori dal repository, con la dashboard Cloudflare e l'interfaccia di NPM. Fino al passaggio (F9-04) `cloudflared` gira sulla VM 104 e punta al vecchio server.
-- Per il CT 170 l'unico client esterno atteso è quindi `192.168.1.168`. Il backend vede come indirizzo del client quello di nginx (`127.0.0.1`), e in `X-Forwarded-For` la catena aggiunta da `cloudflared` e da NPM. Per usare l'IP reale degli utenti (rate limit F4-11, log) servirà `set_real_ip_from 192.168.1.168` in nginx (F8-13).
+Tutto questo è configurato dall'utente fuori dal repository:
+
+| Pezzo | Configurazione |
+|---|---|
+| Tunnel Cloudflare | `homelab-npm`, **gestito dalla dashboard** Cloudflare. Route pubbliche `boardgamehub.kranather.eu` e `api.kranather.eu` → `http://npm:80` (il servizio NPM nella rete del compose), impostazioni avanzate predefinite. I record DNS sono quelli di tipo Tunnel creati con le route |
+| `cloudflared` | container `cloudflare/cloudflared:latest` (`tunnel --no-autoupdate run`) nello stesso `compose.yaml` di NPM, in `/opt/npm` sul CT 168. Il token del tunnel è in `/opt/npm/.env` (permessi `600`) e nel password manager |
+| Nginx Proxy Manager | due proxy host, `boardgamehub.kranather.eu` e `api.kranather.eu` → `http://192.168.1.170:80`, **senza SSL**; *Websockets Support* e *Block Common Exploits* attivi, *Cache Assets* spento (le regole di cache le decide nginx sul CT 170) |
+
+- Il vecchio tunnel `kranather-backend` era gestito localmente (`config.yml` sulla VM 104). Resta nella dashboard, `Down`, come paracadute, ed è da eliminare.
+- Sul CT 170 l'unico client atteso è `192.168.1.168`: il log di accesso di nginx lo conferma. Il backend vede come client nginx (`127.0.0.1`).
+- **IP reale degli utenti** (serve al rate limit F4-11 e ai log, F8-13): Cloudflare lo mette in `CF-Connecting-IP`. NPM, con la configurazione predefinita, riscrive `X-Forwarded-For` con l'indirizzo da cui riceve (il container `cloudflared`) e `X-Forwarded-Proto` con `http`. Da verificare sugli header reali prima di F8-13. Oggi il backend non usa né l'IP del client né lo schema della richiesta.
 - La porta 80 del CT 170 è raggiungibile da tutta la LAN. Limitarla a NPM (`allow 192.168.1.168; allow 127.0.0.1; deny all;`) è un rafforzamento possibile, non ancora fatto.
+- Controllo rapido: `curl https://api.kranather.eu/api/health` risponde `{"status":"healthy"}`.
 
 ## Come si lancia
 
@@ -99,7 +111,7 @@ La pipeline si connette al CT 170 con `StrictHostKeyChecking=yes` e con la chiav
 
 ## nginx
 
-[`cicd/nginx/site.conf`](../cicd/nginx/site.conf) definisce due `server`, entrambi sulla porta 80. TLS termina a Cloudflare, e `cloudflared` arriva con il nome pubblico nell'header `Host`.
+[`cicd/nginx/site.conf`](../cicd/nginx/site.conf) definisce due `server`, entrambi sulla porta 80. TLS termina a Cloudflare, e NPM arriva con il nome pubblico nell'header `Host`.
 
 - **`boardgamehub.kranather.eu`**:
   - serve i file di `/opt/boardgame-hub/frontend`;
