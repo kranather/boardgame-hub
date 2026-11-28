@@ -334,6 +334,15 @@ EOF
   diff -u "$BATS_TEST_TMPDIR/created" "$BATS_TEST_TMPDIR/used"
 }
 
+@test "woodpecker: the test database is made fast before pytest" {
+  yaml="$REPO_DIR/.woodpecker/production.yaml"
+  tune=$(grep -n 'cicd/ci/fast_test_database.py' "$yaml" | cut -d: -f1)
+  tests=$(grep -n 'python -m pytest' "$yaml" | cut -d: -f1)
+  [ -n "$tune" ] && [ -n "$tests" ]
+  [ "$tune" -lt "$tests" ]
+  grep -q '"fsync": "off"' "$CICD_DIR/ci/fast_test_database.py"
+}
+
 @test "woodpecker: manual only, and the steps in the safe order" {
   local file="$REPO_DIR/.woodpecker/production.yaml"
   grep -qx "  - event: manual" "$file"

@@ -61,7 +61,9 @@ steps:
       - /tmp/venv-checks/bin/ruff check .
       - /tmp/venv-checks/bin/mypy app
       - /tmp/venv-checks/bin/python ../cicd/ci/wait_for_port.py postgres-test 5432
-      - /tmp/venv-checks/bin/python -m pytest -q
+      # throwaway database: no fsync, or every commit waits for the disk
+      - /tmp/venv-checks/bin/python ../cicd/ci/fast_test_database.py
+      - /tmp/venv-checks/bin/python -m pytest -q --durations=15
 
   # Next version into frontend/package.json, without committing it: the
   # React build and the APK use it; "release" pushes it at the end.

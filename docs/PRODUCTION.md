@@ -50,7 +50,7 @@ In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`m
 |---|---|---|---|
 | `branch` | `alpine:3.20` | [`guard-branch.sh`](../cicd/ci/guard-branch.sh): `main`, oppure `DEPLOY_ANY_BRANCH=yes`; il CT 170 deve essere in [`cicd/known_hosts`](../cicd/known_hosts) | nulla è stato toccato |
 | `shellcheck`, `bats` | versioni fissate | script di deploy e di CI, test di `cicd/tests/` | nulla è stato toccato |
-| `backend-checks` | `python:3.12.3` | `ruff`, `mypy`, `pytest` su un PostgreSQL usa e getta (servizio `postgres-test`) | nulla è stato toccato |
+| `backend-checks` | `python:3.12.3` | `ruff`, `mypy`, `pytest` su un PostgreSQL usa e getta (servizio `postgres-test`, con `fsync` spento da `fast_test_database.py`: la suite fa migliaia di commit), con i 15 test più lenti nel log | nulla è stato toccato |
 | `version` (solo `main`) | `node:24.11` | [`version.sh prepare`](../cicd/ci/version.sh): nuova versione in `frontend/package.json` (Conventional Commits, [`RELEASE.md`](RELEASE.md)), **senza commit** | nulla è stato toccato |
 | `frontend-build` | `node:24.11` | `frontend/.env` di produzione ([`write-frontend-env.sh`](../cicd/ci/write-frontend-env.sh)), `yarn install`, test, `CI=true yarn build` | nulla è stato toccato |
 | `migrate` | `python:3.12.3` | [`migrate.sh`](../cicd/ci/migrate.sh): `alembic upgrade head` come `boardgame_hub_migrations`, con `DATABASE_URL_APP` impostata (la richiede la migrazione `20260418`) | DB forse migrato a metà: vedi [Problemi comuni](#problemi-comuni) |
