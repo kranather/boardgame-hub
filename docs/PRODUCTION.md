@@ -65,6 +65,8 @@ In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`m
 | `backend-checks` | `python:3.12.3` | `ruff`, `mypy`, `pytest` su un PostgreSQL usa e getta (servizio `postgres-test`, con `fsync` spento da `fast_test_database.py`: la suite fa migliaia di commit), con i 15 test più lenti nel log | nulla è stato toccato |
 | `version` (solo `main`) | `node:24.11` | [`version.sh prepare`](../cicd/ci/version.sh): nuova versione in `frontend/package.json` (Conventional Commits, [`RELEASE.md`](RELEASE.md)), **senza commit** | nulla è stato toccato |
 | `frontend-build` | `node:24.11` | `frontend/.env` di produzione ([`write-frontend-env.sh`](../cicd/ci/write-frontend-env.sh)), `yarn install`, test, `CI=true yarn build` | nulla è stato toccato |
+| `db-backup` | `postgres:15` | [`db-backup.sh`](../cicd/ci/db-backup.sh): `pg_dump -Fc` di `boardgame_hub` in rete, come `boardgame_hub_migrations`; controlla l'archivio con `pg_restore --list`. Il file resta nello spazio di lavoro (`db-backup/`, modo 600) | nulla è stato toccato: il DB non si migra |
+| `db-backup-store` | `alpine:3.20` | [`db-backup-store.sh`](../cicd/ci/db-backup-store.sh): copia il dump sul CT 170 in `/opt/boardgame-hub/backups/` con la chiave di deploy, confronta lo `sha256`, poi cancella i dump oltre gli ultimi 5; cancella la copia nello spazio di lavoro | nulla è stato toccato: il DB non si migra |
 | `migrate` | `python:3.12.3` | [`migrate.sh`](../cicd/ci/migrate.sh): `alembic upgrade head` come `boardgame_hub_migrations`, con `DATABASE_URL_APP` impostata (la richiede la migrazione `20260418`) | DB forse migrato a metà: vedi [Problemi comuni](#problemi-comuni) |
 | `db-privileges` | `postgres:15` | [`check-db-privileges.sh`](../cicd/ci/check-db-privileges.sh): `boardgame_hub_app` legge e scrive ogni tabella | DB migrato, codice vecchio ancora in servizio |
 | `deploy-backend` | `alpine:3.20` | [`remote-deploy.sh backend`](../cicd/ci/remote-deploy.sh): `.env` ([`write-backend-env.sh`](../cicd/ci/write-backend-env.sh)), `rsync` del codice, poi [`deploy-backend.sh`](../cicd/deploy-backend.sh) sul CT 170 con `BIND_HOST=127.0.0.1`, fino al controllo `GET /api/health` | servizio vecchio attivo se il problema è prima del riavvio; altrimenti il servizio nuovo non risponde: journald |
@@ -72,7 +74,7 @@ In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`m
 | `build-apk` (solo `main`) | `mingc/android-build-box` | [`build-apk.sh`](../cicd/ci/build-apk.sh): APK firmato `com.boardgame.hub` dalla build dello step `frontend-build`, in `dist/` | sito già aggiornato, nessun tag |
 | `release` (solo `main`) | `node:24.11` | [`version.sh publish`](../cicd/ci/version.sh) (commit `chore(release)`, tag, push su `main`), poi [`github-release.sh`](../cicd/ci/github-release.sh) con l'APK | sito già aggiornato, versione non pubblicata |
 
-- L'ordine è voluto. Prima vengono i controlli, che non toccano nulla. Il database si migra solo quando codice e build sono buoni. La versione si pubblica solo dopo un deploy riuscito (F8-09): un build fallito non lascia tag.
+- L'ordine è voluto. Prima vengono i controlli, che non toccano nulla. Il database si migra solo quando codice e build sono buoni, e solo dopo che un backup è stato fatto, controllato e copiato sul CT 170: se `db-backup` o `db-backup-store` falliscono, la pipeline si ferma lì. La versione si pubblica solo dopo un deploy riuscito (F8-09): un build fallito non lascia tag.
 - Nel file YAML non c'è nessun `$`. Woodpecker sostituisce le variabili nel file prima di eseguirlo, e una sconosciuta diventa vuota senza errori. Un test `bats` lo controlla.
 - Lo step `release` fa un commit su `main`. Il merge successivo `development` → `main` non va in conflitto, perché `development` non tocca la riga della versione.
 
@@ -90,8 +92,8 @@ Segreti di Woodpecker, tutti limitati all'evento `manual`. Un test `bats` contro
 | Segreto | Usato da | Contenuto |
 |---|---|---|
 | `POSTGRES_DB_APP_PASSWORD` | `migrate`, `deploy-backend` | password di `boardgame_hub_app` |
-| `POSTGRES_DB_MIGRATIONS_PASSWORD` | `migrate`, `db-privileges` | password di `boardgame_hub_migrations` |
-| `SSH_KEY_DEPLOY` | `deploy-backend`, `deploy-frontend` | chiave privata dell'utente `boardgame` sul CT 170 |
+| `POSTGRES_DB_MIGRATIONS_PASSWORD` | `db-backup`, `migrate`, `db-privileges` | password di `boardgame_hub_migrations` |
+| `SSH_KEY_DEPLOY` | `db-backup-store`, `deploy-backend`, `deploy-frontend` | chiave privata dell'utente `boardgame` sul CT 170 |
 | `JWT_SECRET`, `TOKEN_ENCRYPTION_KEY` | `deploy-backend` | firma dei JWT, chiave Fernet dei token Google |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `deploy-backend` (il client id anche in `frontend-build`) | client OAuth **Web** |
 | `BGG_API_TOKEN`, `EMAIL_API_TOKEN`, `SEQ_API_KEY` | `deploy-backend` | BoardGameGeek, Resend, Seq (`boardgamehub-backend`, solo `Ingest`) |
@@ -99,6 +101,41 @@ Segreti di Woodpecker, tutti limitati all'evento `manual`. Un test `bats` contro
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `build-apk` | keystore PKCS12 di produzione (le due password coincidono) |
 
 Un segreto che finisce nel `.env` del backend ha lo **stesso nome** della variabile letta dall'app (per esempio `BGG_API_TOKEN`, come in `backend/env.example`); un test `bats` lo controlla. Fanno eccezione le due password del DB, che entrano negli URL `DATABASE_URL*`, e la chiave SSH e il keystore, che nel `.env` non ci vanno.
+
+## Backup del database prima delle migrazioni
+
+Ogni avvio della pipeline fa un backup di `boardgame_hub` **prima** di `alembic upgrade head` (F8-07, decisione Q12). Se non riesce, le migrazioni non partono.
+
+- **Dump:** `pg_dump -Fc` (formato custom, compresso) dal runner, in rete, con il ruolo `boardgame_hub_migrations` (possiede le tabelle, quindi le legge tutte; stesso segreto delle migrazioni). Il client è quello dell'immagine `postgres:15`, come il server.
+- **Dove:** CT 170, `/opt/boardgame-hub/backups/`, cartella `700` e file `600` dell'utente `boardgame`, copiati con la chiave di deploy (con controllo della chiave host). Nome: `boardgame_hub-<AAAAMMGGTOOMMSSZ>-<commit>.dump` (data in UTC).
+- **Quanti:** gli ultimi 5 (`BACKUP_KEEP` nello step `db-backup-store`). I più vecchi si cancellano solo dopo che il nuovo è copiato e il suo `sha256` coincide con l'originale. Si toccano solo i file con quel formato di nome.
+- **Cosa non copre:** è un backup *prima di ogni rilascio*, non un backup periodico. Tra due rilasci i dati nuovi non sono protetti. I dump stanno sul CT 170, che è una macchina diversa da quella del DB (`192.168.1.106`) ma è la stessa che ospita l'app: se si perde il CT 170 si perdono anche i dump. Una copia fuori dalla LAN, o un `pg_dump` notturno, sono un'estensione possibile.
+- **Il dump contiene tutti i dati degli utenti** (email, token cifrati...): resta sul CT 170 con permessi stretti, non va copiato in giro né committato (`db-backup/` è in `.gitignore`).
+
+### Ripristino
+
+Prima di sostituire qualcosa, **prova** il dump su un database di prova. I dump sono sul CT 170. `pg_restore` e `psql` servono con il client PostgreSQL 15 su una macchina che raggiunga `192.168.1.106` (per esempio il CT 170, se vi installi `postgresql-client`); la password di `boardgame_hub_migrations` è nel tuo password manager, mai in chat:
+
+```bash
+# 1. scegli il dump
+ls -1 /opt/boardgame-hub/backups/
+
+# 2. contenuto leggibile? (nessuna modifica)
+pg_restore --list /opt/boardgame-hub/backups/<file>.dump | head
+
+# 3. prova su un database a parte (MODIFICA: crea un database nuovo; lo elimini a fine prova)
+createdb -h 192.168.1.106 -U boardgame_hub_migrations boardgame_hub_restore_test
+pg_restore -h 192.168.1.106 -U boardgame_hub_migrations -d boardgame_hub_restore_test --no-owner --no-acl /opt/boardgame-hub/backups/<file>.dump
+psql -h 192.168.1.106 -U boardgame_hub_migrations -d boardgame_hub_restore_test -c "SELECT count(*) FROM users;"
+dropdb -h 192.168.1.106 -U boardgame_hub_migrations boardgame_hub_restore_test
+```
+
+Per **ripristinare la produzione** (**MODIFICA**: sostituisce i dati; fai prima un dump nuovo di quello che c'è, se il DB risponde):
+
+1. `sudo systemctl stop boardgame` sul CT 170: nessuno deve scrivere durante il ripristino.
+2. `pg_restore -h 192.168.1.106 -U boardgame_hub_migrations -d boardgame_hub --clean --if-exists --single-transaction /opt/boardgame-hub/backups/<file>.dump`: ricrea tabelle, dati e permessi come nel dump; con `--single-transaction`, se qualcosa fallisce non cambia nulla.
+3. Controlla i permessi con `docs/database/check_app_privileges.sql` ([`database/README.md`](database/README.md)).
+4. `sudo systemctl start boardgame`. Se il dump è di una versione dello schema più vecchia del codice in servizio, riporta il codice alla versione corrispondente (nuovo avvio della pipeline su quel commit con `DEPLOY_ANY_BRANCH=yes`) oppure applica `alembic upgrade head`.
 
 ## Durata dei log
 
@@ -160,7 +197,9 @@ Sul CT 170 ci sono solo `root` e `boardgame`, e nessun amministratore con `sudo`
 | `Host key verification failed` / `REMOTE HOST IDENTIFICATION HAS CHANGED` | CT reinstallato, o una macchina diversa risponde a quell'IP | verificare **sul CT** la chiave, poi aggiornare `cicd/known_hosts` |
 | `la variabile X è vuota (segreto mancante in Woodpecker?)` | segreto non creato o non disponibile per l'evento `manual` | controllare i segreti del repository in Woodpecker |
 | `db-privileges`: permessi mancanti | una tabella creata senza i permessi di default | `GRANT` indicato in [`database/README.md`](database/README.md) (**MODIFICA**, dopo un backup) |
-| `migrate` fallito a metà | migrazione con errore | `alembic current` sul DB, poi correggere la migrazione; le migrazioni sono transazionali, tranne gli indici `CONCURRENTLY` |
+| `db-backup` fallito (`pg_dump: error`) | DB non raggiungibile dal runner, password sbagliata, ruolo senza `SELECT` su una tabella | le migrazioni non sono partite: correggere e riavviare. Il messaggio di `pg_dump` è nel log |
+| `db-backup-store`: `non coincide` o `Permission denied` | scrittura su `/opt/boardgame-hub/backups/` non riuscita (disco pieno, cartella di un altro utente) | sul CT 170: `df -h /opt`, `ls -ld /opt/boardgame-hub/backups`; deve essere dell'utente `boardgame` |
+| `migrate` fallito a metà | migrazione con errore | `alembic current` sul DB, poi correggere la migrazione; le migrazioni sono transazionali, tranne gli indici `CONCURRENTLY`. Il dump di prima è in `/opt/boardgame-hub/backups/` ([Ripristino](#ripristino)) |
 | `deploy-backend`: `http://127.0.0.1:8001/api/health non risponde` | il servizio non parte (`.env`, dipendenze) | sul CT 170: `sudo journalctl -u boardgame -n 100 --no-pager` |
 | `deploy-frontend`: `ripristino la precedente` | `site.conf` non valido | l'output di `nginx -t` è nel log dello step |
 | `sudo: a password is required` | sudoers non installato o non aggiornato | reinstallare `cicd/sudoers/boardgame-hub` |

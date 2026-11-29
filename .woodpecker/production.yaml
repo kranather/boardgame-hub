@@ -98,6 +98,34 @@ steps:
 
   # --- database ------------------------------------------------------------------
 
+  # Backup before the migrations (F8-07): pg_dump over the network as the
+  # migrations role, then a copy to CT 170 (last 5 kept). If either step
+  # fails, the pipeline stops here and the database is untouched.
+  - name: db-backup
+    image: postgres:15
+    environment:
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub
+      DB_MIGRATIONS_USER: boardgame_hub_migrations
+      DB_MIGRATIONS_PASSWORD:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD
+    commands:
+      - bash cicd/ci/db-backup.sh
+
+  - name: db-backup-store
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.170
+      DEPLOY_USER: boardgame
+      DEPLOY_ROOT: /opt/boardgame-hub
+      BACKUP_KEEP: "5"
+      SSH_KEY:
+        from_secret: SSH_KEY_DEPLOY
+    commands:
+      - apk add --no-cache bash openssh-client rsync
+      - bash cicd/ci/db-backup-store.sh
+
   - name: migrate
     image: python:3.12.3
     environment:

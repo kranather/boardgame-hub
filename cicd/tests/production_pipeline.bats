@@ -347,5 +347,5 @@ EOF
   local file="$REPO_DIR/.woodpecker/production.yaml"
   grep -qx "  - event: manual" "$file"
   sed -n 's|^  - name: ||p' "$file" | tr '\n' ' ' > "$BATS_TEST_TMPDIR/steps"
-  [ "$(cat "$BATS_TEST_TMPDIR/steps")" = "postgres-test branch shellcheck bats backend-checks version frontend-build migrate db-privileges deploy-backend deploy-frontend build-apk release " ]
+  [ "$(cat "$BATS_TEST_TMPDIR/steps")" = "postgres-test branch shellcheck bats backend-checks version frontend-build db-backup db-backup-store migrate db-privileges deploy-backend deploy-frontend build-apk release " ]
 }
