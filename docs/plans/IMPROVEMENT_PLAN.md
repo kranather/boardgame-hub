@@ -151,6 +151,16 @@ I file `.env` **non vanno letti né committati** (`.claude/settings.json` ne neg
 10. **F6** — evoluzioni: richiedono decisione dell'utente prima di iniziare
 11. **F7** — logging strutturato + Seq (F7-01…F7-04 non richiedono Seq, che resta opzionale)
 
+**Ordine in vigore dal 2026-11-29** (sostituisce i punti sopra, che restano come storia; F1, F2, F3, F7 e F4-01 sono chiusi, la produzione è su Woodpecker e CT 170):
+
+1. **F9-06** — primo rilascio da `main` (soprattutto AZIONE UTENTE: schermata di consenso In production, merge `development` → `main`, pipeline completa).
+2. **F9-05** — dismissione di Drone e della VM 104: la parte del repository dopo F9-06; quella dell'utente quando vuole.
+3. **F4-02, F5-12, F5-13** — bug che toccano gli utenti (lock sulle mutazioni JSONB, inviti persi, colore di gruppo).
+4. **F8** rimasti, in quest'ordine: F8-09 (residui), F8-07 (dopo Q12), F8-13, F8-11, F8-06, F8-16 (dopo Q14), F8-14 (dopo Q11).
+5. **F9-07** — ambiente testing, quando l'utente crea il CT.
+6. **F4** (resto), poi **F5**, nell'ordine delle sezioni. F4-11 (rate limit) dopo F8-13.
+7. **F6** — evoluzioni, solo dopo una decisione dell'utente. F6-06 (cancellazione account) è già richiesto: si fa dopo F4-02, che introduce i lock sui JSONB che userà.
+
 **Aggiornamento 2026-11-26 (decisione utente):** l'utente passa da Drone a Woodpecker e sposta l'applicazione in un container LXC dedicato, con nginx davanti e il tunnel Cloudflare. Il resto di F8 (F8-05 → F8-15) e F9 sono **sospesi** finché la nuova architettura non è definita: poi si riscrivono insieme, includendo il controllo della versione di Node sul server (oggi Node 18, fuori supporto; la CI usa Node 22). Nel frattempo si procede con **F7**: F7-04 per primo, poi F7-01 → F7-03, F7-06. Seq è già attivo su `192.168.1.169`, con un'API key `Ingest` creata dall'utente.
 
 **Decisioni utente 2026-11-26 (ambienti, da applicare nella riscrittura di F8/F9):**
@@ -544,7 +554,7 @@ Integrazione Seq tramite `seqlog` (handler per `logging` che invia eventi CLEF a
   - Mai: password, token (JWT, verifica email, calendar_token, OAuth), header `Authorization`/cookie, corpo delle richieste.
   - Email: non loggare in chiaro (usare `UserId`); eventuale eccezione solo a livello `DEBUG`.
   - Test: nessun log emesso durante il flusso di registrazione/login contiene la password, il JWT o l'email.
-- [ ] **F7-05 — Infrastruttura Seq** *(AZIONE UTENTE: l'utente prepara l'infrastruttura; l'agente fornisce comandi e configurazione in un blocco ⚠️ AZIONE RICHIESTA)*
+- [x] **F7-05 — Infrastruttura Seq** (2026-11-26: Seq attivo su `192.168.1.169`; `SEQ_API_KEY` nei segreti Woodpecker dal 2026-11-27, Drone dismesso) *(AZIONE UTENTE: l'utente prepara l'infrastruttura; l'agente fornisce comandi e configurazione in un blocco ⚠️ AZIONE RICHIESTA)*
   - **Guida passo-passo: [`docs/infra/SEQ_SETUP.md`](../infra/SEQ_SETUP.md)** (verificata sulla documentazione Datalust il 2026-11-22).
   - Scelte: LXC Debian 12 dedicato (`nesting=1,keyctl=1`) + Docker (`docker.io`); LXC 4096 MB / 2 vCPU / 32 GB; container Seq `--memory=3g --memory-swap=3g` (Seq si dimensiona sul limite del container — la documentazione non espone un'opzione di cache separata); immagine fissata `datalust/seq:2026.1.17526`; licenza Individual gratuita; retention 14 giorni; porta 80 UI, 5341 sola ingestione; API key con solo permesso `Ingest`.
   - Requisiti documentati Datalust per "light workloads": 2 core, 3.5 GB RAM, 50 GB SSD (30 giorni di retention) — qui il volume è molto inferiore.
@@ -566,7 +576,7 @@ Regole della fase:
 - Ogni script modificato passa `shellcheck` e, dove c'è logica, ha un test `bats` (da F8-02) che fallisce sullo script vecchio. Gli script girano nei test con `systemctl`, `sudo`, `ssh` e `pip` finti nel `PATH`: nessun server reale.
 - Ogni modifica che richiede un intervento sul server (sudoers, pacchetti, cartelle, configurazione del runner) va in un blocco ⚠️ AZIONE RICHIESTA, con i comandi per tornare indietro.
 - Ogni task aggiorna `DEPLOYMENT.md` e/o `RELEASE.md` nello stesso branch.
-- Verifica finale di ogni task: un build Drone completo su `development` dopo il merge (AZIONE UTENTE), annotato nel registro.
+- Verifica finale di ogni task: un avvio della pipeline Woodpecker (`DEPLOY_ANY_BRANCH=yes` su `development`, o da `main`) dopo il merge (AZIONE UTENTE), annotato nel registro. Dal 2026-11-29 i task di F8 valgono per Woodpecker e il CT 170 ([`PRODUCTION.md`](../PRODUCTION.md)), non più per Drone e la VM 104.
 
 ### Correzioni urgenti
 
@@ -591,30 +601,32 @@ Regole della fase:
 
 ### Deploy più sicuri
 
-- [ ] **F8-05 — Controllo di salute dopo il deploy**: alla fine del deploy backend, `curl` a `http://127.0.0.1:<porta>/api/health` con alcuni tentativi; frontend: `index.html` servito. Se fallisce, lo step fallisce e il build diventa rosso (oggi resta verde anche se il servizio non riparte).
-- [ ] **F8-06 — Rilasci versionati, deploy senza disservizio e rollback**
-  - Ogni deploy in `/opt/boardgame-hub/<componente>/releases/<versione>/`; collegamento `current` → rilascio attivo; la unit parte da `current`. Il rilascio nuovo si prepara mentre il vecchio è attivo, poi si sposta il collegamento e si riavvia una volta sola (oggi la cartella viene cancellata a servizio acceso e il backend resta spento durante tutto il `pip install`).
+- [x] **F8-05 — Controllo di salute dopo il deploy** (2026-11-27, in F9-03: `wait_healthy` di `deploy-lib.sh` dopo il riavvio del backend e dopo il reload di nginx, sui due host): alla fine del deploy backend, `curl` a `http://127.0.0.1:<porta>/api/health` con alcuni tentativi; frontend: `index.html` servito. Se fallisce, lo step fallisce e il build diventa rosso (oggi resta verde anche se il servizio non riparte).
+- [ ] **F8-06 — Rilasci versionati, deploy senza disservizio e rollback** *(riscritto il 2026-11-29 per il CT 170)*
+  - Backend: ogni deploy in `/opt/boardgame-hub/backend/releases/<versione o commit>/`, collegamento `current` → rilascio attivo, la unit parte da `current`. Il rilascio nuovo si prepara mentre il vecchio è attivo (oggi `rsync --delete` sovrascrive la cartella in uso e il servizio resta fermo durante `pip install`), poi si sposta il collegamento e si riavvia una volta sola.
   - venv fuori dal rilascio, ricreato solo se cambia l'hash di `requirements.txt`; niente `pip install --upgrade pip` a ogni deploy.
-  - Frontend: nessun riavvio di `serve` (legge i file dal disco), salvo cambio della unit.
-  - Si tengono gli ultimi 3 rilasci; `cicd/rollback.sh <componente> [versione]` riporta `current` al rilascio precedente e riavvia. Se il controllo di salute (F8-05) fallisce, rollback automatico.
-  - AZIONE UTENTE: migrazione una tantum delle cartelle sul server (comandi pronti) e prova del rollback.
+  - Frontend: stesso schema in `/opt/boardgame-hub/frontend/releases/`, con `root` di nginx su `current`. Il cambio del collegamento è atomico, e nginx non va nemmeno ricaricato.
+  - Si tengono gli ultimi 3 rilasci; `cicd/rollback.sh backend|frontend [rilascio]` riporta `current` al precedente (e riavvia il backend). Se il controllo di salute fallisce, rollback automatico.
+  - sudoers: il percorso della unit e i comandi non cambiano; se cambiano, va reinstallato sul CT 170.
+  - AZIONE UTENTE: nessuna migrazione manuale se il primo deploy crea la struttura; prova del rollback sul CT 170.
   - Nota: il rollback riguarda il codice, non lo schema del DB (le migrazioni restano compatibili con la versione precedente, vedi `DEPLOYMENT.md`).
-- [ ] **F8-07 — Backup del DB prima delle migrazioni**: `pg_dump` del DB testing prima di `alembic upgrade head`, con gli ultimi N dump conservati e `pg_restore` documentato. Dove salvarli e con quale utente: decisione Q12. La migrazione non parte se il backup fallisce.
-- [ ] **F8-08 — Chiave SSH del server fissata**: la chiave pubblica di `192.168.1.104` in un segreto (`known_hosts`) al posto di `ssh-keyscan` a ogni build, che accetta qualsiasi chiave e quindi non protegge da un'impersonificazione in LAN. Stessa scrittura della chiave privata nei due step (`tr -d '\r'` manca nel deploy del frontend).
+- [ ] **F8-07 — Backup del DB prima delle migrazioni**: `pg_dump` del DB `boardgame_hub` (produzione; poi anche il testing) nello step `migrate`, prima di `alembic upgrade head`, con gli ultimi N dump conservati e `pg_restore` documentato. Dove salvarli e con quale utente: decisione Q12. La migrazione non parte se il backup fallisce.
+- [x] **F8-08 — Chiave SSH del server fissata** (2026-11-27, in F9-03: `cicd/known_hosts` con la chiave del CT 170, `StrictHostKeyChecking=yes` in `ssh-setup.sh`, controllo già nello step `branch`): la chiave pubblica di `192.168.1.104` in un segreto (`known_hosts`) al posto di `ssh-keyscan` a ogni build, che accetta qualsiasi chiave e quindi non protegge da un'impersonificazione in LAN. Stessa scrittura della chiave privata nei due step (`tr -d '\r'` manca nel deploy del frontend).
 
 ### Versioni e release
 
-- [ ] **F8-09 — `bump-version` robusto e tag solo a build riuscito**
-  - All'inizio: `git fetch` e confronto `HEAD` = `origin/development`, con un messaggio chiaro se diversi (caso del 2026-11-25: "Restart" su un commit vecchio → push rifiutato solo alla fine dello step).
-  - Clone completo (`git fetch --unshallow --tags`): con il clone parziale di Drone `git describe` può non trovare l'ultimo tag e calcolare un salto sbagliato.
-  - Major solo per `!:` nell'oggetto o `BREAKING CHANGE:` / `BREAKING-CHANGE:` a inizio riga (oggi basta la parola in un punto qualsiasi del corpo).
-  - Versione calcolata nel primo step **senza** push; commit e tag inviati con un solo `git push --atomic` nell'ultimo step, solo se build, deploy e APK sono riusciti. Niente più tag senza release.
-  - Test `bats` sul calcolo della versione (repository git temporaneo con commit finti).
+- [ ] **F8-09 — `bump-version` robusto e tag solo a build riuscito** *(in parte fatto in F9-03)*
+  - **Fatto:** clone completo (`git fetch --unshallow --tags` in `cicd/ci/version.sh`); versione calcolata nello step `version` **senza** push (`bump-version.sh prepare`), commit e tag solo nello step `release`, dopo deploy e APK riusciti (`publish`): niente più tag senza release.
+  - **Da fare:**
+    - all'inizio di `prepare`: confronto `HEAD` = `origin/main`, con un messaggio chiaro se diversi (caso del 2026-11-25: un riavvio su un commit vecchio → push rifiutato solo alla fine);
+    - major solo per `!:` nell'oggetto o `BREAKING CHANGE:` / `BREAKING-CHANGE:` a inizio riga: oggi `bump-version.sh` fa major se la parola compare in un punto qualsiasi del corpo;
+    - commit e tag con un solo `git push --atomic` (oggi sono due `git push`: se il secondo fallisce resta un commit di versione senza tag);
+    - test `bats` sul calcolo della versione (repository git temporaneo con commit finti): oggi non ci sono.
 - [ ] **F8-16 — Note di rilascio dai Conventional Commits** *(richiesta utente, 2026-11-26; dopo F8-09, che riscrive la lettura dei commit)*
   - Oggi la release GitHub viene creata "senza note" e non esiste un `CHANGELOG`: per sapere cosa contiene una versione bisogna leggere `git log`.
   - Nuovo `cicd/release-notes.sh <da> <a>`: legge i commit tra due riferimenti (ultimo tag `v*` e `HEAD`) con le **stesse regole di classificazione** di `bump-version.sh` (funzione condivisa, così salto di versione e note non possono divergere) e stampa Markdown raggruppato per sezione: modifiche incompatibili (`!` o `BREAKING CHANGE:` a inizio riga, con il testo del footer), novità (`feat`), correzioni (`fix`), prestazioni (`perf`), refactor, **pipeline e deploy** (`ci`, `build` e ogni commit con scope `cicd`, `deploy` o `release`, qualunque sia il tipo: richiesta utente, le modifiche a CI/CD devono comparire nelle note). Una riga per commit: scope in grassetto, oggetto, hash breve con link al commit su GitHub.
   - Esclusi: `docs`, `test`, `style`, `chore`, i commit `chore(release)` e i merge. Se resta vuoto: "Solo modifiche interne (documentazione e test)".
-  - In testa alle note, il build che ha prodotto la versione: numero e link al build Drone (`DRONE_BUILD_NUMBER`, `DRONE_BUILD_LINK`), commit di partenza, data. Così dalla release si risale a log e step del build.
+  - In testa alle note, il build che ha prodotto la versione: numero e link della pipeline Woodpecker (`CI_PIPELINE_NUMBER`, `CI_PIPELINE_URL`), commit di partenza, data. Così dalla release si risale a log e step del build.
   - Il primo step della pipeline (quello che calcola la versione, F8-09) scrive `.release-notes.md` e aggiunge la sezione `## vX.Y.Z — AAAA-MM-GG` in cima a `CHANGELOG.md` nella radice, **nello stesso commit `chore(release)`**, inviato con il push atomico di F8-09: niente note per versioni mai rilasciate.
   - `github-release` usa `.release-notes.md` come corpo della release (JSON costruito con `jq --rawfile`, non concatenando stringhe, così virgolette e a capo nei messaggi non rompono la richiesta).
   - Una tantum: `CHANGELOG.md` iniziale ricostruito dai tag esistenti (`v1.1.3` → ultima versione), generato dallo stesso script.
@@ -623,28 +635,28 @@ Regole della fase:
 
 ### Build più leggeri per la VM
 
-- [ ] **F8-10 — Una sola build React**: `build-apk` usa la build di `build-react` dal volume `/artifacts` invece di rifare `yarn install` + `yarn build` (stesso `.env`).
-- [ ] **F8-11 — Immagini con versione fissata e cache**
-  - `mingc/android-build-box:latest` → versione precisa (immagine di diversi GB: con `latest` può cambiare tra un build e l'altro).
-  - Cache di yarn e pip su una cartella della VM (richiede il repository *trusted*: AZIONE UTENTE), con pulizia periodica.
-- [ ] **F8-12 — Un build alla volta**: runner con un job alla volta (`DRONE_RUNNER_CAPACITY=1`, AZIONE UTENTE) oppure dipendenza tra le due pipeline, perché test del backend con PostgreSQL, build React e build Android insieme saturano la RAM della VM. Misurare durata e memoria prima e dopo (annotare nel registro).
+- [x] **F8-10 — Una sola build React** (2026-11-27, in F9-03: lo step `build-apk` usa `frontend/build` dello step `frontend-build`): `build-apk` usa la build di `build-react` dal volume `/artifacts` invece di rifare `yarn install` + `yarn build` (stesso `.env`).
+- [ ] **F8-11 — Immagini con versione fissata e cache** *(riscritto il 2026-11-29 per Woodpecker)*
+  - `mingc/android-build-box:latest` → versione precisa in `.woodpecker/production.yaml` (immagine di diversi GB: con `latest` può cambiare tra un avvio e l'altro). Le altre immagini sono già fissate.
+  - Cache di pip (`backend-checks`, `migrate`) e di yarn (`version`, `frontend-build`) su un volume dell'agent: in Woodpecker serve il repository *trusted* per i volumi (AZIONE UTENTE), con pulizia periodica. Misurare la durata della pipeline prima e dopo.
+- [x] **F8-12 — Un build alla volta** (2026-11-26, AZIONE UTENTE in F9-02: Woodpecker con un workflow alla volta, [`PRODUCTION.md`](../PRODUCTION.md)): runner con un job alla volta (`DRONE_RUNNER_CAPACITY=1`, AZIONE UTENTE) oppure dipendenza tra le due pipeline, perché test del backend con PostgreSQL, build React e build Android insieme saturano la RAM della VM. Misurare durata e memoria prima e dopo (annotare nel registro).
 
 ### Rete, avvisi, produzione
 
 - [ ] **F8-13 — IP reale degli utenti dietro Cloudflare e NPM**: il backend vede come client nginx (`127.0.0.1`), non gli utenti; serve a F4-11 (rate limit) e ai log di F7. Q10 risolta: Cloudflare → `cloudflared` e NPM sul CT 168 → nginx sul CT 170 → uvicorn già su `127.0.0.1`. Da fare: leggere gli header reali che arrivano a nginx (`CF-Connecting-IP`; NPM riscrive per default `X-Forwarded-For` e `X-Forwarded-Proto`), poi `set_real_ip_from 192.168.1.168` + `real_ip_header` in `cicd/nginx/site.conf`, ed eventualmente `allow 192.168.1.168` sulla porta 80 ([`PRODUCTION.md`](../PRODUCTION.md#traffico-in-ingresso)).
 - [ ] **F8-14 — Avvisi in caso di errore**: notifica solo quando un build fallisce. Canale: decisione Q11.
-- [ ] **F8-15 — Pipeline di produzione con promote** *(richiede decisione dell'utente: solo quando servirà la produzione)*: evento `promote` con `target: production` (il filtro `target` è già predisposto e commentato in `.drone.yml`), stesso artefatto del testing senza ricompilare, segreti `*_PRODUCTION`, APK `com.boardgame.hub`.
+- [x] ~~**F8-15 — Pipeline di produzione con promote**~~ — **Superato (2026-11-27):** la produzione ha una pipeline sua, `.woodpecker/production.yaml`, che parte da `main` (Q15). Testo originale: evento `promote` con `target: production` (il filtro `target` è già predisposto e commentato in `.drone.yml`), stesso artefatto del testing senza ricompilare, segreti `*_PRODUCTION`, APK `com.boardgame.hub`.
 
 ---
 
 ## F9 — Migrazione a Woodpecker CI *(richiesta utente, 2026-11-25)*
 
-Obiettivo: sostituire Drone con **Woodpecker CI** (fork comunitario di Drone, stesso modello a container, sviluppo attivo) restando sulla propria infrastruttura. Si fa **dopo F8**: con la logica negli script di `cicd/`, la migrazione riguarda quasi solo il file della pipeline. Drone resta installato e funzionante finché Woodpecker non ha completato due release di fila.
+Obiettivo: sostituire Drone con **Woodpecker CI** (fork comunitario di Drone, stesso modello a container, sviluppo attivo) restando sulla propria infrastruttura. Si fa **dopo F8**: con la logica negli script di `cicd/`, la migrazione riguarda quasi solo il file della pipeline. Drone resta installato e funzionante finché Woodpecker non ha completato due release di fila. **Aggiornamento 2026-11-28:** Drone è fermo e la VM 104 spenta dopo il passaggio (F9-04); la regola delle due release non vale più.
 
-- [ ] **F9-01 — Verifica e guida di installazione**
+- [x] **F9-01 — Verifica e guida di installazione** (2026-11-26: verifica fatta nella scrittura della pipeline, F9-03; installazione fatta dall'utente. `docs/infra/WOODPECKER_SETUP.md` non scritto: facoltativo, se l'utente vuole la guida per reinstallare)
   - Verificare sulla documentazione ufficiale di Woodpecker la versione stabile corrente e le differenze rispetto a Drone che toccano questo progetto: file in `.woodpecker/`, avvio manuale (`event: manual`) al posto di `custom`, sintassi dei segreti (`from_secret`), `depends_on` tra step e tra workflow, `services`, volumi e repository *trusted*, integrazione con GitHub (OAuth app), plugin o alternativa allo script `curl` per la release.
   - Nuovo `docs/infra/WOODPECKER_SETUP.md` (come `SEQ_SETUP.md`): dove installarlo (decisione Q13), risorse, server + agent con Docker, OAuth app GitHub, primo amministratore, backup del suo database, aggiornamenti.
-- [ ] **F9-02 — Installazione** *(AZIONE UTENTE: l'agente fornisce comandi e configurazione in un blocco ⚠️ AZIONE RICHIESTA)*: server e agent attivi, repository attivato, segreti ricreati con gli stessi nomi (elenco in `DEPLOYMENT.md`, valori mai in chat). Esito annotato nel registro.
+- [x] **F9-02 — Installazione** (2026-11-26/27, utente: Woodpecker 3.21 su CT 105, `https://cicd.lan.kranather.eu`, solo LAN, un workflow alla volta; repository attivato; 15 segreti di produzione con evento `manual`, [`PRODUCTION.md`](../PRODUCTION.md#configurazione-e-segreti)) *(AZIONE UTENTE: l'agente fornisce comandi e configurazione in un blocco ⚠️ AZIONE RICHIESTA)*: server e agent attivi, repository attivato, segreti ricreati con gli stessi nomi (elenco in `DEPLOYMENT.md`, valori mai in chat). Esito annotato nel registro.
 - [x] **F9-03 — Pipeline Woodpecker** (2026-11-27: produzione, `.woodpecker/production.yaml`, vedi `docs/PRODUCTION.md`; la pipeline del testing arriverà con il suo container)
   - `.woodpecker/backend.yaml` e `.woodpecker/frontend.yaml` equivalenti alle pipeline Drone, con gli stessi script di `cicd/`.
   - Le due CI convivono: Drone parte su `custom`, Woodpecker su `manual`. Per le prove, una variabile `DEPLOY=0` che salta deploy, migrazioni, push dei tag e release.
@@ -661,6 +673,11 @@ Obiettivo: sostituire Drone con **Woodpecker CI** (fork comunitario di Drone, st
 - [ ] **F9-06 — Primo rilascio da `main`** *(AZIONE UTENTE, poi verifica)*
   - Prima: client OAuth **Android** per `com.boardgame.hub` con lo SHA-1 di produzione (**fatto** il 2026-11-29, scope della schermata di consenso allineati al codice); informativa online a `https://boardgamehub.kranather.eu/privacy.html`, poi schermata di consenso pubblicata (**In production**) con quell'URL, altrimenti il login Google è limitato agli utenti di test e i refresh token scadono dopo 7 giorni.
   - Merge `development` → `main`, pipeline di produzione su `main`: versione, deploy, APK firmato, tag e release GitHub. Verifica: APK installato da zero, login Google nativo, App Link (`adb shell pm get-app-links com.boardgame.hub`).
+- [ ] **F9-07 — Ambiente testing** *(aggiunto il 2026-11-29; AZIONE UTENTE per il CT)*
+  - Cosa: l'ambiente `-test` di [`ENVIRONMENTS.md`](../ENVIRONMENTS.md), solo LAN, pubblicato da `development` (Q15). Oggi non esiste: "coll" è sparito con la VM 104.
+  - Utente: CT dedicato (come il CT 170: Ubuntu 24.04, Python 3.12, nginx, utente `boardgame-test`), nome host in LAN, segreti `_TEST` in Woodpecker. I valori dei `.env` della vecchia produzione e di "coll" sono nel suo password manager.
+  - Repository: `.woodpecker/testing.yaml` con gli stessi script di `cicd/` e parametri `-test` (servizio `boardgame-test`, `/opt/boardgame-hub-test`, sito nginx `boardgame-hub-test`), DB `boardgame_hub_testing` (Q16) con i suoi ruoli, `ENVIRONMENT=testing`, APK `com.boardgame.hub.testing` firmato con il vecchio keystore; riga del CT in `cicd/known_hosts`; sudoers per `boardgame-test`; test `bats` come per la produzione; nuovo `docs/TESTING_ENV.md` o sezione in `PRODUCTION.md`.
+  - Da decidere: come si raggiunge dalla LAN (nome host, cookie e CORS su HTTP o HTTPS), se il testing crea versioni e release (proposta: no, solo deploy e APK di prova).
 ---
 
 ## Decisioni aperte (chiedere all'utente)
@@ -760,3 +777,4 @@ Aggiungere una riga per ogni task completato o bloccato. L'ultima riga indica il
 | 2026-11-29 | Privacy (pagina) | fatto | `feat/privacy-page` | Informativa completata con i valori dell'utente (contatto `support@kranather.eu`, sessione 24 h, log circa 14 giorni, cancellazione entro 30 giorni; restano da scrivere a mano la data italiana e il nome inglese). `frontend/public/privacy.html` generata dal testo (IT/EN, nessuna risorsa esterna), `PRIVACY_POLICY_URL` in `src/lib/legal.js`, link in `AppFooter`, `Layout` e `AuthPage`, test Jest sulla pagina; tolto `@react-oauth/google` (mai importato). `PRODUCTION.md`: durata dei log (journald, nginx, NPM, Seq: 14 giorni, configurati dall'utente). `ANDROID.md`: client Android di produzione e scope della schermata di consenso. Nuovi F6-06 (cancellazione dell'account dalle impostazioni) e F6-07 (font e immagini in locale, facoltativo). AZIONE UTENTE: dopo il deploy, URL dell'informativa nella schermata di consenso e pubblicazione In production (F9-06). Prossimo task: F9-06 |
 | 2026-11-29 | F6-05 | annullato | `refactor/F6-05-remove-hibp` | Decisione utente: controllo HaveIBeenPwned rimosso invece che riattivato. Tolti `is_password_pwned` (e gli import `hashlib`, `httpx`), il blocco commentato di `auth_router.py`, `HAVEIBEENPWNED_URL` da `config.py`, `conftest.py`, `write-backend-env.sh` e `test_helper.bash`, e i riferimenti in `ENVIRONMENT_VARIABLES.md`, `AUTH.md`, `PRD.md`, `legal/README.md`. `.drone.yml` non toccato (F9-05). Al prossimo deploy la variabile sparisce dal `.env` di produzione. Nota: l'import della collezione BGG resta (endpoint `import-collection/start`, `status`, `acknowledge`); F4-06 riguarda solo il vecchio `POST /bgg/import-collection` sincrono, non usato dal frontend |
 | 2026-11-29 | F4-06 (1) | fatto | `refactor/F4-06-remove-sync-bgg-import` | Decisione utente: rimosso l'import sincrono `POST /api/bgg/import-collection`, con `_parse_collection_item` e `CollectionImportResponse` che usava solo lui. Il frontend usa il job asincrono (`start`, `status`, `acknowledge`) dal 2026-03-28 (`4110a2d`, tutti gli APK da v0.1.0): nessuna app installata lo chiama. Nessun test nuovo: non si testa ciò che non esiste più. nginx: timeout di 300 s invariato, perché ricerca e import di un gioco ritentano fino a circa 95 s; cambiato solo il commento (anche nella fixture). Docs: `API.md`, `INTEGRATIONS.md`, `BGG_API_SETUP.md`, `PRODUCTION.md`. Resta aperta la parte di F4-06 sui job persistiti |
+| 2026-11-29 | Riordino del piano | fatto | `docs/plan-cleanup` | Spuntati i task già fatti in F9-03 o dall'utente: F8-05 (controllo di salute), F8-08 (`known_hosts`), F8-10 (una sola build React), F8-12 (un workflow alla volta), F7-05 (Seq), F9-01 e F9-02 (Woodpecker); F8-15 superato dalla pipeline di produzione. F8-09 diviso tra fatto (clone completo, versione senza push, tag solo a deploy riuscito) e da fare (`HEAD` = `origin/main`, regola del major, `git push --atomic`, test `bats`: verificato su `bump-version.sh` e `version.sh`). F8-06, F8-07, F8-11 riscritti per Woodpecker e il CT 170; F8-16 con le variabili di Woodpecker; regole di F8 senza Drone. Nuovo F9-07 (ambiente testing). Nuovo ordine di esecuzione: F9-06, F9-05, F4-02/F5-12/F5-13, F8 rimasti, F9-07, resto di F4 e F5, F6. Solo documentazione. Prossimo task: F9-06 |
