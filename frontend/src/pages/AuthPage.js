@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { toast } from 'sonner';
 import { Dice6, Mail, Lock, User, AtSign, CalendarDays } from 'lucide-react';
 import { AppFooter } from '../components/AppFooter';
+import { PRIVACY_POLICY_URL } from '../lib/legal';
 import { isNativeApp, signInWithGoogleNative } from '../helpers/googleAuth';
 
 const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
@@ -157,6 +158,10 @@ export const AuthPage = () => {
                   {ENABLE_REGISTRATION ? <RegisterForm /> : <RegistrationClosed />}
                 </TabsContent>
               </Tabs>
+              <p className="mt-6 text-center text-xs text-muted-foreground" data-testid="auth-privacy-notice">
+                By signing in you agree to our{' '}
+                <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">Privacy policy</a>.
+              </p>
             </CardContent>
           </Card>
         </div>

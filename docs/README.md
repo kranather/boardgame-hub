@@ -14,6 +14,7 @@ Indice dei documenti attuali, scritti dal codice durante la fase F3 di [`plans/I
 | [`ENVIRONMENTS.md`](ENVIRONMENTS.md) | Ambienti development, testing, production e regola dei nomi (desinenze `-dev`, `-test`, nessuna) | aggiornato (2026-11-26) |
 | [`PRODUCTION.md`](PRODUCTION.md) | Produzione: pipeline Woodpecker, CT 170 con nginx, segreti, chiave host, sudoers, problemi comuni | aggiornato (F9-03) |
 | [`DEPLOYMENT.md`](DEPLOYMENT.md) | Script di deploy sul server (backend, sito nginx, unit systemd, sudoers), stato dei vecchi server, problemi comuni | aggiornato (D4) |
+| [`legal/PRIVACY_POLICY.md`](legal/PRIVACY_POLICY.md) | Informativa privacy per gli utenti (bozza, IT/EN); verifiche su dati, cookie e servizi esterni in [`legal/README.md`](legal/README.md) | bozza (2026-11-29) |
 | [`ANDROID.md`](ANDROID.md) | Capacitor, Google Sign-In nativo, App Link, firma, build in CI e in locale | aggiornato (D4) |
 | [`RELEASE.md`](RELEASE.md) | Calcolo della versione, tag, release GitHub con APK | aggiornato (D4) |
 | [`LOCAL_SETUP.md`](LOCAL_SETUP.md) | Avvio di backend, database e frontend in locale; test; problemi comuni | aggiornato (D1) |

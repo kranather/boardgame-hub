@@ -39,7 +39,9 @@ Nel browser il login Google è il redirect gestito dal backend; nell'app usa il 
 Su Google Cloud Console servono:
 
 - il client OAuth **Web** (lo stesso del backend): il suo id va in `REACT_APP_GOOGLE_CLIENT_ID_WEB`. Il plugin vuole questo, **non** il client Android;
-- un client OAuth **Android** per ogni coppia pacchetto + certificato: `com.boardgame.hub` con lo SHA-1 del keystore di produzione, `com.boardgame.hub.testing` con quello del keystore di testing. Se il pacchetto o la chiave di firma cambiano, il login nativo fallisce finché non registri la nuova coppia.
+- un client OAuth **Android** per ogni coppia pacchetto + certificato: `com.boardgame.hub` con lo SHA-1 del keystore di produzione, `com.boardgame.hub.testing` con quello del keystore di testing. Se il pacchetto o la chiave di firma cambiano, il login nativo fallisce finché non registri la nuova coppia. Il client Android di `com.boardgame.hub` (SHA-1 di produzione) esiste dal 2026-11-29; il suo id non serve nel codice, perché il plugin usa il client Web.
+
+Schermata di consenso OAuth: scope `openid`, `userinfo.email`, `userinfo.profile` e `calendar.app.created`, tutti non sensibili, come in `backend/app/config.py`. Nessun logo, quindi nessuna verifica del brand. Si pubblica (**In production**) con l'URL dell'informativa, `https://boardgamehub.kranather.eu/privacy.html`, nel campo *Privacy policy link* (F9-06).
 
 Per leggere SHA-1 e SHA-256 del keystore: `keytool -list -v -keystore <file> -alias <alias>`.
 
