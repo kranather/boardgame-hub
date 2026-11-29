@@ -99,3 +99,8 @@ frontend/node_modules/.cache/default-development/0.pack
 # Environment files
 *.env
 *.env.*
+
+# Pytest
+.pytest_cache/
+# written by cicd/bump-version.sh for the release steps
+.release-version

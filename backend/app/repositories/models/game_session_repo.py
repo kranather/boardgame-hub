@@ -2,7 +2,7 @@ from datetime import datetime, time as Time
 from enum import Enum
 from typing import List, Literal
 import uuid
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.helpers.helper_service import now_iso
 
@@ -92,7 +92,7 @@ class GameSessionCreateDb(BaseModel):
     final_boardgame_id: uuid.UUID | None = None
     summary: str | None = None
     created_by: uuid.UUID
-    created_at: datetime = now_iso()
+    created_at: datetime = Field(default_factory=now_iso)
 
 
 class GameSessionUpdateDb(BaseModel):

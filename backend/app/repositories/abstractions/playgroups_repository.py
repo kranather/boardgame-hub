@@ -28,6 +28,11 @@ class PlaygroupRepository(ABC):
         pass
 
     @abstractmethod
+    async def users_share_a_group(self, user_a: uuid.UUID, user_b: uuid.UUID) -> bool:
+        """True if at least one playgroup has both users as members."""
+        pass
+
+    @abstractmethod
     async def create(self, user: NewPlayGroupDb) -> None:
         pass
 
@@ -73,4 +78,8 @@ class PlaygroupRepository(ABC):
     async def update_member_color(
         self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
     ) -> None:
+        pass
+
+    @abstractmethod
+    async def delete(self, group_id: uuid.UUID) -> None:
         pass

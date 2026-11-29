@@ -9,6 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { toast } from 'sonner';
 import { Dice6, Mail, Lock, User, AtSign, CalendarDays } from 'lucide-react';
 import { AppFooter } from '../components/AppFooter';
+import { PRIVACY_POLICY_URL } from '../lib/legal';
+import { isNativeApp, signInWithGoogleNative } from '../helpers/googleAuth';
 
 const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
 const ENABLE_REGISTRATION = process.env.REACT_APP_ENABLE_REGISTRATION === 'true';
@@ -34,34 +36,62 @@ const GoogleDivider = () => (
   </div>
 );
 
-const GoogleButton = ({ label }) => (
-  <div className="space-y-3">
-    <Button
-      type="button"
-      variant="outline"
-      className="w-full rounded-full gap-2"
-      onClick={() => { window.location.href = GOOGLE_LOGIN_URL; }}
-    >
-      <GoogleIcon /> {label}
-    </Button>
-    {/* Scope consent info — shown before redirecting to Google */}
-    <div className="rounded-lg bg-secondary/40 p-3 space-y-1.5">
-      <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
-        <CalendarDays className="h-3.5 w-3.5 text-primary" /> Google Calendar permission
-      </p>
-      <p className="text-xs text-muted-foreground leading-relaxed">
-        Google will ask for one optional calendar permission. You can grant it or skip it —
-        sign-in works either way.
-      </p>
-      <ul className="text-xs text-muted-foreground space-y-1 pl-3">
-        <li className="flex items-start gap-1.5">
-          <span className="text-primary mt-0.5">●</span>
-          <span><span className="text-foreground font-medium">Dedicated calendar</span> — lets BoardGameHub create and manage its own "BoardGame Hub" calendar on your Google account. The app never reads or writes any other calendar.</span>
-        </li>
-      </ul>
+const GoogleButton = ({ label }) => {
+  const native = isNativeApp();
+  const { loginViaGoogleMobile } = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+
+  const handleClick = async () => {
+    if (!native) {
+      window.location.href = GOOGLE_LOGIN_URL;
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    try {
+      const credentials = await signInWithGoogleNative();
+      await loginViaGoogleMobile(credentials);
+      toast.success('Signed in with Google!');
+      navigate('/dashboard');
+    } catch (error) {
+      const message = error?.response?.data?.detail || error?.message || 'Google sign-in failed';
+      toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full rounded-full gap-2"
+        onClick={handleClick}
+        disabled={busy}
+      >
+        <GoogleIcon /> {busy ? 'Signing in...' : label}
+      </Button>
+      {/* Scope consent info — same calendar.app.created scope on web and mobile */}
+      <div className="rounded-lg bg-secondary/40 p-3 space-y-1.5">
+        <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
+          <CalendarDays className="h-3.5 w-3.5 text-primary" /> Google Calendar permission
+        </p>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Google will ask for one optional calendar permission. You can grant it or skip it —
+          sign-in works either way.
+        </p>
+        <ul className="text-xs text-muted-foreground space-y-1 pl-3">
+          <li className="flex items-start gap-1.5">
+            <span className="text-primary mt-0.5">●</span>
+            <span><span className="text-foreground font-medium">Dedicated calendar</span> — lets BoardGameHub create and manage its own "BoardGame Hub" calendar on your Google account. The app never reads or writes any other calendar.</span>
+          </li>
+        </ul>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const AuthPage = () => {
   const [searchParams] = useSearchParams();
@@ -128,6 +158,10 @@ export const AuthPage = () => {
                   {ENABLE_REGISTRATION ? <RegisterForm /> : <RegistrationClosed />}
                 </TabsContent>
               </Tabs>
+              <p className="mt-6 text-center text-xs text-muted-foreground" data-testid="auth-privacy-notice">
+                By signing in you agree to our{' '}
+                <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">Privacy policy</a>.
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -238,7 +272,6 @@ const RegisterForm = () => {
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
   const { register } = useAuth();
-  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();

@@ -49,14 +49,6 @@ class BggGameData(BaseModel):
 # ==================== COLLECTION ====================
 
 
-class CollectionImportResponse(BaseModel):
-    total_found: int
-    imported: int
-    skipped: int
-    errors: int
-    games: list[str]
-
-
 class ImportJobResponse(BaseModel):
     """Real-time status of an async collection import job."""
     status: str = "idle"  # idle | running | done | error

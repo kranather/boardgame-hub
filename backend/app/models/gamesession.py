@@ -16,8 +16,8 @@ class PollVote(BaseModel):
 
 
 class GameOptionRequest(BaseModel):
-    boardgame_id: str
-    expansion_ids: List[str] = []
+    boardgame_id: uuid.UUID
+    expansion_ids: List[uuid.UUID] = []
 
 
 class GameOption(BaseModel):
@@ -60,11 +60,11 @@ class GameSessionCreateRequest(BaseModel):
     date_options: List[DateOption]| None = None
     game_selection_type: Literal["fixed", "poll"]
     fixed_boardgame_id: uuid.UUID| None = None
-    fixed_expansion_ids: List[str] = []
+    fixed_expansion_ids: List[uuid.UUID] = []
     game_options: List[GameOptionRequest]| None = None
     deadline: datetime| None = None
     game_source: Literal["creator", "group"] = "creator"
-    invited_user_ids: List[str] | None = None
+    invited_user_ids: List[uuid.UUID] | None = None
 
 
 class GameSessionResponse(BaseModel):

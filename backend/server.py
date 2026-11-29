@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, APIRouter
 from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
-import xml.etree.ElementTree as ET
 
 #from app.db import db
 from app.api.auth_router import auth_router
@@ -18,6 +17,13 @@ from app.api.boardgames_router import boardgames_router
 from app.api.bgg_router import  bgg_router
 from app.api.calendar_router import calendar_router
 from app.services.deadline_scheduler import start_scheduler, shutdown_scheduler
+from app.config import check_required_settings
+from app.logging_config import configure_logging, shutdown_logging
+from app.request_logging import RequestLoggingMiddleware
+
+# Outside development the server does not start without a real JWT_SECRET
+# (F1-14); checked here and not in app.config so migrations do not need it.
+check_required_settings()
 
 
 @asynccontextmanager
@@ -27,6 +33,8 @@ async def lifespan(_app: FastAPI):
         yield
     finally:
         shutdown_scheduler()
+        # last: the scheduler logs while it stops
+        shutdown_logging()
 
 
 # Create the main app
@@ -59,7 +67,9 @@ api_router.include_router(calendar_router)
 security = HTTPBearer(auto_error=False)
 
 # Logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+# Console, plus Seq when SEQ_URL is set; every record is redacted (F7-01,
+# F7-04, docs/LOGGING.md)
+configure_logging()
 logger = logging.getLogger(__name__)
 
 # ==================== ROOT ====================
@@ -84,12 +94,19 @@ _cors_origins = [
     if o.strip()
 ]
 
+# Request log and unhandled errors (F7-02). Added before CORS, so it runs
+# inside it: a 500 still carries the CORS headers (the browser can read it)
+# and preflight requests are not logged.
+app.add_middleware(RequestLoggingMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
     allow_origins=_cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
+    # readable by the frontend, to quote it when reporting an error
+    expose_headers=["X-Request-ID"],
 )
 
 # @app.on_event("shutdown")

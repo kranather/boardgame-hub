@@ -26,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from app.config import (
+    APP_URL,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
     SCOPE_CALENDAR_APP_CREATED,
@@ -111,6 +112,23 @@ async def _strip_calendar_scope(user: UserDb, users_repo: UserRepository) -> Non
     )
 
 
+def _log_api_failure(
+    operation: str,
+    user_id: uuid.UUID,
+    resp: httpx.Response,
+    session_id: uuid.UUID | None = None,
+) -> None:
+    """A Google Calendar call answered with an unexpected error status."""
+    logger_extra: dict = {"Response": resp.text[:500]}
+    if session_id is not None:
+        logger_extra["SessionId"] = str(session_id)
+    _logger.warning(
+        "Google Calendar %(Operation)s failed for user %(TargetUserId)s: HTTP %(StatusCode)d",
+        {"Operation": operation, "TargetUserId": str(user_id), "StatusCode": resp.status_code},
+        extra=logger_extra,
+    )
+
+
 async def _invalidate_credentials(
     user: UserDb,
     users_repo: UserRepository,
@@ -118,6 +136,10 @@ async def _invalidate_credentials(
 ) -> None:
     """Refresh token is no longer usable (401/invalid_grant). Drop the
     stored token and revoke the local scope."""
+    _logger.warning(
+        "Google Calendar disconnected for user %(TargetUserId)s: credentials no longer valid",
+        {"TargetUserId": str(user.id)},
+    )
     await oauth_tokens_repo.delete(user.id, OAuthProvider.GOOGLE.value)
     await _strip_calendar_scope(user, users_repo)
 
@@ -154,7 +176,10 @@ async def _get_access_token(
 
     if resp.status_code == 400 or resp.status_code == 401:
         # invalid_grant — refresh token revoked or expired.
-        _logger.info("Google refresh_token rejected for user %s", user.id)
+        _logger.info(
+            "Google refresh token rejected for user %(TargetUserId)s: HTTP %(StatusCode)d",
+            {"TargetUserId": str(user.id), "StatusCode": resp.status_code},
+        )
         await _invalidate_credentials(user, users_repo, oauth_tokens_repo)
         raise CalendarNotAuthorized("refresh_token rejected")
 
@@ -196,7 +221,11 @@ async def _api(
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.request(method, url, headers=headers, json=json, params=params)
     except httpx.HTTPError as exc:
-        _logger.warning("Google Calendar transport error %s %s: %s", method, url, exc)
+        # not the URL: it contains the calendar id
+        _logger.warning(
+            "Google Calendar transport error on %(Method)s: %(Error)s",
+            {"Method": method, "Error": f"{type(exc).__name__}: {exc}"},
+        )
         return None
     return resp
 
@@ -235,11 +264,14 @@ async def ensure_calendar(
         await _invalidate_credentials(user, users_repo, oauth_tokens_repo)
         return None
     if resp.status_code == 403:
-        _logger.info("Google calendar insert forbidden for user %s", user.id)
+        _logger.info(
+            "Google Calendar creation forbidden for user %(TargetUserId)s: calendar scope removed",
+            {"TargetUserId": str(user.id)},
+        )
         await _strip_calendar_scope(user, users_repo)
         return None
     if resp.status_code >= 400:
-        _logger.warning("Google calendar create failed: %s %s", resp.status_code, resp.text)
+        _log_api_failure("calendar creation", user.id, resp)
         return None
 
     calendar_id = resp.json().get("id")
@@ -282,7 +314,7 @@ async def rename_calendar(
     if resp.status_code == 401:
         await _invalidate_credentials(user, users_repo, oauth_tokens_repo)
     elif resp.status_code >= 400:
-        _logger.warning("Google calendar rename failed: %s %s", resp.status_code, resp.text)
+        _log_api_failure("calendar rename", user.id, resp)
 
 
 async def delete_calendar(
@@ -347,18 +379,23 @@ def _build_event_body(
     status = session.status
     state_label = status.value.capitalize() if hasattr(status, "value") else str(status)
 
+    session_url = f"{APP_URL}/sessions/{session.id}" if APP_URL else ""
+
     summary = f"{group_name} — {game_name or 'Game Session (TBD)'}"
-    description = "\n".join([
+    description_lines = [
         f"Group: {group_name}",
         f"Game: {game_name}" if game_name else "Game: TBD",
         f"Status: {state_label}",
         f"Players: {participants_accepted}",
-    ])
+    ]
+    if session_url:
+        description_lines.append(f"Open in BoardGameHub: {session_url}")
+    description = "\n".join(description_lines)
 
     ext = {_EXT_SESSION_KEY: str(session.id)}
 
     start_dt, is_placeholder = _session_start(session)
-    if is_placeholder:
+    if is_placeholder or start_dt is None:
         placeholder_date = (datetime.now(timezone.utc) + _PLACEHOLDER_OFFSET).date()
         body: dict = {
             "summary": summary,
@@ -380,6 +417,9 @@ def _build_event_body(
             "status": ics_status,
             "extendedProperties": {"private": ext},
         }
+
+    if session_url:
+        body["source"] = {"title": "BoardGameHub", "url": session_url}
 
     color = SESSION_STATE_COLOR.get(status)
     if color:
@@ -467,10 +507,7 @@ async def upsert_event(
         # next reconcile recreates it.
         await users_repo.update(user.id, UserUpdateDb(google_calendar_id=None))
     elif resp.status_code >= 400:
-        _logger.warning(
-            "Google calendar event upsert failed: %s %s",
-            resp.status_code, resp.text,
-        )
+        _log_api_failure("event upsert", user.id, resp, session.id)
 
 
 async def delete_event(
@@ -504,10 +541,7 @@ async def delete_event(
     if resp.status_code == 401:
         await _invalidate_credentials(user, users_repo, oauth_tokens_repo)
     elif resp.status_code >= 400 and resp.status_code not in (404, 410):
-        _logger.warning(
-            "Google calendar event delete failed: %s %s",
-            resp.status_code, resp.text,
-        )
+        _log_api_failure("event delete", user.id, resp, session_id)
 
 
 async def delete_all_past_events(
@@ -550,10 +584,7 @@ async def delete_all_past_events(
             await _invalidate_credentials(user, users_repo, oauth_tokens_repo)
             break
         if resp.status_code >= 400:
-            _logger.warning(
-                "Google calendar events.list failed: %s %s",
-                resp.status_code, resp.text,
-            )
+            _log_api_failure("events list", user.id, resp)
             break
 
         data = resp.json()

@@ -12,8 +12,9 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from 'sonner';
 import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X, Trash2, Plus, LogOut, ChevronDown, Pencil, AlertTriangle, Gavel } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
-import { format, isSameDay } from 'date-fns';
+import { format, isSameDay, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
+import { gamesFromAvailableResponse } from '../lib/availableGames';
 
 const computeTopOptionIds = (poll) => {
   if (!poll) return new Set();
@@ -40,6 +41,7 @@ export const GameSessionDetailPage = () => {
   const [selectedGameOptions, setSelectedGameOptions] = useState(new Set());
   const [selectedExpansionVotesByOption, setSelectedExpansionVotesByOption] = useState({});
   const [voting, setVoting] = useState(false);
+  const [notFound, setNotFound] = useState(false);
 
   // Date poll admin edit mode
   const [dateEditMode, setDateEditMode] = useState(false);
@@ -118,8 +120,12 @@ export const GameSessionDetailPage = () => {
         setSelectedExpansionVotesByOption(expansionVotesInit);
       }
     } catch (error) {
-      toast.error('Failed to load session');
-      navigate('/sessions');
+      if (error?.response?.status === 404) {
+        setNotFound(true);
+      } else {
+        toast.error('Failed to load session');
+        navigate('/sessions');
+      }
     } finally {
       setLoading(false);
     }
@@ -280,7 +286,7 @@ export const GameSessionDetailPage = () => {
       setLoadingGames(true);
       try {
         const res = await api().get(`/gamesessions/available-games/${session.play_group_id}`);
-        setAvailableGames(res.data.games || []);
+        setAvailableGames(gamesFromAvailableResponse(res.data));
       } catch {
         toast.error('Failed to load games');
       } finally {
@@ -348,6 +354,30 @@ export const GameSessionDetailPage = () => {
     );
   }
 
+  if (notFound) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-4 animate-fade-in" data-testid="session-not-found">
+        <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
+          <Ban className="h-8 w-8 text-destructive" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Session no longer available</h1>
+          <p className="text-muted-foreground mt-1 max-w-md">
+            This game session has been deleted or is no longer accessible. The link you followed (for example from a notification) may be out of date.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Button variant="outline" className="rounded-full gap-2" onClick={() => navigate('/sessions')}>
+            <ArrowLeft className="h-4 w-4" /> Back to sessions
+          </Button>
+          <Button className="rounded-full" onClick={() => navigate('/')}>
+            Go to dashboard
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!session) return null;
 
   const currentParticipant = participants.find(p => p.user_id === user?.id);
@@ -375,7 +405,7 @@ export const GameSessionDetailPage = () => {
   const hasTieOnDate = session.date_poll && tiedDateIds.size > 1;
   const hasTieOnGame = session.game_poll && tiedGameIds.size > 1;
   const canForceClose = isAdmin && (session.status === 'voting' || session.status === 'tie_break');
-  const canCancel = (isCreator || isAdmin) && session.status !== 'closed' && session.status !== 'cancelled';
+  const canCancel = session.status !== 'cancelled' && (isAdmin || (isCreator && session.status !== 'closed'));
 
   // ---- Date poll calendar helpers ----
   const pollOptions = session.date_poll?.options ?? [];
@@ -420,6 +450,19 @@ export const GameSessionDetailPage = () => {
     ),
     pollVoted: 'rounded-md !bg-primary !text-primary-foreground font-bold cursor-pointer hover:!bg-primary/90',
   };
+
+  // Vote count per poll day — drives the count chip rendered in DayContent.
+  const dateVoteCountByDayKey = (() => {
+    const m = new Map();
+    const votes = session.date_poll?.votes ?? [];
+    for (const option of pollOptions) {
+      const count = votes.filter(v => v.option_id === option.id).length;
+      if (count > 0) {
+        m.set(startOfDay(new Date(option.date)).getTime(), count);
+      }
+    }
+    return m;
+  })();
 
   const calendarDisabled = (date) => {
     if (dateEditMode && isAdmin) {
@@ -481,7 +524,9 @@ export const GameSessionDetailPage = () => {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Cancel Session</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Are you sure you want to cancel this session? All participants will be notified.
+                    {session.status === 'closed'
+                      ? 'This session is already finalized. Cancelling it will remove the event from participants\' calendars and notify everyone.'
+                      : 'Are you sure you want to cancel this session? All participants will be notified.'}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -660,6 +705,21 @@ export const GameSessionDetailPage = () => {
                     modifiersClassNames={calendarModifierClassNames}
                     disabled={calendarDisabled}
                     onDayClick={handleCalendarDayClick}
+                    components={{
+                      DayContent: ({ date }) => {
+                        const count = dateVoteCountByDayKey.get(startOfDay(date).getTime()) ?? 0;
+                        return (
+                          <span className="relative inline-flex items-center justify-center w-full h-full">
+                            {date.getDate()}
+                            {count > 0 && (
+                              <span className="absolute -top-1 -right-1 h-4 min-w-[1rem] px-1 rounded-full bg-primary ring-2 ring-background text-[10px] leading-4 text-primary-foreground font-semibold">
+                                {count}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      },
+                    }}
                     classNames={{
                       months: "flex flex-col w-full",
                       month: "w-full space-y-3",

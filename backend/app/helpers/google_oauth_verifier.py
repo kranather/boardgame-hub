@@ -23,7 +23,20 @@ _logger = logging.getLogger(__name__)
 _google_request = google_requests.Request()
 
 
-def verify_google_id_token(raw_id_token: str, expected_nonce: str) -> dict[str, Any]:
+def verify_google_id_token(
+    raw_id_token: str,
+    expected_nonce: str | None = None,
+) -> dict[str, Any]:
+    """Cryptographic + policy verification of a Google id_token.
+
+    expected_nonce:
+      - Web OAuth flow (PKCE): the nonce generated in /login is passed in
+        and must match the one Google echoes back (defence-in-depth against
+        replay).
+      - Mobile flow (native Google Sign-In via Capacitor): None. The native
+        plugin does not accept a client-supplied nonce; we rely on
+        signature + aud (the Web Client ID) + exp + email_verified.
+    """
     try:
         claims = google_id_token.verify_oauth2_token(
             raw_id_token,
@@ -32,18 +45,22 @@ def verify_google_id_token(raw_id_token: str, expected_nonce: str) -> dict[str, 
             clock_skew_in_seconds=10,
         )
     except ValueError as exc:
-        _logger.warning("Google id_token verification failed: %s", exc)
-        raise HTTPException(status_code=401, detail="Token Google non valido")
+        # google-auth puts the whole token in some messages
+        # ("Wrong number of segments in token: b'...'")
+        reason = str(exc).replace(raw_id_token, "[REDACTED]")
+        _logger.warning("Google id_token verification failed: %s: %s", type(exc).__name__, reason)
+        raise HTTPException(status_code=401, detail="Invalid Google token")
 
     if not claims.get("email"):
-        raise HTTPException(status_code=401, detail="Token Google non valido")
+        raise HTTPException(status_code=401, detail="Invalid Google token")
 
     if not claims.get("email_verified"):
-        raise HTTPException(status_code=401, detail="Email Google non verificata")
+        raise HTTPException(status_code=401, detail="Google email not verified")
 
-    received_nonce = claims.get("nonce")
-    if not received_nonce or received_nonce != expected_nonce:
-        _logger.warning("Google id_token nonce mismatch")
-        raise HTTPException(status_code=401, detail="Token Google non valido")
+    if expected_nonce is not None:
+        received_nonce = claims.get("nonce")
+        if not received_nonce or received_nonce != expected_nonce:
+            _logger.warning("Google id_token nonce mismatch")
+            raise HTTPException(status_code=401, detail="Invalid Google token")
 
     return claims

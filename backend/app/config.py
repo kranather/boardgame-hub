@@ -8,7 +8,6 @@ load_dotenv(ROOT_DIR / ".env")
 # Configuration
 APP_URL = os.environ.get("APP_URL")
 API_URL = os.environ.get("API_URL")
-HAVEIBEENPWNED_URL = os.environ.get("HAVEIBEENPWNED_URL")
 ENVIRONMENT = os.environ.get("ENVIRONMENT")
 
 # Domain attribute for the auth cookie. In prod we serve the frontend and the
@@ -20,9 +19,28 @@ ENVIRONMENT = os.environ.get("ENVIRONMENT")
 COOKIE_DOMAIN = os.environ.get("COOKIE_DOMAIN") or None
 
 # JWT Configuration
-JWT_SECRET = os.environ.get("JWT_SECRET", "...")
+# No usable default: outside development the app refuses to start without a
+# real secret (a known default would let anyone forge tokens). The check runs
+# when the server starts (check_required_settings, called by server.py), not
+# when this module is imported: Alembic and scripts import the ORM models,
+# which import this module, and must work without the app's secrets (F1-21).
+_INSECURE_JWT_SECRETS = {"", "...", "changeme", "secret"}
+JWT_SECRET = os.environ.get("JWT_SECRET", "")
+if JWT_SECRET in _INSECURE_JWT_SECRETS and ENVIRONMENT == "development":
+    JWT_SECRET = "development-only-insecure-jwt-secret"
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRATION_HOURS = 24
+
+
+def check_required_settings() -> None:
+    """Refuse to start the server with an unusable configuration.
+
+    Called once by server.py before the app is created."""
+    if JWT_SECRET in _INSECURE_JWT_SECRETS:
+        raise RuntimeError(
+            "JWT_SECRET is not set (or uses a placeholder value). Set it in the "
+            "environment, e.g. generated with: openssl rand -hex 32"
+        )
 
 # BGG API Configuration
 BGG_URL_COLLECTION = "https://boardgamegeek.com/xmlapi2/collection"
@@ -66,3 +84,11 @@ GOOGLE_SCOPES = [
 # refresh tokens at rest. Generate with:
 #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 TOKEN_ENCRYPTION_KEY = os.environ.get("TOKEN_ENCRYPTION_KEY", "")
+# Logging (F7-01, docs/LOGGING.md). Levels: DEBUG, INFO, WARNING, ERROR.
+# Without SEQ_URL the logs go only to the console (journald on the servers).
+LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
+SEQ_URL = os.environ.get("SEQ_URL", "").strip()
+SEQ_API_KEY = os.environ.get("SEQ_API_KEY", "").strip()
+SEQ_MIN_LEVEL = os.environ.get("SEQ_MIN_LEVEL", "INFO")
+# Written by the pipeline (commit of the deployed code); "dev" in local.
+APP_VERSION = os.environ.get("APP_VERSION", "").strip() or "dev"

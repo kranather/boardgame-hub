@@ -1,0 +1,4 @@
+ssh 192.168.1.170 mkdir -p /opt/boardgame-hub/frontend /opt/boardgame-hub/deploy/nginx
+rsync -rlptz --delete frontend/build/ 192.168.1.170:/opt/boardgame-hub/frontend/
+rsync -rlptz cicd/deploy-nginx.sh cicd/deploy-lib.sh cicd/nginx 192.168.1.170:/opt/boardgame-hub/deploy/nginx/
+ssh 192.168.1.170 bash /opt/boardgame-hub/deploy/nginx/deploy-nginx.sh boardgame-hub /opt/boardgame-hub/frontend 8001 boardgamehub.kranather.eu api.kranather.eu

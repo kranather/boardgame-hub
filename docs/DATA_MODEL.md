@@ -1,0 +1,249 @@
+# Modello dati
+
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `0a1b2c3d4e5f`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+
+Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
+
+## Diagramma
+
+Le linee sono relazioni **logiche** (id salvati nelle colonne o nel JSONB). L'unica foreign key reale è `oauth_tokens.user_id → users.id`; le altre sono previste in F4-14.
+
+```mermaid
+erDiagram
+    users ||--o| user_libraries : "user_id (PK)"
+    users ||--o{ oauth_tokens : "FK user_id, ON DELETE CASCADE"
+    users ||--o{ notifications : "user_id"
+    users ||--o{ playgroups : "created_by"
+    playgroups ||--o{ gamesessions : "play_group_id"
+    users ||--o{ gamesessions : "created_by"
+    boardgames ||--o{ gamesessions : "fixed_ / final_boardgame_id"
+    users }o--o{ playgroups : "playgroups.members[] (JSONB)"
+    users }o--o{ gamesessions : "gamesessions.participants[] (JSONB)"
+    boardgames }o--o{ user_libraries : "user_libraries.games[] (JSONB)"
+    users ||--o| email_verification_tokens : "email"
+
+    users {
+        uuid id PK
+        text email "unico case-insensitive"
+        text nickname "unico case-insensitive"
+        text password_hash
+        jsonb oauth_accounts
+        jsonb notification_settings
+        text calendar_token "unico"
+    }
+    playgroups {
+        uuid id PK
+        text name
+        uuid created_by
+        jsonb members
+        jsonb invitations
+    }
+    gamesessions {
+        uuid id PK
+        uuid play_group_id
+        uuid created_by
+        enum status
+        jsonb participants
+        jsonb date_poll
+        jsonb game_poll
+    }
+    boardgames {
+        uuid id PK
+        text canonical_name
+        text bgg_id "unico se valorizzato"
+        jsonb player_count
+        jsonb metadata_sources
+    }
+    user_libraries {
+        uuid user_id PK
+        jsonb games
+    }
+    notifications {
+        uuid id PK
+        uuid user_id
+        enum notification_type
+        bool read
+        jsonb data
+    }
+    oauth_tokens {
+        uuid user_id PK
+        text provider PK
+        bytea refresh_token_enc
+    }
+    email_verification_tokens {
+        text token PK
+        text email "unico"
+        varchar expires_at
+    }
+```
+
+## Tabelle
+
+### `users`
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `id` | uuid | no | PK, default `gen_random_uuid()` |
+| `email` | text | no | Salvata in minuscolo; indice unico `ix_users_email_lower` su `lower(email)` (F1-09) |
+| `nickname` | text | no | Indice unico `ix_users_nickname_lower` su `lower(nickname)` |
+| `password_hash` | text | no | bcrypt (costo 12); per gli utenti Google è l'hash di un valore casuale |
+| `avatar_url`, `bgg_username` | text | sì | |
+| `theme_preference` | varchar | no | default ORM `light`; la registrazione scrive `dark` |
+| `is_email_verified` | boolean | no | |
+| `created_at` | timestamptz | no | |
+| `preferred_color` | text | sì | Colore globale (ogni gruppo può averne uno proprio, vedi `members`) |
+| `preferred_group_id` | **text** | sì | Id di un gruppo salvato come testo, senza FK (F4-17) |
+| `oauth_accounts` | jsonb array | no | vedi sotto |
+| `notification_settings` | jsonb object | sì | `{"email_enabled": bool, "in_app_enabled": bool}` |
+| `calendar_token` | text | sì | Token del feed ICS personale; indice unico `ix_users_calendar_token` |
+| `google_calendar_id` | text | sì | Calendario Google dedicato, creato dall'app |
+| `google_calendar_name` | text | no | default `BoardGameHub - Sessions` |
+| `google_calendar_integration_enabled` | boolean | no | default `false` |
+
+### `playgroups`
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `name` | text | no | 1-60 caratteri, senza caratteri di controllo (validato dall'API) |
+| `created_by` | uuid | no | Utente creatore (logico) |
+| `created_at` | timestamptz | no | |
+| `members` | jsonb array | no | Membri **attuali**; vedi sotto |
+| `invitations` | jsonb array | no | Codici d'invito; vedi sotto |
+
+### `gamesessions`
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `play_group_id` | uuid | no | Gruppo (logico; eliminando il gruppo l'app elimina le sue sessioni) |
+| `created_by` | uuid | no | |
+| `created_at` | timestamptz | no | |
+| `status` | enum `gamesessionstate` | no | `PROPOSED`, `VOTING`, `TIE_BREAK`, `CLOSED`, `CANCELLED` |
+| `deadline` | timestamptz | sì | Scadenza dei voti |
+| `date_selection_type`, `game_selection_type` | enum `gamesessionselectiontype` | no | `FIXED` o `POLL` |
+| `fixed_date` | timestamptz | sì | Data scelta alla creazione (se `FIXED`) |
+| `fixed_boardgame_id` | uuid | sì | Gioco scelto alla creazione |
+| `fixed_expansion_ids` | jsonb array | sì | Id delle espansioni del gioco fisso |
+| `final_date`, `final_boardgame_id` | timestamptz / uuid | sì | Esito: valorizzati alla chiusura (o subito se `FIXED`) |
+| `summary` | text | sì | Titolo breve "Gruppo - Gioco" usato per il calendario |
+| `participants` | jsonb array | no | vedi sotto |
+| `date_poll`, `game_poll` | jsonb object | sì | Presenti solo se la selezione è `POLL` |
+| `date_options` | jsonb array | sì | **Legacy**: scritta alla creazione, mai letta (si usa `date_poll`); rimozione in F4-18 |
+
+Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SESSIONS.md).
+
+### `boardgames`
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `canonical_name` | text | no | |
+| `min_players`, `max_players`, `playing_time`, `year_released` | integer | sì | |
+| `player_count` | jsonb object | sì | Raccomandazione per numero di giocatori, vedi sotto |
+| `genres`, `categories` | text[] | sì | Meccaniche e categorie BGG; l'ORM scrive `[]` ma il DB non ha default (F4-13) |
+| `weight`, `average_rating` | float | sì | Peso e voto medio BGG |
+| `image_url`, `description` | text | sì | |
+| `metadata_sources` | jsonb array | no | Da dove arrivano i dati, vedi sotto |
+| `bgg_id` | varchar | sì | Indice unico **parziale** `boardgames_bgg_id_unique WHERE bgg_id IS NOT NULL` (i giochi manuali non hanno `bgg_id`) |
+| `subtype` | varchar | sì | Tipo BGG: `boardgame` (gioco base) o `boardgameexpansion` |
+| `parent_bgg_id` | varchar | sì | Per le espansioni: `bgg_id` del gioco base |
+| `created_at` | timestamptz | no | |
+
+Deduplica all'import: stesso `bgg_id` = stesso gioco; altrimenti confronto del nome normalizzato solo con i giochi manuali (F1-11).
+
+### `user_libraries`
+
+Una riga per utente (`user_id` PK, creata alla registrazione) con l'array JSONB `games`.
+
+### `notifications`
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `user_id` | uuid | no | Destinatario; indice `ix_notifications_user_id` |
+| `notification_type` | enum `notificationtype` | no | `SESSION_INVITE`, `SESSION_CANCELLED`, `SESSION_TIE_BREAK`, `SESSION_CLOSED`, `GROUP_INVITE`, `GROUP_INVITE_RESPONSE` |
+| `title`, `message` | text | no | Testo già pronto (in inglese) |
+| `read` | boolean | no | |
+| `created_at` | timestamptz | no | |
+| `data` | jsonb object | sì | Riferimenti: `{"session_id", "group_id", "invited_by_user_id", "invite_response"}`, tutti facoltativi; `invite_response` = `accepted` / `declined` dopo la risposta a un `GROUP_INVITE` |
+
+### `oauth_tokens`
+
+PK (`user_id`, `provider`); FK `user_id → users.id ON DELETE CASCADE`. `refresh_token_enc` e `access_token_enc` sono **cifrati** con Fernet (`TOKEN_ENCRYPTION_KEY`); `access_token_exp`, `updated_at`. `provider` oggi vale solo `google`. Il ruolo applicativo riceve i permessi su questa tabella dalla migrazione stessa.
+
+### `email_verification_tokens`
+
+`token` (PK), `email` (unico: un solo token attivo per email, un nuovo invio lo sostituisce), `expires_at` salvato come **varchar** ISO (conversione a `timestamptz` in F4-17).
+
+### `alembic_version`
+
+Revisione corrente dello schema (`SELECT version_num FROM alembic_version;`).
+
+## Colonne JSONB
+
+Dal 2026-04-15 ogni colonna JSONB ha un vincolo `CHECK` sul tipo (`<tabella>_<colonna>_jsonb_type_chk`: array o oggetto, oppure `null` dove la colonna è nullable), creato `NOT VALID`: vale per le scritture nuove, le righe preesistenti non sono state rivalidate. Il contenuto interno non è vincolato dal DB, solo dai modelli Pydantic. Gli UUID dentro il JSON sono stringhe, le date stringhe ISO 8601.
+
+### `playgroups.members[]`
+
+```json
+{"user_id": "uuid", "role": "admin | member", "joined_at": "2026-11-23T10:00:00+00:00", "preferred_color": "#3b82f6 | null"}
+```
+Contiene solo i membri attuali: chi esce o viene rimosso sparisce dall'array (e viene ritirato dalle sessioni aperte, F1-19).
+
+### `playgroups.invitations[]`
+
+```json
+{"id": "uuid", "code": "A1B2C3D4", "created_by": "uuid", "created_at": "...", "used": false, "used_by": "uuid | null"}
+```
+
+### `gamesessions.participants[]`
+
+```json
+{"user_id": "uuid", "status": "pending | accepted | declined", "responded_at": "... | null"}
+```
+Il creatore parte `accepted`, gli invitati `pending`. Le voci restano anche dopo l'uscita dal gruppo (storico), con `status` = `declined` nelle sessioni ancora aperte.
+
+### `gamesessions.date_poll` / `game_poll`
+
+```json
+{
+  "id": "uuid",
+  "poll_type": "date",
+  "options": [{"id": "uuid", "date": "2026-12-01T00:00:00+00:00", "time": "20:30:00 | null"}],
+  "votes":   [{"user_id": "uuid", "option_id": "uuid", "expansion_ids": [], "voted_at": "..."}]
+}
+```
+`game_poll` ha `poll_type: "boardgame"` e opzioni `{"id", "boardgame_id", "expansion_ids": [...]}`; nei voti `expansion_ids` contiene le espansioni votate per quell'opzione. Un utente può votare più opzioni (un voto per opzione); i voti di chi rifiuta o esce dal gruppo vengono rimossi (F1-19, F1-20).
+
+### `boardgames.player_count`
+
+```json
+{"2": "Not Recommended", "3": "Best", "4": "Recommended"}
+```
+Chiavi = numero di giocatori (stringa), valori = `Best`, `Recommended`, `Not Recommended` (sondaggio BGG).
+
+### `boardgames.metadata_sources[]`
+
+```json
+{"source": "manual | boardgamegeek | other", "data": {"...": "..."}, "last_updated": "..."}
+```
+
+### `user_libraries.games[]`
+
+```json
+{"boardgame_id": "uuid", "is_visible": true, "added_at": "..."}
+```
+`is_visible = false` esclude il gioco dai giochi proposti per le sessioni (`available-games`).
+
+### `users.oauth_accounts[]`
+
+```json
+{"provider": "google", "email": "...", "granted_scopes": ["openid", "..."]}
+```
+
+## Note pratiche
+
+- **Enum nel DB vs nel JSON**: le colonne enum PostgreSQL salvano il **nome** in maiuscolo (`status = 'VOTING'`, `notification_type = 'GROUP_INVITE'`), mentre dentro il JSONB e nell'API si usano i valori minuscoli (`"status": "accepted"`, `"status": "voting"`). Nelle query a mano: `WHERE status = 'VOTING' AND p->>'status' = 'accepted'`.
+- **Query su JSONB**: gli elenchi per utente usano il contenimento, es. `participants @> '[{"user_id": "<uuid>"}]'`; non ci sono ancora indici GIN su queste colonne (F4-15).
+- **Indici mancanti** sulle query frequenti: `gamesessions(play_group_id)`, `gamesessions(status, deadline)` per lo scheduler, `notifications(user_id, created_at)` (F4-16).

@@ -1,7 +1,8 @@
 import uuid
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from typing import Literal
+from app.helpers.helper_service import normalize_email
 from app.models.notification import NotificationSettings
 from app.repositories.models.user_repo import OAuthProvider
 
@@ -22,6 +23,11 @@ class UserCreate(BaseModel):
     password: str
     nickname: str
 
+    @field_validator("email")
+    @classmethod
+    def _normalize_email(cls, value: str) -> str:
+        return normalize_email(value)
+
 
 class UserUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
@@ -33,6 +39,16 @@ class UserUpdateRequest(BaseModel):
     preferred_group_id: str| None = None
     google_calendar_name: str| None = None
     google_calendar_integration_enabled: bool| None = None
+
+
+class PublicUserResponse(BaseModel):
+    """Profile of *another* user: only what is needed to render them in a
+    group or session. Never add email, tokens or settings here."""
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
+    id: uuid.UUID
+    nickname: str
+    avatar_url: str | None = None
+    preferred_color: str | None = None
 
 
 class UserResponse(BaseModel):

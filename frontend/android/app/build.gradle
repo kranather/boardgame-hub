@@ -1,25 +1,70 @@
 apply plugin: 'com.android.application'
 
+def packageJson = new groovy.json.JsonSlurper().parseText(file('../../package.json').text)
+def semver = packageJson.version
+def semverCore = semver.tokenize('-')[0]
+def (semverMajor, semverMinor, semverPatch) = semverCore.tokenize('.').collect { it.toInteger() }
+def computedVersionCode = semverMajor * 10000 + semverMinor * 100 + semverPatch
+
+// Signing config read from env vars (injected by Drone via secrets).
+// If not set, release builds produce an unsigned APK (not installable) —
+// fine for local development when only assembleDebug is needed.
+def keystoreFilePath = System.getenv('ANDROID_KEYSTORE_FILE')
+def hasReleaseSigning = keystoreFilePath != null && !keystoreFilePath.isEmpty()
+
+// Environment suffix. In CI testing -> ".testing", future production -> ""
+// (empty). Controls the installed package name:
+// com.boardgame.hub.testing vs com.boardgame.hub -> can be installed
+// side-by-side on the same device.
+def appIdSuffix = System.getenv('ANDROID_APP_ID_SUFFIX') ?: ""
+def versionNameEnvSuffix = System.getenv('ANDROID_VERSION_NAME_SUFFIX') ?: ""
+
+// Host used by the App Links intent-filter. Resolves in this order:
+//   1. ANDROID_APPLINKS_HOST env var (per-build override, set in CI)
+//   2. APPLINKS_HOST_TESTING / APPLINKS_HOST_PRODUCTION in variables.gradle
+//      (selected by appIdSuffix). Edit variables.gradle to change the default.
+// The matching assetlinks.json must be served at
+// https://<host>/.well-known/assetlinks.json with this app's signing SHA256.
+def defaultApplinksHost = appIdSuffix == ".testing" ?
+        rootProject.ext.applinksHostTesting :
+        rootProject.ext.applinksHostProduction
+def applinksHost = System.getenv('ANDROID_APPLINKS_HOST') ?: defaultApplinksHost
+
 android {
     namespace = "com.boardgame.hub"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.boardgame.hub"
+        applicationIdSuffix appIdSuffix
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode computedVersionCode
+        versionName semver + versionNameEnvSuffix
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders = [applinksHost: applinksHost]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    if (hasReleaseSigning) {
+        signingConfigs {
+            release {
+                storeFile file(keystoreFilePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

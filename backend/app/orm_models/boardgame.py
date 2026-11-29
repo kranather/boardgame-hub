@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, Float, Integer, String, Text, DateTime
+from sqlalchemy import ARRAY, Float, Index, Integer, String, Text, DateTime, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,6 +10,17 @@ from app.orm_models.base import Base
 
 class BoardGameTable(Base):
     __tablename__ = "boardgames"
+    # Partial unique index created by migration 20260413_add_unique_index_bgg_id_boardgames.
+    # Declared here so Alembic autogenerate does not propose dropping it; inserts
+    # must repeat the predicate in ON CONFLICT (see PostgresBoardGameRepository.create).
+    __table_args__ = (
+        Index(
+            "boardgames_bgg_id_unique",
+            "bgg_id",
+            unique=True,
+            postgresql_where=text("bgg_id IS NOT NULL"),
+        ),
+    )
 
     id:                 Mapped[uuid.UUID]       = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     canonical_name:     Mapped[str]             = mapped_column(Text, nullable=False)

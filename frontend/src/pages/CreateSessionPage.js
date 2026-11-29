@@ -9,12 +9,12 @@ import { RadioGroup, RadioGroupItem } from '../components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Checkbox } from '../components/ui/checkbox';
 import { Calendar } from '../components/ui/calendar';
-import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Clock, Dice6, Users, Plus, Minus, X, Check, Search } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
 import { format, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
+import { gamesFromAvailableResponse } from '../lib/availableGames';
 
 const getRemainingCurrentWeek = () => {
   const today = new Date();
@@ -197,8 +197,8 @@ export const CreateSessionPage = () => {
   const fetchAvailableGames = async () => {
     try {
       const response = await api().get(`/gamesessions/available-games/${selectedGroup}?source=${gameSource}`);
-      setAvailableGames(response.data.games);
-      setGroupSize(response.data.group_size);
+      setAvailableGames(gamesFromAvailableResponse(response.data));
+      setGroupSize(response.data?.group_size ?? 0);
       setGameSearch('');
       setPlayerFilters([]);
       setSortBy(null);
@@ -206,9 +206,6 @@ export const CreateSessionPage = () => {
       console.error('Failed to load games:', error);
     }
   };
-
-  const _getGameExpansions = (game) =>
-    availableGames.filter(g => g.subtype === 'boardgameexpansion' && g.parent_bgg_id === game.bgg_id);
 
   const handleGameToggle = (game) => {
     const gameId = game.id;
@@ -285,6 +282,20 @@ export const CreateSessionPage = () => {
       return format(sorted[0], 'yyyy-MM-dd');
     }
     return null;
+  })();
+
+  // First day the deadline calendar allows to be picked — used as defaultMonth
+  // so the calendar opens on that month instead of "today" when the earliest
+  // selectable day is further in the future. The deadline must be on or after
+  // the latest session date, so that drives where the calendar lands.
+  const deadlineCalendarDefaultMonth = (() => {
+    const today = startOfDay(new Date());
+    if (dateSelectionType === 'fixed' && fixedDate && fixedDate > today) return fixedDate;
+    if (dateSelectionType === 'poll' && selectedDates.length > 0) {
+      const latest = [...selectedDates].sort((a, b) => b - a)[0];
+      if (latest > today) return latest;
+    }
+    return today;
   })();
 
   // Reset deadline if the user goes back and moves dates forward, making the deadline too early
@@ -1181,10 +1192,19 @@ export const CreateSessionPage = () => {
                 selected={deadline}
                 onSelect={setDeadline}
                 weekStartsOn={WEEK_STARTS_ON}
+                defaultMonth={deadlineCalendarDefaultMonth}
                 disabled={(date) => {
                   if (date < startOfDay(new Date())) return true;
                   if (latestSessionDateKey && format(date, 'yyyy-MM-dd') < latestSessionDateKey) return true;
                   return false;
+                }}
+                modifiers={{
+                  proposedSessionDay: dateSelectionType === 'fixed'
+                    ? (fixedDate ? [fixedDate] : [])
+                    : selectedDates,
+                }}
+                modifiersClassNames={{
+                  proposedSessionDay: 'ring-2 ring-inset ring-amber-400/70 text-amber-300 font-semibold rounded-md',
                 }}
                 className="rounded-lg border border-border w-full"
                 classNames={{
@@ -1202,6 +1222,10 @@ export const CreateSessionPage = () => {
                   day_outside: "text-muted-foreground opacity-40",
                 }}
               />
+              <p className="text-xs text-muted-foreground flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-sm ring-2 ring-inset ring-amber-400/70" />
+                {dateSelectionType === 'fixed' ? 'Proposed session day' : 'Proposed poll days'}
+              </p>
             </div>
 
             <div className="flex justify-between pt-4">

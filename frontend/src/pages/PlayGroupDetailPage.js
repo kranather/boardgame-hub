@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, Palette, UserPlus } from 'lucide-react';
+import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, Palette, UserPlus, LogOut, Trash2, Eye, EyeOff } from 'lucide-react';
 import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
 
 const PRESET_COLORS = [
@@ -34,6 +34,11 @@ export const PlayGroupDetailPage = () => {
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const [directInviteIdentifier, setDirectInviteIdentifier] = useState('');
   const [directInviteSending, setDirectInviteSending] = useState(false);
+  const [showCancelled, setShowCancelled] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [deleteStep, setDeleteStep] = useState(0); // 0 closed, 1 first confirm, 2 typed confirm
+  const [deleteNameInput, setDeleteNameInput] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   const fetchGroup = async () => {
     try {
@@ -135,6 +140,35 @@ export const PlayGroupDetailPage = () => {
       toast.error('Failed to send invite');
     } finally {
       setDirectInviteSending(false);
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    try {
+      await api().post(`/playgroups/${groupId}/leave`);
+      toast.success('You left the group');
+      navigate('/groups');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to leave group');
+    }
+  };
+
+  const closeDeleteDialog = () => {
+    setDeleteStep(0);
+    setDeleteNameInput('');
+  };
+
+  const handleDeleteGroup = async () => {
+    setDeleting(true);
+    try {
+      await api().delete(`/playgroups/${groupId}`);
+      toast.success('Group deleted');
+      navigate('/groups');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to delete group');
+    } finally {
+      setDeleting(false);
+      closeDeleteDialog();
     }
   };
 
@@ -241,17 +275,31 @@ export const PlayGroupDetailPage = () => {
 
       {/* Sessions: tabs by status, each with calendar + list */}
       <Tabs defaultValue="active">
-        <TabsList>
-          <TabsTrigger value="active" data-testid="group-active-tab">
-            Active ({activeSessions.length})
-          </TabsTrigger>
-          <TabsTrigger value="closed" data-testid="group-closed-tab">
-            Completed ({closedSessions.length})
-          </TabsTrigger>
-          <TabsTrigger value="cancelled" data-testid="group-cancelled-tab">
-            Cancelled ({cancelledSessions.length})
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <TabsList>
+            <TabsTrigger value="active" data-testid="group-active-tab">
+              Active ({activeSessions.length})
+            </TabsTrigger>
+            <TabsTrigger value="closed" data-testid="group-closed-tab">
+              Completed ({closedSessions.length})
+            </TabsTrigger>
+            {showCancelled && (
+              <TabsTrigger value="cancelled" data-testid="group-cancelled-tab">
+                Cancelled ({cancelledSessions.length})
+              </TabsTrigger>
+            )}
+          </TabsList>
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full gap-2"
+            onClick={() => setShowCancelled((v) => !v)}
+            data-testid="toggle-cancelled-btn"
+          >
+            {showCancelled ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {showCancelled ? 'Hide cancelled' : `Show cancelled (${cancelledSessions.length})`}
+          </Button>
+        </div>
 
         <TabsContent value="active" className="mt-6">
           <SessionsCalendarView
@@ -273,15 +321,17 @@ export const PlayGroupDetailPage = () => {
           />
         </TabsContent>
 
-        <TabsContent value="cancelled" className="mt-6">
-          <SessionsCalendarView
-            sessions={cancelledSessions}
-            groups={[group]}
-            emptyTitle="No Cancelled Sessions"
-            emptyDescription="Cancelled sessions of this group will appear here."
-            createHref={`/sessions/create?group=${groupId}`}
-          />
-        </TabsContent>
+        {showCancelled && (
+          <TabsContent value="cancelled" className="mt-6">
+            <SessionsCalendarView
+              sessions={cancelledSessions}
+              groups={[group]}
+              emptyTitle="No Cancelled Sessions"
+              emptyDescription="Cancelled sessions of this group will appear here."
+              createHref={`/sessions/create?group=${groupId}`}
+            />
+          </TabsContent>
+        )}
       </Tabs>
 
       {/* Members */}
@@ -440,6 +490,107 @@ export const PlayGroupDetailPage = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Danger zone */}
+      <Card className="bg-card border-destructive/40">
+        <CardHeader>
+          <CardTitle className="text-xl text-destructive">Danger zone</CardTitle>
+          <CardDescription>
+            {isAdmin
+              ? 'Leave the group, or permanently delete it for everyone.'
+              : 'Leave this group.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-3">
+          <Button
+            variant="outline"
+            className="rounded-full gap-2"
+            onClick={() => setLeaveOpen(true)}
+            data-testid="leave-group-btn"
+          >
+            <LogOut className="h-4 w-4" /> Leave group
+          </Button>
+          {isAdmin && (
+            <Button
+              variant="destructive"
+              className="rounded-full gap-2"
+              onClick={() => setDeleteStep(1)}
+              data-testid="delete-group-btn"
+            >
+              <Trash2 className="h-4 w-4" /> Delete group
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Leave group dialog */}
+      <AlertDialog open={leaveOpen} onOpenChange={setLeaveOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave this group?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to leave {group.name}? You'll lose access to its sessions.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleLeaveGroup} data-testid="leave-group-confirm">
+              Leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete group — step 1: initial confirm */}
+      <AlertDialog open={deleteStep === 1} onOpenChange={(open) => { if (!open && deleteStep === 1) closeDeleteDialog(); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this group?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete {group.name}?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={closeDeleteDialog}>Cancel</AlertDialogCancel>
+            {/* Plain Button: AlertDialogAction auto-fires onOpenChange(false),
+                which would reset deleteStep to 0 before the state update to 2
+                could take effect. */}
+            <Button onClick={() => setDeleteStep(2)} data-testid="delete-group-step1-confirm">
+              Continue
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete group — step 2: type group name */}
+      <AlertDialog open={deleteStep === 2} onOpenChange={(open) => { if (!open) closeDeleteDialog(); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Permanently delete {group.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will remove everyone else's access to this group. Are you really sure?
+              Type the group name <span className="font-semibold text-foreground">{group.name}</span> to confirm.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input
+            value={deleteNameInput}
+            onChange={(e) => setDeleteNameInput(e.target.value)}
+            placeholder={group.name}
+            autoFocus
+            data-testid="delete-group-name-input"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteGroup}
+              disabled={deleteNameInput !== group.name || deleting}
+              data-testid="delete-group-final-confirm"
+            >
+              {deleting ? 'Deleting…' : 'Delete group'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

@@ -93,7 +93,7 @@ Risposta senza token:
 
 - **Ricerca giochi** (`/api/bgg/search`)
 - **Import singolo gioco** (`/api/bgg/import/{bgg_id}`)
-- **Import collezione completa** (`/api/bgg/import-collection`)
+- **Import collezione completa** (`/api/bgg/import-collection/start`, poi `status` e `acknowledge`: job asincrono)
 
 > **Nota**: L'aggiunta manuale dei giochi funziona sempre, anche senza token BGG.
 

@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.helpers.helper_user_service import get_current_user
 
-from app.models.boardgame import BoardGameResponse, UserLibraryResponse
+from app.models.boardgame import BoardGameResponse, LibraryGameResponse, UserLibraryResponse
 from app.dependencies import get_boardgames_repository, get_user_libraries_repository
 from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
@@ -46,21 +46,29 @@ async def get_my_library(
         boardgame_filter.max_players = max_players
 
     games = await boardgames_repo.find_all(boardgame_filter, 500)
+    visibility = {g.boardgame_id: g.is_visible for g in library.games}
     return UserLibraryResponse(
-        games=[BoardGameResponse.model_validate(g) for g in games], total=len(games)
+        games=[
+            LibraryGameResponse(
+                **BoardGameResponse.model_validate(g).model_dump(),
+                is_visible=visibility.get(g.id, True),
+            )
+            for g in games
+        ],
+        total=len(games),
     )
 
 
 @library_router.post("/{game_id}")
 async def add_to_library(
-    game_id: str,
+    game_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
     ),
 ):
-    boardgame_id = uuid.UUID(game_id)
+    boardgame_id = game_id
     current_user_id = current_user.id
 
     game = await boardgames_repo.get_by_id(boardgame_id)
@@ -78,13 +86,13 @@ async def add_to_library(
 
 @library_router.delete("/{game_id}")
 async def remove_from_library(
-    game_id: str,
+    game_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
     ),
 ):
-    boardgame_id = uuid.UUID(game_id)
+    boardgame_id = game_id
     current_user_id = current_user.id
 
     await user_libraries_repo.remove_boardgame(current_user_id, boardgame_id)
@@ -94,15 +102,17 @@ async def remove_from_library(
 
 @library_router.patch("/{game_id}/visibility")
 async def toggle_visibility(
-    game_id: str,
+    game_id: uuid.UUID,
     visible: bool = Query(...),
     current_user: UserResponse = Depends(get_current_user),
     user_libraries_repo: UserLibrariesRepository = Depends(
         get_user_libraries_repository
     ),
 ):
-    boardgame_id = uuid.UUID(game_id)
-    current_user_id = uuid.UUID(game_id)
-    await user_libraries_repo.set_visibility(current_user_id, boardgame_id, visible)
+    # Previously used the game id as the user id: the library lookup never
+    # matched and the endpoint always failed with a 500.
+    updated = await user_libraries_repo.set_visibility(current_user.id, game_id, visible)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Game not in library")
 
     return {"message": "Visibility updated"}

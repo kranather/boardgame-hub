@@ -3,7 +3,7 @@ from enum import Enum
 from typing import List
 import uuid
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.helpers.helper_service import now_iso
 
@@ -42,7 +42,7 @@ class NewPlayGroupDb(BaseModel):
     name: str
     members: List[PlayGroupMemberDb] = []
     invitations: List[PlayGroupInvitationDb] = []
-    created_at: datetime = now_iso()
+    created_at: datetime = Field(default_factory=now_iso)
     created_by: uuid.UUID
 
 class UpdatePlayGroupDb(BaseModel):

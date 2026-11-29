@@ -169,8 +169,12 @@ export const SessionsCalendarView = ({
     return <EmptyState title={emptyTitle} description={emptyDescription} createHref={createHref} />;
   }
 
-  const calendarDefaultMonth = new Date();
   const daysWithSessions = Array.from(sessionCountByDay.keys()).map(t => new Date(t));
+  // Open on the month containing the first selectable day (earliest session);
+  // fall back to today when there are no dated sessions.
+  const calendarDefaultMonth = daysWithSessions.length > 0
+    ? daysWithSessions.reduce((min, d) => (d < min ? d : min), daysWithSessions[0])
+    : new Date();
 
   return (
     <div className="space-y-6">

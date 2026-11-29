@@ -1,0 +1,94 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import axios from 'axios';
+import { AuthProvider, useAuth } from './AuthContext';
+
+jest.mock('axios', () => ({ create: jest.fn(), get: jest.fn(), post: jest.fn() }));
+jest.mock('../helpers/googleAuth', () => ({ signOutGoogleNative: jest.fn() }));
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+describe('AuthContext.register', () => {
+  let container;
+  let root;
+  let auth;
+  let instance;
+
+  const Probe = () => {
+    auth = useAuth();
+    return null;
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    instance = {
+      // Not logged in: /auth/me fails on mount.
+      get: jest.fn().mockRejectedValue({ response: { status: 401 } }),
+      post: jest.fn().mockResolvedValue({
+        data: { message: 'Registration successful. Please check your email.' },
+      }),
+    };
+    axios.create.mockReset().mockReturnValue(instance);
+
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      );
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+  });
+
+  it('does not store a token or log the user in', async () => {
+    await act(async () => {
+      await auth.register('new@example.com', 'secret123', 'newbie');
+    });
+
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(auth.token).toBeNull();
+    expect(auth.user).toBeNull();
+  });
+
+  it('keeps API calls unauthenticated after a page reload', async () => {
+    await act(async () => {
+      await auth.register('new@example.com', 'secret123', 'newbie');
+    });
+
+    // Simulate a reload: a fresh provider reads the token from localStorage.
+    act(() => root.unmount());
+    axios.create.mockClear();
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      );
+    });
+
+    for (const [config] of axios.create.mock.calls) {
+      expect(config.headers).toEqual({});
+    }
+    expect(axios.create).toHaveBeenCalled();
+  });
+
+  it('sends only the fields the backend accepts and returns its message', async () => {
+    let result;
+    await act(async () => {
+      result = await auth.register('new@example.com', 'secret123', 'newbie');
+    });
+
+    expect(instance.post).toHaveBeenCalledWith('/auth/register', {
+      email: 'new@example.com',
+      password: 'secret123',
+      nickname: 'newbie',
+    });
+    expect(result).toEqual({ message: 'Registration successful. Please check your email.' });
+  });
+});

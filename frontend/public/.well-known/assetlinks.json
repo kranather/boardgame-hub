@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.boardgame.hub",
+      "sha256_cert_fingerprints": [
+        "16:2D:4A:90:6B:3A:3A:75:C8:26:FC:26:90:59:85:05:56:69:A2:B4:AF:5C:02:21:C8:CC:F4:C4:C4:90:EC:23"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.boardgame.hub.testing",
+      "sha256_cert_fingerprints": [
+        "BA:CE:8F:94:9E:5F:BB:7E:27:F9:5F:27:FA:D5:67:84:22:35:B5:3D:E4:4F:63:39:9A:AE:7F:D1:A3:EB:EA:72"
+      ]
+    }
+  }
+]

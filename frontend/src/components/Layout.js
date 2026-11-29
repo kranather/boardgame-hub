@@ -5,8 +5,10 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
-import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, X, ChevronDown } from 'lucide-react';
+import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { PRIVACY_POLICY_URL } from '../lib/legal';
+import { isPendingGroupInvite, notificationTargetPath } from '../lib/notifications';
 
 const ENV = process.env.REACT_APP_ENV?.toLowerCase();
 const ENV_CHIP_STYLES = {
@@ -74,16 +76,17 @@ export const Layout = ({ children }) => {
     }
   };
 
-  const handleSessionNotifClick = async (notif) => {
-    const sessionId = notif.data?.session_id;
-    if (!sessionId) return;
+  // Every notification except a pending group invite is read by clicking it;
+  // it then opens its session or group when it has one.
+  const handleNotifClick = async (notif) => {
     setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
     try {
       await api().patch(`/notifications/${notif.id}/read`);
     } catch (error) {
       console.error('Failed to mark notification as read');
     }
-    navigate(`/sessions/${sessionId}`);
+    const path = notificationTargetPath(notif);
+    if (path) navigate(path);
   };
 
   const navItems = [
@@ -212,7 +215,7 @@ export const Layout = ({ children }) => {
                       </p>
                     ) : (
                       notifications.slice(0, 10).map((notif) => {
-                        if (notif.notification_type === 'group_invite' && notif.data?.group_id) {
+                        if (isPendingGroupInvite(notif)) {
                           return (
                             <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3" onSelect={(e) => e.preventDefault()}>
                               <p className="font-medium text-sm">{notif.title}</p>
@@ -237,24 +240,13 @@ export const Layout = ({ children }) => {
                             </DropdownMenuItem>
                           );
                         }
-                        const isSessionNotif =
-                          (notif.notification_type === 'session_invite' ||
-                           notif.notification_type === 'session_cancelled') &&
-                          notif.data?.session_id;
-                        if (isSessionNotif) {
-                          return (
-                            <DropdownMenuItem
-                              key={notif.id}
-                              className="flex flex-col items-start p-3 cursor-pointer"
-                              onClick={() => handleSessionNotifClick(notif)}
-                            >
-                              <p className="font-medium text-sm">{notif.title}</p>
-                              <p className="text-xs text-muted-foreground">{notif.message}</p>
-                            </DropdownMenuItem>
-                          );
-                        }
                         return (
-                          <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3">
+                          <DropdownMenuItem
+                            key={notif.id}
+                            className="flex flex-col items-start p-3 cursor-pointer"
+                            onClick={() => handleNotifClick(notif)}
+                            data-testid={`notification-item-${notif.id}`}
+                          >
                             <p className="font-medium text-sm">{notif.title}</p>
                             <p className="text-xs text-muted-foreground">{notif.message}</p>
                           </DropdownMenuItem>
@@ -262,6 +254,10 @@ export const Layout = ({ children }) => {
                       })
                     )}
                   </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild className="cursor-pointer justify-center text-sm text-primary focus:text-primary">
+                    <Link to="/notifications" data-testid="view-all-notifications">View all notifications</Link>
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -333,7 +329,8 @@ export const Layout = ({ children }) => {
           </div>
           <EnvChip />
           <p className="text-xs text-muted-foreground">
-            © 2025 BoardGame Hub. All rights reserved.
+            © 2025 BoardGame Hub. All rights reserved. ·{' '}
+            <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">Privacy</a>
           </p>
         </div>
       </footer>

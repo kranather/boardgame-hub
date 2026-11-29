@@ -54,8 +54,32 @@ class UserBoardGameEntry(BaseModel):
     added_at: str
 
 
+class GameOwnerResponse(BaseModel):
+    user_id: uuid.UUID
+    nickname: str
+    preferred_color: str | None = None
+    is_me: bool
+
+
+class AvailableGameResponse(BoardGameResponse):
+    incompatible: bool  # min_players greater than the group size
+    is_best: bool  # BGG "best" player count matches the group size
+    owners: List[GameOwnerResponse]
+
+
+class AvailableGamesResponse(BaseModel):
+    group_size: int
+    games: List[AvailableGameResponse]
+
+
+class LibraryGameResponse(BoardGameResponse):
+    # False = hidden from the games offered when creating a session
+    # (see /gamesessions/available-games).
+    is_visible: bool = True
+
+
 class UserLibraryResponse(BaseModel):
-    games: List[BoardGameResponse]
+    games: List[LibraryGameResponse]
     total: int
 
 

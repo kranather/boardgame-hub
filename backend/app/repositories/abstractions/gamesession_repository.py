@@ -66,27 +66,29 @@ class GameSessionsRepository(ABC):
         pass
 
     @abstractmethod
-    async def remove_session_date_vote(
-        self, gamesession_id: uuid.UUID, user_id: uuid.UUID
-    ) -> None:
+    async def withdraw_participant(self, gamesession_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        """Mark `user_id` as declined and drop their date/game votes, in one
+        transaction. Returns False if the user is not a participant."""
         pass
 
     @abstractmethod
-    async def add_session_date_vote(
-        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID
+    async def replace_session_date_votes(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_ids: List[uuid.UUID]
     ) -> None:
-        pass
-    
-    @abstractmethod
-    async def remove_session_game_vote(
-        self, gamesession_id: uuid.UUID, user_id: uuid.UUID
-    ) -> None:
+        """Atomically replace every date-poll vote of `user_id` with one vote
+        per option in `option_ids` (an empty list clears the user's votes).
+        Callers validate the option ids."""
         pass
 
     @abstractmethod
-    async def add_session_game_vote(
-        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, option_id: uuid.UUID, expansion_ids: list = []
+    async def replace_session_game_votes(
+        self,
+        gamesession_id: uuid.UUID,
+        user_id: uuid.UUID,
+        votes: List[tuple[uuid.UUID, List[uuid.UUID]]],
     ) -> None:
+        """Atomically replace every game-poll vote of `user_id` with `votes`,
+        a list of (option_id, expansion_ids). Callers validate the ids."""
         pass
 
     @abstractmethod
@@ -111,4 +113,8 @@ class GameSessionsRepository(ABC):
     async def remove_game_poll_option(
         self, session_id: uuid.UUID, option_id: uuid.UUID
     ) -> None:
+        pass
+
+    @abstractmethod
+    async def delete_by_group(self, group_id: uuid.UUID) -> None:
         pass

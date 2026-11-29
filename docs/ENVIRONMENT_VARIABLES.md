@@ -1,249 +1,92 @@
-# Configurazione Variabili d'Ambiente
+# Variabili d'ambiente
 
-## Overview
+Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06). Se aggiungi una variabile, aggiorna questa pagina e il relativo `env.example`.
 
-L'applicazione BoardGame Hub utilizza variabili d'ambiente per la configurazione. Questo approccio permette di:
-- Separare la configurazione dal codice
-- Avere configurazioni diverse per sviluppo/produzione
-- Non esporre credenziali nel repository
+- **Backend:** letto da `backend/.env` (con `python-dotenv`) oppure dall'ambiente del processo; le variabili già presenti nell'ambiente **vincono** sul file. Modello: [`backend/env.example`](../backend/env.example) (da copiare in `backend/.env`).
+- **Frontend:** letto da Create React App **solo all'avvio/build** e incorporato nel bundle (quindi niente segreti). Modello: [`frontend/env.example`](../frontend/env.example) (in locale da copiare in `frontend/.env.development.local`).
+- I file `.env` veri non si committano (`.gitignore`); in testing li genera la pipeline Drone dai secret (`.drone.yml`).
 
----
+## Backend
 
-## Backend (.env)
+### Database
 
-File: `backend/.env`
+| Variabile | Obbligatoria | Default | Letta in | Note |
+|---|---|---|---|---|
+| `DATABASE_URL_APP` | **sì** | — (errore all'import) | `app/db.py` | URL usato dall'app a runtime. Formato `postgresql+asyncpg://utente:password@host:5432/db`. Caratteri speciali nella password vanno codificati (`@`→`%40`, `#`→`%23`, `:`→`%3A`, `/`→`%2F`, `%`→`%25`). Letta anche dalla migrazione `20260418_add_oauth_tokens_table` per dare i permessi su `oauth_tokens` al ruolo dell'app. |
+| `DATABASE_URL_MIGRATIONS` | sì, per `alembic` | — (errore) | `alembic/env.py` | URL con cui Alembic applica le migrazioni (stesso formato). Sui server è un ruolo diverso da quello dell'app; in locale può essere lo stesso URL. Non serve per avviare l'app. |
 
-```ini
-# ====================================
-# DATABASE
-# ====================================
+### Ambiente e sicurezza
 
-# URL di connessione MongoDB
-# Formato: mongodb://[username:password@]host[:port]
-MONGO_URL=mongodb://localhost:27017
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `ENVIRONMENT` | consigliata | nessuno (= non development) | Unico valore con effetti speciali: `development`. In development: la registrazione **non invia email** e segna l'account come già verificato; nessun vincolo di lunghezza/contenuto sulla password (altrimenti 12-60 caratteri, diversa da nickname ed email); `JWT_SECRET` facoltativo; cookie di auth senza `Domain`, `Secure=false`, `SameSite=lax`. Sui server: `testing`. |
+| `JWT_SECRET` | **sì** fuori da development | — | Firma dei JWT. Se vuoto o segnaposto (`...`, `changeme`, `secret`) e `ENVIRONMENT != development` il server **non parte** (`RuntimeError` da `check_required_settings`, chiamata in `server.py`); Alembic e gli script che importano solo i modelli non ne hanno bisogno. Generare con `openssl rand -hex 32`. In development, se manca, si usa un segreto locale fisso. |
+| `CORS_ORIGINS` | **sì** per il frontend | vuoto = nessuna origine | Elenco separato da virgole delle origini ammesse (con credenziali), es. `http://localhost:3000`. Niente `*`. Letta in `server.py`. |
+| `COOKIE_DOMAIN` | no | nessuno | Dominio del cookie di auth (login Google web), es. `.kranather.eu` quando frontend e API sono su sottodomini diversi. Ignorata in development. |
+| `TOKEN_ENCRYPTION_KEY` | sì, se si usa Google | vuoto | Chiave Fernet per cifrare i refresh token OAuth salvati. Se vuota, le operazioni che salvano/leggono token Google falliscono. Generare con `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. |
 
-# Nome del database
-DB_NAME=boardgame_hub
+### URL pubblici
 
-# ====================================
-# AUTENTICAZIONE
-# ====================================
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `APP_URL` | sì | nessuno | URL del frontend senza `/` finale (es. `http://localhost:3000`). Usato per i redirect (verifica email → `/auth`, login Google) e per i link alle sessioni nel calendario e nel feed ICS. |
+| `API_URL` | sì | nessuno | URL pubblico del backend senza `/api` (es. `http://localhost:8001`). Usato per il link di verifica nelle email. |
 
-# Chiave segreta per firmare i JWT token
-# IMPORTANTE: Genera una chiave sicura per produzione!
-# Esempio generazione: openssl rand -hex 32
-JWT_SECRET=your-super-secret-key-change-in-production
+### Email (Resend)
 
-# ====================================
-# CORS (Cross-Origin Resource Sharing)
-# ====================================
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `EMAIL_API_TOKEN` | sì, per inviare email | nessuno | API key di Resend. Se manca l'invio fallisce: la registrazione risponde comunque 200 (errore registrato nel log), il direct-invite ignora l'errore. In development la registrazione non invia nulla. |
+| `SENDER_EMAIL_FROM` | sì, per inviare email | nessuno | Mittente (dominio verificato su Resend). Se manca, ogni invio solleva un'eccezione. |
+| `TOKEN_EXPIRY_HOURS` | no | `24` | Validità in ore del link di verifica email. |
 
-# Origini permesse (comma-separated)
-# In sviluppo: http://localhost:3000
-# In produzione: https://your-domain.com
-CORS_ORIGINS=http://localhost:3000,https://your-domain.com
+### Integrazioni
 
-# ====================================
-# BOARDGAMEGEEK API (Required since October 2025)
-# ====================================
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `BGG_API_TOKEN` | sì, per BoardGameGeek | vuoto | Token della BGG XML API2. Senza token ricerca e import BGG rispondono con errore "token not configured" (vedi [`BGG_API_SETUP.md`](BGG_API_SETUP.md)). |
+| `GOOGLE_CLIENT_ID` | sì, per Google | vuoto | Client OAuth di Google (login web e mobile, Calendar). |
+| `GOOGLE_CLIENT_SECRET` | sì, per Google | vuoto | Secret dello stesso client. |
+| `GOOGLE_REDIRECT_URI` | sì, per Google | `http://localhost:8000/api/auth/google/callback` | Callback registrata in Google Cloud Console. Attenzione: il default usa la porta 8000, il backend gira sulla 8001 (pulizia prevista in F4-13). |
 
-# API Token for BoardGameGeek
-# Get your token from: BGG Profile → Edit Profile → API Access
-# Required for: searching games, importing from BGG
-BGG_API_TOKEN=your-bgg-api-token-here
+### Scheduler delle scadenze
 
-# ====================================
-# OPZIONALI
-# ====================================
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `DEADLINE_SCHEDULER_DISABLED` | no | attivo | `1` disattiva lo scheduler che chiude le sessioni scadute. **Mettere `1` quando un backend locale punta a un DB condiviso** (dev/test): altrimenti due scheduler lavorano sulle stesse sessioni. La chiusura avviene comunque alla lettura della sessione. |
+| `DEADLINE_SCHEDULER_INTERVAL_SECONDS` | no | `300` | Intervallo del tick; minimo 30, valori non numerici → 300. In testing: 600. |
 
-# Livello di logging (DEBUG, INFO, WARNING, ERROR)
-# LOG_LEVEL=INFO
+### Log
 
-# Ambiente (development, production)
-# ENVIRONMENT=production
-```
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `LOG_LEVEL` | no | `INFO` | Livello minimo dei log: `DEBUG`, `INFO`, `WARNING`, `ERROR`. Valori sconosciuti → `INFO`. `sqlalchemy` resta comunque a `WARNING`. |
+| `SEQ_URL` | no | vuoto = solo console | Server Seq, porta di ingestione: `http://192.168.1.169:5341`. Il backend aggiunge `/ingest/clef`. Dettagli in [`LOGGING.md`](LOGGING.md). |
+| `SEQ_API_KEY` | con `SEQ_URL` | vuoto | API key di Seq con il solo permesso `Ingest`. È un segreto: mai nei file committati; in testing è il segreto Drone `SEQ_API_KEY`. Se manca, Seq rifiuta gli eventi (errore su stderr, l'app continua). |
+| `SEQ_MIN_LEVEL` | no | `INFO` | Livello minimo degli eventi inviati a Seq (la console segue `LOG_LEVEL`). |
+| `APP_VERSION` | no | `dev` | Proprietà `Version` degli eventi. In testing la pipeline scrive il commit (`$DRONE_COMMIT_SHA`). |
 
----
+### Variabili presenti nel `.env` di Drone ma non lette dal codice
 
-## Frontend (.env)
+`LOGIN_REDIRECT_URL` (scritta in `.drone.yml`, mai letta). I `DB_*` di `.drone.yml` servono solo a comporre gli URL sopra.
 
-File: `frontend/.env`
+### Solo test
 
-```ini
-# ====================================
-# API BACKEND
-# ====================================
+| Variabile | Note |
+|---|---|
+| `TEST_DATABASE_URL` | Facoltativa: database PostgreSQL esistente per `pytest`, il cui nome **deve** finire in `_test` (le tabelle vengono svuotate a ogni test). Se manca, i test avviano un PostgreSQL incorporato (`pgserver`). `tests/conftest.py` imposta tutte le altre variabili e ignora `backend/.env`. In Drone punta al servizio `postgres-test`. |
 
-# URL del backend API
-# In sviluppo: http://localhost:8001
-# In produzione: https://api.your-domain.com o stesso dominio con /api
-REACT_APP_BACKEND_URL=http://localhost:8001
+## Frontend
 
-# ====================================
-# OPZIONALI
-# ====================================
+| Variabile | Obbligatoria | Default | Note |
+|---|---|---|---|
+| `REACT_APP_BACKEND_URL` | **sì** | — | URL del backend senza `/api` (es. `http://localhost:8001`). Se manca, tutte le chiamate vanno a `undefined/api/...` e falliscono. |
+| `REACT_APP_ENABLE_REGISTRATION` | no | chiusa | Solo `true` mostra il modulo di registrazione. Nota: il backend accetta `POST /api/auth/register` anche quando il modulo è nascosto (Q6). In testing: `false`. |
+| `REACT_APP_ENV` | no | nessuna | Etichetta d'ambiente mostrata nell'header (`development` = rossa, `testing` = gialla; altri valori: nessuna). |
+| `REACT_APP_IMPORT_POLL_INTERVAL_MS` | no | `5000` | Intervallo di polling dell'import BGG. In testing: `3000`. |
+| `REACT_APP_GOOGLE_CLIENT_ID_WEB` | solo Android | vuoto | Client ID web di Google per il Sign-In nativo; letto anche da `capacitor.config.js` durante `npx cap sync`. |
 
-# Titolo applicazione (opzionale)
-# REACT_APP_TITLE=BoardGame Hub
+Variabili di build (non dell'app):
 
-# Google Analytics ID (opzionale)
-# REACT_APP_GA_ID=UA-XXXXXXXXX-X
-```
-
----
-
-## Generazione Chiavi Sicure
-
-### JWT_SECRET
-
-**Linux/macOS:**
-```bash
-openssl rand -hex 32
-```
-
-**Windows PowerShell:**
-```powershell
-[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-```
-
-**Python:**
-```python
-import secrets
-print(secrets.token_hex(32))
-```
-
----
-
-## Configurazioni per Ambiente
-
-### Sviluppo Locale
-
-**backend/.env:**
-```ini
-MONGO_URL=mongodb://localhost:27017
-DB_NAME=boardgame_hub_dev
-JWT_SECRET=dev-secret-key-not-for-production
-CORS_ORIGINS=http://localhost:3000
-```
-
-**frontend/.env:**
-```ini
-REACT_APP_BACKEND_URL=http://localhost:8001
-```
-
-### Produzione
-
-**backend/.env:**
-```ini
-MONGO_URL=mongodb://mongo-user:strong-password@mongodb-server:27017
-DB_NAME=boardgame_hub_prod
-JWT_SECRET=a1b2c3d4e5f6...generato-con-openssl...
-CORS_ORIGINS=https://boardgamehub.com,https://www.boardgamehub.com
-```
-
-**frontend/.env:**
-```ini
-REACT_APP_BACKEND_URL=https://boardgamehub.com
-```
-
-### Docker Compose
-
-Nel file `docker-compose.yml` puoi usare un file `.env` nella stessa directory:
-
-**.env (root del progetto):**
-```ini
-JWT_SECRET=your-production-secret
-MONGO_URL=mongodb://mongodb:27017
-DB_NAME=boardgame_hub
-```
-
-**docker-compose.yml:**
-```yaml
-services:
-  backend:
-    environment:
-      - MONGO_URL=${MONGO_URL}
-      - DB_NAME=${DB_NAME}
-      - JWT_SECRET=${JWT_SECRET}
-```
-
----
-
-## MongoDB con Autenticazione
-
-Per ambienti di produzione, configura MongoDB con autenticazione:
-
-### 1. Crea Admin User
-
-```javascript
-// Connettiti a MongoDB
-use admin
-db.createUser({
-  user: "admin",
-  pwd: "strong-admin-password",
-  roles: ["root"]
-})
-```
-
-### 2. Crea Application User
-
-```javascript
-use boardgame_hub
-db.createUser({
-  user: "boardgame_app",
-  pwd: "strong-app-password",
-  roles: [{ role: "readWrite", db: "boardgame_hub" }]
-})
-```
-
-### 3. Aggiorna MONGO_URL
-
-```ini
-MONGO_URL=mongodb://boardgame_app:strong-app-password@localhost:27017/boardgame_hub?authSource=boardgame_hub
-```
-
----
-
-## Sicurezza
-
-### Checklist Produzione
-
-- [ ] `JWT_SECRET` generato con metodo crittografico sicuro (minimo 32 bytes)
-- [ ] MongoDB con autenticazione abilitata
-- [ ] `CORS_ORIGINS` limitato ai domini effettivi
-- [ ] File `.env` **NON** committato nel repository (aggiungi a `.gitignore`)
-- [ ] Permessi file `.env` ristretti (chmod 600 su Linux)
-- [ ] HTTPS abilitato in produzione
-
-### .gitignore
-
-Assicurati che `.gitignore` contenga:
-
-```
-# Environment files
-.env
-.env.local
-.env.production
-*.env
-
-# Non ignorare il file di esempio
-!.env.example
-```
-
-### File di Esempio
-
-Crea un file `.env.example` da committare come riferimento:
-
-```ini
-# Copia questo file in .env e configura i valori
-
-# Database
-MONGO_URL=mongodb://localhost:27017
-DB_NAME=boardgame_hub
-
-# Auth - GENERA UNA CHIAVE SICURA!
-JWT_SECRET=change-me-in-production
-
-# CORS
-CORS_ORIGINS=http://localhost:3000
-```
+- `CI`: Drone la imposta a `true` in ogni step. Con `CI=true` la build di Create React App tratta **ogni warning ESLint come errore** (eccetto quelli delle source map) e Jest gira una volta sola. Lo step `build-apk` la forza a `false`, insieme a `DISABLE_ESLINT_PLUGIN=true`, perché il codice è già controllato da `build-react`.
+- `ENABLE_HEALTH_CHECK`: plugin Emergent in `craco.config.js`, da rimuovere in F5-08.

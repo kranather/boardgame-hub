@@ -1,6 +1,9 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Toaster } from './components/ui/sonner';
+import { initializeNativeGoogleAuth } from './helpers/googleAuth';
+import { registerDeepLinkHandler } from './helpers/deepLinks';
 import { LandingPage } from './pages/LandingPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -11,6 +14,7 @@ import { GameSessionDetailPage } from './pages/GameSessionDetailPage';
 import { CreateSessionPage } from './pages/CreateSessionPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { NotificationsHistoryPage } from './pages/NotificationsHistoryPage';
 import { GoogleCallbackPage } from './pages/GoogleCallbackPage';
 import { Layout } from './components/Layout';
 import './App.css';
@@ -52,6 +56,12 @@ const PublicRoute = ({ children }) => {
 };
 
 function AppRoutes() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    return registerDeepLinkHandler(navigate);
+  }, [navigate]);
+
   return (
     <Routes>
       <Route path="/" element={<PublicRoute><LandingPage /></PublicRoute>} />
@@ -66,11 +76,20 @@ function AppRoutes() {
       <Route path="/sessions/:sessionId" element={<ProtectedRoute><Layout><GameSessionDetailPage /></Layout></ProtectedRoute>} />
       <Route path="/library" element={<ProtectedRoute><Layout><LibraryPage /></Layout></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute><Layout><SettingsPage /></Layout></ProtectedRoute>} />
+      <Route path="/notifications" element={<ProtectedRoute><Layout><NotificationsHistoryPage /></Layout></ProtectedRoute>} />
     </Routes>
   );
 }
 
 function App() {
+  useEffect(() => {
+    // No-op on the web; on Android initializes the native Google Sign-In plugin.
+    initializeNativeGoogleAuth().catch((err) => {
+      // eslint-disable-next-line no-console
+      console.error('[GoogleAuth] init failed:', err);
+    });
+  }, []);
+
   return (
     <AuthProvider>
       <BrowserRouter>

@@ -20,16 +20,22 @@ most calendar apps handle the redirect transparently.
 """
 
 from datetime import datetime, timedelta, timezone
+import logging
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
+from app.config import APP_URL
 from app.dependencies import (
     get_boardgames_repository,
     get_gamesessions_repository,
     get_playgroups_repository,
     get_user_repository,
 )
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
+from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
+from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.game_session_repo import (
     GameSessionFilter,
     GameSessionParticipantState,
@@ -37,6 +43,8 @@ from app.repositories.models.game_session_repo import (
 )
 
 calendar_router = APIRouter(prefix="/calendars", tags=["calendars"])
+
+logger = logging.getLogger(__name__)
 
 _PRODID = "-//BoardGameHub//Board Game Session Calendar//EN"
 _CAL_NAME = "BoardGameHub — Sessions"
@@ -89,6 +97,7 @@ def _build_vevent(
     dtend: datetime,
     description: str = "",
     location: str = "",
+    url: str = "",
     dtstamp: datetime | None = None,
 ) -> str:
     dtstamp = dtstamp or _utc_now()
@@ -105,6 +114,9 @@ def _build_vevent(
         lines.append(_fold(f"DESCRIPTION:{_escape(description)}"))
     if location:
         lines.append(_fold(f"LOCATION:{_escape(location)}"))
+    if url:
+        # RFC 5545 URL property — NOT escaped (it's a URI type, not TEXT)
+        lines.append(_fold(f"URL:{url}"))
     lines.append("END:VEVENT")
     return "\r\n".join(lines)
 
@@ -112,15 +124,14 @@ def _build_vevent(
 @calendar_router.get("/feed.ics")
 async def get_user_calendar(
     token: str = Query(..., description="User calendar token"),
+    users_repo: UserRepository = Depends(get_user_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
 ):
-    users_repo = get_user_repository()
     user = await users_repo.get_by_calendar_token(token)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid calendar token")
-
-    playgroups_repo = get_playgroups_repository()
-    gamesessions_repo = get_gamesessions_repository()
-    boardgames_repo = get_boardgames_repository()
 
     groups = await playgroups_repo.get_user_playgroups(user.id, limit=_MAX_GROUPS)
 
@@ -185,6 +196,10 @@ async def get_user_calendar(
                         game = await boardgames_repo.get_by_id(game_id)
                         game_name = game.canonical_name if game else None
                     except Exception:
+                        # the event is still listed, without the game name
+                        logger.exception(
+                            "ICS feed: game %(BoardgameId)s not loaded", {"BoardgameId": str(game_id)}
+                        )
                         game_name = None
                     game_name_cache[game_id] = game_name
 
@@ -194,12 +209,16 @@ async def get_user_calendar(
             elif s.status not in (GameSessionState.CLOSED,):
                 summary_text += " — Game Session (TBD)"
 
+            session_url = f"{APP_URL}/sessions/{s.id}" if APP_URL else ""
+
             description_parts = [f"Group: {group.name}"]
             if game_name:
                 description_parts.append(f"Game: {game_name}")
             description_parts.append(f"Status: {s.status.value.capitalize()}")
             accepted = [p for p in s.participants if p.status == GameSessionParticipantState.ACCEPTED]
             description_parts.append(f"Players: {len(accepted)}")
+            if session_url:
+                description_parts.append(f"Open in BoardGameHub: {session_url}")
             description_text = "\n".join(description_parts)
 
             dtend = event_dt + timedelta(hours=3)
@@ -212,6 +231,7 @@ async def get_user_calendar(
                 dtstart=event_dt,
                 dtend=dtend,
                 description=description_text,
+                url=session_url,
                 dtstamp=dtstamp,
             ))
 

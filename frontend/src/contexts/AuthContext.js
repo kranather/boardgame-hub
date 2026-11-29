@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { signOutGoogleNative } from '../helpers/googleAuth';
 
 const API_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -67,18 +68,35 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   };
 
-  const register = async (email, password, nickname, displayName) => {
-    const response = await api().post('/auth/register', {
-      email,
-      password,
-      nickname,
-      display_name: displayName || nickname,
+  // Used by the native Android flow (Capacitor Google Sign-In). The native
+  // plugin returned an id_token (identity) and optionally a serverAuthCode
+  // (that the backend will exchange for a refresh_token to enable Google
+  // Calendar offline access). We post both to the backend which verifies the
+  // id_token, optionally swaps the code, and returns a bearer token in the
+  // response body (same pattern as email/password login). No cookie involved.
+  const loginViaGoogleMobile = async ({ idToken, serverAuthCode }) => {
+    const response = await axios.post(`${API_URL}/auth/google/mobile`, {
+      id_token: idToken,
+      server_auth_code: serverAuthCode || null,
     });
     const { access_token, user: userData } = response.data;
     localStorage.setItem('token', access_token);
     setToken(access_token);
     setUser(userData);
     return userData;
+  };
+
+  // Registration does not log the user in: the backend only answers
+  // {message} and the account must be verified via email first. Token and
+  // user state are left untouched (writing `undefined` here used to store the
+  // string "undefined" as token and send "Bearer undefined" on every call).
+  const register = async (email, password, nickname) => {
+    const response = await api().post('/auth/register', {
+      email,
+      password,
+      nickname,
+    });
+    return response.data;
   };
 
   const logout = async () => {
@@ -92,6 +110,11 @@ export const AuthProvider = ({ children }) => {
     } catch (_) {
       // ignore
     }
+    // On Android, also revoke the cached Google Sign-In session so that the
+    // next "Continue with Google" tap shows the account chooser again
+    // instead of silently signing in with the previously chosen account.
+    // No-op on the web (the helper checks Capacitor.isNativePlatform()).
+    await signOutGoogleNative();
   };
 
   const updateUser = (userData) => {
@@ -99,7 +122,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, register, logout, updateUser, api }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, logout, updateUser, api }}>
       {children}
     </AuthContext.Provider>
   );

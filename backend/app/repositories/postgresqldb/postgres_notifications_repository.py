@@ -2,15 +2,18 @@ import logging
 import uuid
 from typing import List
 
-from sqlalchemy import select, update
+from sqlalchemy import cast, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 
-from app.db import get_db_session
+from app.repositories.postgresqldb.base import PostgresRepository
 from app.orm_models.notification import NotificationTable
 from app.repositories.abstractions.notifications_repository import NotificationsRepository
 from app.repositories.models.notification_repo import (
+    InviteResponse,
     NewNotificationDb,
     NotificationDb,
     NotificationFilter,
+    NotificationType,
 )
 
 logger = logging.getLogger(__name__)
@@ -21,10 +24,47 @@ def _orm_to_pydantic(row: NotificationTable) -> NotificationDb:
     return NotificationDb.model_validate(row, from_attributes=True)
 
 
-class PostgresNotificationsRepository(NotificationsRepository):
+class PostgresNotificationsRepository(PostgresRepository, NotificationsRepository):
+
+    async def get_by_id(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID
+    ) -> NotificationDb | None:
+        async with self._db() as session:
+            result = await session.execute(
+                select(NotificationTable)
+                .where(NotificationTable.id == notification_id)
+                .where(NotificationTable.user_id == user_id)
+            )
+            row = result.scalar_one_or_none()
+        return _orm_to_pydantic(row) if row else None
+
+    async def record_invite_response(
+        self, notification_id: uuid.UUID, user_id: uuid.UUID, response: InviteResponse
+    ) -> bool:
+        # Single conditional UPDATE: the "not yet answered" check and the write
+        # happen atomically, so a double submit cannot consume an invite twice.
+        current_data = func.coalesce(NotificationTable.data, cast({}, JSONB))
+        async with self._db() as session:
+            result = await session.execute(
+                update(NotificationTable)
+                .where(NotificationTable.id == notification_id)
+                .where(NotificationTable.user_id == user_id)
+                .where(NotificationTable.notification_type == NotificationType.GROUP_INVITE)
+                # ->> returns NULL both when the key is missing (older rows)
+                # and when it is JSON null (rows serialized with the field).
+                .where(current_data["invite_response"].astext.is_(None))
+                .values(
+                    read=True,
+                    data=current_data.op("||")(
+                        func.jsonb_build_object("invite_response", response)
+                    ),
+                )
+                .returning(NotificationTable.id)
+            )
+            return result.scalar_one_or_none() is not None
 
     async def find_all(self, filter: NotificationFilter, limit: int) -> List[NotificationDb]:
-        async with get_db_session() as session:
+        async with self._db() as session:
             query = (
                 select(NotificationTable)
                 .where(NotificationTable.user_id == filter.user_id)
@@ -41,19 +81,22 @@ class PostgresNotificationsRepository(NotificationsRepository):
         self,
         notification_id: uuid.UUID,
         current_user_id: uuid.UUID,
-    ) -> None:
-        # Single targeted UPDATE — no need to fetch the row first
-        async with get_db_session() as session:
-            await session.execute(
+    ) -> bool:
+        # Single targeted UPDATE — no need to fetch the row first. RETURNING
+        # tells us whether a row owned by the user matched.
+        async with self._db() as session:
+            result = await session.execute(
                 update(NotificationTable)
                 .where(NotificationTable.id == notification_id)
                 .where(NotificationTable.user_id == current_user_id)
                 .values(read=True)
+                .returning(NotificationTable.id)
             )
+            return result.scalar_one_or_none() is not None
 
     async def mark_all_notification_read(self, current_user_id: uuid.UUID) -> None:
         # Bulk UPDATE — mirrors Mongo's update_many
-        async with get_db_session() as session:
+        async with self._db() as session:
             await session.execute(
                 update(NotificationTable)
                 .where(NotificationTable.user_id == current_user_id)
@@ -62,7 +105,7 @@ class PostgresNotificationsRepository(NotificationsRepository):
             )
 
     async def create_new_notification(self, notification: NewNotificationDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = NotificationTable(
                 id=notification.id,
                 user_id=notification.user_id,

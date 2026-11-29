@@ -13,4 +13,13 @@ ext {
     androidxJunitVersion = '1.3.0'
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '14.0.1'
+
+    // Android App Links hosts. Used by app/build.gradle to wire the
+    // intent-filter <data android:host="..."/> in AndroidManifest.xml.
+    // Edit these when domains change. CI can override per-build via the
+    // ANDROID_APPLINKS_HOST env var.
+    // NOTE: testing currently shares the production domain — split when
+    // a dedicated testing domain is provisioned.
+    applinksHostProduction = 'boardgamehub.kranather.eu'
+    applinksHostTesting    = 'boardgamehub.kranather.eu'
 }

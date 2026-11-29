@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta, timezone
+import logging
 import secrets
+import time
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from app.config import COOKIE_DOMAIN
 from app.helpers.helper_user_service import AUTH_COOKIE_NAME
 from app.dependencies import (
@@ -10,7 +13,7 @@ from app.dependencies import (
     get_user_libraries_repository,
     get_user_repository,
 )
-from app.models.auth import BaseResponse, TokenResponse, UserLogin
+from app.models.auth import BaseResponse, ResendVerificationRequest, TokenResponse, UserLogin
 from app.models.user import UserCreate, UserResponse
 from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
@@ -19,12 +22,13 @@ from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_libraries_repo import UserLibraryDb
 from app.repositories.models.user_repo import NewUserDb, NotificationSettingsSchemaDb
 from app.helpers.helper_service import (
+    NICKNAME_RULES,
+    is_valid_nickname,
     create_token,
     generate_uuid,
     hash_password,
     now_iso,
     verify_password,
-    is_password_pwned,
 )
 from app.helpers.helper_user_service import get_current_user
 from app.services.email_services import EmailService
@@ -36,8 +40,52 @@ from app.repositories.abstractions.email_verification_repository import (
 
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 VERIFY_PATH = "/api/auth/verify-email"
 REDIRECT_URL = f"{APP_URL}/auth"
+
+# Minimum delay between two verification emails to the same address.
+# In-process only (single worker); a shared rate limiter is planned in F4-11.
+RESEND_COOLDOWN_SECONDS = 60
+_last_verification_sent: dict[str, float] = {}
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
+RESEND_GENERIC_MESSAGE = (
+    "If an account with this email exists and is not verified yet, "
+    "a new verification email has been sent."
+)
+
+
+async def _send_verification_email(
+    email: str,
+    nickname: str,
+    verification_repo: EmailVerificationRepository,
+    email_service: EmailService,
+) -> bool:
+    """Create a fresh one-time token (replacing any previous one for this
+    email) and send the welcome/verification email.
+
+    Returns False if sending failed. A failure is logged and never raised:
+    the account exists anyway and the user can ask for a new email via
+    POST /auth/resend-verification.
+    """
+    token = secrets.token_urlsafe(32)  # 43-char URL-safe string
+    expires_at = (
+        datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
+    ).isoformat()
+    await verification_repo.save_token(
+        EmailVerificationTokenDb(token=token, email=email, expires_at=expires_at)
+    )
+    _last_verification_sent[email] = time.monotonic()
+    try:
+        email_service.send_welcome_email(
+            to=email,
+            nickname=nickname,
+            verification_url=f"{API_URL}{VERIFY_PATH}?token={token}",
+        )
+        return True
+    except Exception:
+        logger.exception("Failed to send verification email", extra={"EmailType": "welcome"})
+        return False
 
 @auth_router.post("/register", response_model=BaseResponse)
 async def register(
@@ -54,7 +102,19 @@ async def register(
     # Check if email already exists
     existing = await users_repo.get_by_email(user_email=user_data.email)
     if existing:
+        if not existing.is_email_verified:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Email already registered but not verified yet. "
+                    "Request a new verification email."
+                ),
+            )
         raise HTTPException(status_code=400, detail="Email already registered")
+
+    user_data.nickname = user_data.nickname.strip()
+    if not is_valid_nickname(user_data.nickname):
+        raise HTTPException(status_code=400, detail=NICKNAME_RULES)
 
     # Check if nickname already exists
     existing_nickname = await users_repo.get_by_nickname(user_data.nickname)
@@ -69,14 +129,8 @@ async def register(
             raise HTTPException(status_code=400, detail="Password must be at least 12 characters long")
         if len(password) > 60:
             raise HTTPException(status_code=400, detail="Password must not exceed 60 characters")
-        if (password == user_data.nickname or password == user_data.email):
+        if (password.lower() == user_data.nickname.lower() or password.lower() == user_data.email.lower()):
             raise HTTPException(status_code=400, detail="Password must be different from other input data")
-        #todo: enable if check to password pwned is needed
-        # if await is_password_pwned(password):
-        #     raise HTTPException(
-        #         status_code=400,
-        #         detail="This password has appeared in a data breach. Please choose a different one.",
-        #     )
 
     # Create the new user
     user_id = generate_uuid()
@@ -114,28 +168,44 @@ async def register(
     if (ENVIRONMENT == "development"):
         return BaseResponse(message="User Created")
     
-    # 3. Generate a cryptographically secure one-time-use token
-    token = secrets.token_urlsafe(32)  # 43-char URL-safe string
-
-    # 4. Persist the token with an expiry date
-    expires_at = (
-        datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
-    ).isoformat()
-    token_record = EmailVerificationTokenDb(
-        token=token,
-        email=created_user.email,
-        expires_at=expires_at,
-    )
-    await verification_repo.save_token(token_record)
-
-    verification_url = f"{API_URL}{VERIFY_PATH}?token={token}"
-    email_service.send_welcome_email(
-        to=created_user.email,
-        nickname=created_user.nickname,
-        verification_url=verification_url,
+    await _send_verification_email(
+        created_user.email, created_user.nickname, verification_repo, email_service
     )
 
     return BaseResponse(message="User Created")
+
+@auth_router.post("/resend-verification", response_model=BaseResponse)
+async def resend_verification(
+    body: ResendVerificationRequest,
+    users_repo: UserRepository = Depends(get_user_repository),
+    email_service: EmailService = Depends(get_email_services),
+    verification_repo: EmailVerificationRepository = Depends(
+        get_email_verification_repository
+    ),
+):
+    """Send a new verification email (the previous link stops working).
+
+    The response is always the same, whether the account exists, is already
+    verified or is rate-limited, so the endpoint cannot be used to discover
+    which emails are registered.
+    """
+    user = await users_repo.get_by_email(body.email)
+    if user and not user.is_email_verified:
+        last_sent = _last_verification_sent.get(user.email)
+        if last_sent is None or time.monotonic() - last_sent >= RESEND_COOLDOWN_SECONDS:
+            await _send_verification_email(
+                user.email, user.nickname, verification_repo, email_service
+            )
+    return BaseResponse(message=RESEND_GENERIC_MESSAGE)
+
+
+def _log_failed_login(reason: str, user_id: uuid.UUID | None) -> None:
+    logger.warning(
+        "Login failed: %(Reason)s",
+        {"Reason": reason},
+        extra={"TargetUserId": str(user_id)} if user_id else None,
+    )
+
 
 @auth_router.post("/login", response_model=TokenResponse)
 async def login(
@@ -148,11 +218,26 @@ async def login(
     else:
         user_dto = await users_repo.get_by_nickname(identifier)
 
-    if not user_dto or not user_dto.is_email_verified:
-        raise HTTPException(status_code=401, detail="User not valid")
-
-    if not verify_password(credentials.password, user_dto.password_hash):
+    # Same answer and (roughly) the same time for "unknown user" and "wrong
+    # password": checking against a dummy hash keeps bcrypt's cost on both
+    # paths, so responses do not reveal which accounts exist.
+    password_hash = user_dto.password_hash if user_dto else _DUMMY_PASSWORD_HASH
+    password_ok = verify_password(credentials.password, password_hash)
+    if not user_dto or not password_ok:
+        # never the identifier typed in: it may be an email (docs/LOGGING.md)
+        if user_dto:
+            _log_failed_login("wrong password", user_dto.id)
+        else:
+            _log_failed_login("unknown user", None)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    # Only revealed to someone who knows the password.
+    if not user_dto.is_email_verified:
+        _log_failed_login("email not verified", user_dto.id)
+        raise HTTPException(
+            status_code=403,
+            detail="Email not verified. Check your inbox or request a new verification email.",
+        )
 
     token = create_token(user_dto.id, user_dto.email)
 
@@ -201,11 +286,15 @@ async def verify_email(
     # 2. Check expiry
     expires_at = datetime.fromisoformat(token_record.expires_at)
     if datetime.now(timezone.utc) > expires_at:
-        # Clean up the stale token before rejecting
+        # Clean up the stale token before rejecting. Returned, not raised:
+        # an exception would roll the deletion back with the rest of the
+        # request's unit of work (F4-01).
         await verification_repo.delete_token(token)
-        raise HTTPException(
+        return JSONResponse(
             status_code=410,
-            detail="Verification link has expired. Please register again or request a new link.",
+            content={
+                "detail": "Verification link has expired. Please register again or request a new link."
+            },
         )
 
     # 3. Mark the user as verified

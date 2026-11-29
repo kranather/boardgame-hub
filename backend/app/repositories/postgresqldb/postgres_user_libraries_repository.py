@@ -4,11 +4,11 @@ from typing import List
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.db import get_db_session
+from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.helper_service import now_iso_str
 from app.orm_models.user_library import UserLibraryTable
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
-from app.repositories.models.user_libraries_repo import UserLibraryDb, UserLibraryGameDb
+from app.repositories.models.user_libraries_repo import UserLibraryDb
 
 
 def _orm_to_pydantic(row: UserLibraryTable) -> UserLibraryDb:
@@ -16,21 +16,21 @@ def _orm_to_pydantic(row: UserLibraryTable) -> UserLibraryDb:
     return UserLibraryDb.model_validate(row, from_attributes=True)
 
 
-class PostgresUserLibrariesRepository(UserLibrariesRepository):
+class PostgresUserLibrariesRepository(PostgresRepository, UserLibrariesRepository):
 
     # ------------------------------------------------------------------
     # Read
     # ------------------------------------------------------------------
 
     async def get_by_user_id(self, user_id: uuid.UUID) -> UserLibraryDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(UserLibraryTable, user_id)
         return _orm_to_pydantic(row) if row else None
 
     async def get_by_user_ids(
         self, user_ids: list[uuid.UUID], limit: int = 100
     ) -> List[UserLibraryDb]:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(UserLibraryTable)
                 .where(UserLibraryTable.user_id.in_(user_ids))
@@ -44,7 +44,7 @@ class PostgresUserLibrariesRepository(UserLibrariesRepository):
     # ------------------------------------------------------------------
 
     async def create(self, user_library: UserLibraryDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = UserLibraryTable(
                 user_id=user_library.user_id,
                 games=[g.model_dump(mode="json") for g in user_library.games],
@@ -64,7 +64,7 @@ class PostgresUserLibrariesRepository(UserLibrariesRepository):
         preventing a check-then-act race condition when two concurrent imports try to add
         the same game to the same user's library.
         """
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(UserLibraryTable, user_id)
 
             if not row:
@@ -88,7 +88,7 @@ class PostgresUserLibrariesRepository(UserLibrariesRepository):
     async def remove_boardgame(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(UserLibraryTable, user_id)
             if not row:
                 return
@@ -99,16 +99,19 @@ class PostgresUserLibrariesRepository(UserLibrariesRepository):
 
     async def set_visibility(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
-    ) -> None:
-        async with get_db_session() as session:
-            row = await session.get(UserLibraryTable, user_id)
+    ) -> bool:
+        async with self._db() as session:
+            row = await session.get(
+                UserLibraryTable, user_id, with_for_update=True, populate_existing=True
+            )
             if not row:
-                raise ValueError(f"Library for user {user_id} not found.")
+                return False
 
             boardgame_id_str = str(boardgame_id)
             for game in row.games:
                 if game["boardgame_id"] == boardgame_id_str:
                     game["is_visible"] = is_visible
-                    break
+                    flag_modified(row, "games")
+                    return True
 
-            flag_modified(row, "games")
+            return False

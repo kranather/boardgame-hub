@@ -2,9 +2,9 @@ import uuid
 from datetime import datetime
 from typing import List
 
-from sqlalchemy import select
+from sqlalchemy import delete as sa_delete, select
 
-from app.db import get_db_session
+from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.helper_service import now_iso, now_iso_str
 from app.orm_models.game_session import GameSessionTable
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
@@ -25,27 +25,40 @@ def _orm_to_pydantic(row: GameSessionTable) -> GameSessionDb:
     return GameSessionDb.model_validate(row, from_attributes=True)
 
 
-async def _get_or_404(session, gamesession_id: uuid.UUID) -> GameSessionTable:
-    """Fetch a session row by id, raising ValueError if not found."""
-    row = await session.get(GameSessionTable, gamesession_id)
+async def _get_or_404(
+    session, gamesession_id: uuid.UUID, for_update: bool = False
+) -> GameSessionTable:
+    """Fetch a session row by id, raising ValueError if not found.
+
+    With `for_update=True` the row is locked (SELECT ... FOR UPDATE) until the
+    surrounding transaction ends. ``populate_existing`` reloads the row even
+    if this session already holds it (request unit of work, F4-01): otherwise
+    the lock would be taken on fresh data but the changes applied to the
+    stale copy read earlier in the request."""
+    row = await session.get(
+        GameSessionTable,
+        gamesession_id,
+        with_for_update=for_update,
+        populate_existing=for_update,
+    )
     if not row:
         raise ValueError(f"GameSession {gamesession_id} not found.")
     return row
 
 
-class PostgresGameSessionsRepository(GameSessionsRepository):
+class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository):
 
     # ------------------------------------------------------------------
     # Read
     # ------------------------------------------------------------------
 
     async def get_by_id(self, gamesession_id: uuid.UUID) -> GameSessionDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(GameSessionTable, gamesession_id)
         return _orm_to_pydantic(row) if row else None
 
     async def get_all(self, limit: int = 1000) -> List[GameSessionDb]:
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(
                 select(GameSessionTable)
                 .order_by(GameSessionTable.created_at.desc())
@@ -82,7 +95,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
 
         query = query.limit(limit)
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(query)
             rows = result.scalars().all()
 
@@ -99,7 +112,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
             .order_by(GameSessionTable.deadline.asc())
             .limit(limit)
         )
-        async with get_db_session() as session:
+        async with self._db() as session:
             result = await session.execute(query)
             rows = result.scalars().all()
         return [_orm_to_pydantic(row) for row in rows]
@@ -108,8 +121,14 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
     # Write
     # ------------------------------------------------------------------
 
+    async def delete_by_group(self, group_id: uuid.UUID) -> None:
+        async with self._db() as session:
+            await session.execute(
+                sa_delete(GameSessionTable).where(GameSessionTable.play_group_id == group_id)
+            )
+
     async def create(self, gamesession: GameSessionCreateDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = GameSessionTable(
                 id=gamesession.id,
                 play_group_id=gamesession.play_group_id,
@@ -141,26 +160,26 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
             session.add(row)
 
     async def update(self, gamesession_id: uuid.UUID, update_data: GameSessionUpdateDb) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, gamesession_id)
             data = update_data.model_dump(mode="json", exclude_unset=True)
             for field, value in data.items():
                 setattr(row, field, value)
 
     async def cancel_session(self, gamesession_id: uuid.UUID) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, gamesession_id)
             row.status = GameSessionState.CANCELLED
 
     async def move_to_tie_break(self, gamesession_id: uuid.UUID) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, gamesession_id)
             row.status = GameSessionState.TIE_BREAK
 
     async def auto_decline_pending(self, gamesession_id: uuid.UUID) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, gamesession_id)
             changed = False
             for participant in row.participants:
@@ -171,6 +190,29 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
             if changed:
                 flag_modified(row, "participants")
 
+    async def withdraw_participant(self, gamesession_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+        from sqlalchemy.orm.attributes import flag_modified
+
+        async with self._db() as session:
+            row = await _get_or_404(session, gamesession_id, for_update=True)
+            user_id_str = str(user_id)
+
+            participant = next(
+                (p for p in row.participants if p["user_id"] == user_id_str), None
+            )
+            if participant is None:
+                return False
+            participant["status"] = GameSessionParticipantState.DECLINED.value
+            participant["responded_at"] = now_iso_str()
+            flag_modified(row, "participants")
+
+            for column in ("date_poll", "game_poll"):
+                poll = getattr(row, column)
+                if poll and any(v["user_id"] == user_id_str for v in poll["votes"]):
+                    poll["votes"] = [v for v in poll["votes"] if v["user_id"] != user_id_str]
+                    flag_modified(row, column)
+            return True
+
     async def close_session(
         self,
         gamesession_id: uuid.UUID,
@@ -178,7 +220,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
         final_boardgame_id: uuid.UUID,
         summary: str | None = None,
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, gamesession_id)
             row.status = GameSessionState.CLOSED
             row.final_date = final_date
@@ -202,7 +244,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, session_id)
 
             # Mutate the participant entry inside the JSONB list
@@ -222,90 +264,59 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
             # lists/dicts — flag_modified tells it to include this column in the UPDATE
             flag_modified(row, "participants")
 
-    async def add_session_date_vote(
+    async def replace_session_date_votes(
         self,
         gamesession_id: uuid.UUID,
         user_id: uuid.UUID,
-        option_id: uuid.UUID,
+        option_ids: List[uuid.UUID],
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
-
-            if not row.date_poll:
-                raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
-
-            row.date_poll["votes"].append({
-                "user_id": str(user_id),
-                "option_id": str(option_id),
-                "voted_at": now_iso_str(),
-            })
-
-            flag_modified(row, "date_poll")
-
-    async def remove_session_date_vote(
-        self,
-        gamesession_id: uuid.UUID,
-        user_id: uuid.UUID,
-    ) -> None:
-        from sqlalchemy.orm.attributes import flag_modified
-
-        async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
+        async with self._db() as session:
+            # Row lock: concurrent votes on the same session are serialised,
+            # so no vote is lost by the JSONB read-modify-write.
+            row = await _get_or_404(session, gamesession_id, for_update=True)
 
             if not row.date_poll:
                 raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
 
             user_id_str = str(user_id)
+            voted_at = now_iso_str()
             row.date_poll["votes"] = [
-                v for v in row.date_poll["votes"]
-                if v["user_id"] != user_id_str
+                v for v in row.date_poll["votes"] if v["user_id"] != user_id_str
+            ] + [
+                {"user_id": user_id_str, "option_id": str(option_id), "voted_at": voted_at}
+                for option_id in option_ids
             ]
 
             flag_modified(row, "date_poll")
-            
-    async def add_session_game_vote(
+
+    async def replace_session_game_votes(
         self,
         gamesession_id: uuid.UUID,
         user_id: uuid.UUID,
-        option_id: uuid.UUID,
-        expansion_ids: list = [],
+        votes: List[tuple[uuid.UUID, List[uuid.UUID]]],
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
+        async with self._db() as session:
+            row = await _get_or_404(session, gamesession_id, for_update=True)
 
             if not row.game_poll:
-                raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
-
-            row.game_poll["votes"].append({
-                "user_id": str(user_id),
-                "option_id": str(option_id),
-                "expansion_ids": [str(eid) for eid in expansion_ids],
-                "voted_at": now_iso_str(),
-            })
-
-            flag_modified(row, "game_poll")
-
-    async def remove_session_game_vote(
-        self,
-        gamesession_id: uuid.UUID,
-        user_id: uuid.UUID,
-    ) -> None:
-        from sqlalchemy.orm.attributes import flag_modified
-
-        async with get_db_session() as session:
-            row = await _get_or_404(session, gamesession_id)
-
-            if not row.game_poll:
-                raise ValueError(f"GameSession {gamesession_id} has no active date poll.")
+                raise ValueError(f"GameSession {gamesession_id} has no active game poll.")
 
             user_id_str = str(user_id)
+            voted_at = now_iso_str()
             row.game_poll["votes"] = [
-                v for v in row.game_poll["votes"]
-                if v["user_id"] != user_id_str
+                v for v in row.game_poll["votes"] if v["user_id"] != user_id_str
+            ] + [
+                {
+                    "user_id": user_id_str,
+                    "option_id": str(option_id),
+                    "expansion_ids": [str(eid) for eid in expansion_ids],
+                    "voted_at": voted_at,
+                }
+                for option_id, expansion_ids in votes
             ]
 
             flag_modified(row, "game_poll")
@@ -315,7 +326,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, session_id)
             if not row.date_poll:
                 raise ValueError(f"GameSession {session_id} has no date poll.")
@@ -327,7 +338,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, session_id)
             if not row.date_poll:
                 raise ValueError(f"GameSession {session_id} has no date poll.")
@@ -345,7 +356,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, session_id)
             if not row.game_poll:
                 raise ValueError(f"GameSession {session_id} has no game poll.")
@@ -357,7 +368,7 @@ class PostgresGameSessionsRepository(GameSessionsRepository):
     ) -> None:
         from sqlalchemy.orm.attributes import flag_modified
 
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await _get_or_404(session, session_id)
             if not row.game_poll:
                 raise ValueError(f"GameSession {session_id} has no game poll.")

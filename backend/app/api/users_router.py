@@ -2,11 +2,18 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from app.models.user import UserResponse, UserUpdateRequest
+from app.models.user import PublicUserResponse, UserResponse, UserUpdateRequest
 
-from app.dependencies import get_oauth_token_repository, get_user_repository
+from app.dependencies import (
+    get_oauth_token_repository,
+    get_playgroups_repository,
+    get_user_repository,
+    standalone_oauth_token_repository,
+    standalone_user_repository,
+)
 from app.helpers import google_calendar_service
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
+from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_repo import UserUpdateDb
 from app.helpers.helper_user_service import get_current_user
@@ -20,7 +27,6 @@ async def update_user(
     background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user),
     users_repo: UserRepository = Depends(get_user_repository),
-    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
 ):
 
     current_user_id = current_user.id
@@ -30,7 +36,7 @@ async def update_user(
         await users_repo.update(user_id=current_user_id, update_data=user_update_db)
 
     updated_user = await users_repo.get_by_id(current_user_id)
-    if updated_user == None:
+    if updated_user is None:
         raise HTTPException(404, "User not found")
 
     # Side-effect: propagate a calendar rename to Google when the user
@@ -44,7 +50,8 @@ async def update_user(
         background_tasks.add_task(
             google_calendar_service.rename_calendar,
             current_user_id, patch["google_calendar_name"],
-            users_repo, oauth_tokens_repo,
+            # runs after the request session is closed (F4-01)
+            standalone_user_repository(), standalone_oauth_token_repository(),
         )
 
     return UserResponse.model_validate(updated_user.model_dump())
@@ -97,15 +104,25 @@ async def delete_google_calendar(
     return UserResponse.model_validate(updated.model_dump())
 
 
-@users_router.get("/{user_id}", response_model=UserResponse)
+@users_router.get("/{user_id}", response_model=PublicUserResponse)
 async def get_user(
-    user_id: str,
+    user_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     users_repo: UserRepository = Depends(get_user_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
-    user = await users_repo.get_by_id(uuid.UUID(user_id))
+    """Public profile of a user who shares at least one group with the caller.
 
+    Returns 404 (not 403) otherwise, so the endpoint cannot be used to probe
+    which user ids exist. The caller's own full profile is GET /auth/me.
+    """
+    if user_id != current_user.id and not await playgroups_repo.users_share_a_group(
+        current_user.id, user_id
+    ):
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user = await users_repo.get_by_id(user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    return user
+    return PublicUserResponse.model_validate(user)

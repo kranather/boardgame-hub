@@ -16,14 +16,13 @@ from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from app.dependencies import (
-    get_boardgames_repository,
-    get_gamesessions_repository,
-    get_notifications_repository,
-    get_oauth_token_repository,
-    get_playgroups_repository,
-    get_user_repository,
-)
+from app.db import get_db_session
+from app.repositories.postgresqldb.postgres_boardgames_repository import PostgresBoardGameRepository
+from app.repositories.postgresqldb.postgres_gamesessions_repository import PostgresGameSessionsRepository
+from app.repositories.postgresqldb.postgres_notifications_repository import PostgresNotificationsRepository
+from app.repositories.postgresqldb.postgres_oauth_token_repository import PostgresOAuthTokenRepository
+from app.repositories.postgresqldb.postgres_playgroups_repository import PostgresPlaygroupRepository
+from app.repositories.postgresqldb.postgres_user_repository import PostgresUserRepository
 from app.helpers import google_calendar_service
 from app.repositories.models.game_session_repo import (
     GameSessionParticipantState,
@@ -69,8 +68,8 @@ async def _sync_calendar_for_session(session, group, boardgames_repo, users_repo
                 )
         except Exception:
             logger.exception(
-                "deadline scheduler: calendar sync failed for user=%s session=%s",
-                participant.user_id, session.id,
+                "deadline scheduler: calendar sync failed for user %(TargetUserId)s, session %(SessionId)s",
+                {"TargetUserId": str(participant.user_id), "SessionId": str(session.id)},
             )
 
 
@@ -83,15 +82,8 @@ async def reconcile_expired_sessions() -> None:
     # this module -> gamesessions_router.check_and_close_session
     from app.api import gamesessions_router
 
-    gs_repo = get_gamesessions_repository()
-    pg_repo = get_playgroups_repository()
-    bg_repo = get_boardgames_repository()
-    n_repo = get_notifications_repository()
-    u_repo = get_user_repository()
-    oa_repo = get_oauth_token_repository()
-
     try:
-        expired = await gs_repo.find_expired_voting_sessions()
+        expired = await PostgresGameSessionsRepository().find_expired_voting_sessions()
     except Exception:
         logger.exception("deadline scheduler: failed to query expired sessions")
         return
@@ -99,28 +91,57 @@ async def reconcile_expired_sessions() -> None:
     if not expired:
         return
 
-    logger.info("deadline scheduler: reconciling %d expired session(s)", len(expired))
+    logger.info("deadline scheduler: reconciling %(Expired)d expired session(s)", {"Expired": len(expired)})
 
+    # outcome of the tick: new status -> count ("unchanged", "failed" too)
+    outcome: dict[str, int] = {}
     for session in expired:
         try:
-            group = await pg_repo.get_by_id(session.play_group_id)
-            group_name = group.name if group else ""
-            previous_status = session.status
+            # One unit of work per session (F4-01): closing, poll updates and
+            # notifications commit together, and a failure only rolls back
+            # this session, not the others of the tick.
+            async with get_db_session() as db:
+                gs_repo = PostgresGameSessionsRepository(db)
+                pg_repo = PostgresPlaygroupRepository(db)
+                group = await pg_repo.get_by_id(session.play_group_id)
+                group_name = group.name if group else ""
+                previous_status = session.status
 
-            await gamesessions_router.check_and_close_session(
-                session.id, gs_repo, bg_repo, group_name,
-                playgroups_repo=pg_repo, notifications_repo=n_repo,
-            )
+                await gamesessions_router.check_and_close_session(
+                    session.id, gs_repo, PostgresBoardGameRepository(db), group_name,
+                    playgroups_repo=pg_repo,
+                    notifications_repo=PostgresNotificationsRepository(db),
+                )
+                updated = await gs_repo.get_by_id(session.id)
 
-            updated = await gs_repo.get_by_id(session.id)
-            if updated and updated.status != previous_status:
+            # Google Calendar calls happen after the commit, outside the
+            # transaction: standalone repositories.
+            changed = bool(updated and updated.status != previous_status)
+            key = updated.status.name.lower() if changed and updated else "unchanged"
+            outcome[key] = outcome.get(key, 0) + 1
+            if changed and updated:
                 await _sync_calendar_for_session(
-                    updated, group, bg_repo, u_repo, oa_repo,
+                    updated, group, PostgresBoardGameRepository(),
+                    PostgresUserRepository(), PostgresOAuthTokenRepository(),
                 )
         except Exception:
+            outcome["failed"] = outcome.get("failed", 0) + 1
             logger.exception(
-                "deadline scheduler: reconcile failed for session=%s", session.id,
+                "deadline scheduler: reconcile failed for session %(SessionId)s",
+                {"SessionId": str(session.id)},
             )
+
+    logger.info(
+        "deadline scheduler: tick done, %(Closed)d closed, %(TieBreak)d tie-break, "
+        "%(Cancelled)d cancelled, %(Unchanged)d unchanged, %(Failed)d failed",
+        {
+            "Closed": outcome.get("closed", 0),
+            "TieBreak": outcome.get("tie_break", 0),
+            "Cancelled": outcome.get("cancelled", 0),
+            "Unchanged": outcome.get("unchanged", 0),
+            "Failed": outcome.get("failed", 0),
+        },
+    )
 
 
 def start_scheduler() -> None:

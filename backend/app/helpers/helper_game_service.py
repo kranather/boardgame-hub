@@ -3,7 +3,7 @@ import re
 from typing import Any
 import unicodedata
 
-from app.helpers.helper_service import generate_uuid, now_iso
+from app.helpers.helper_service import now_iso
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.models.boardgame_repo import (
     BoardGameDb,
@@ -37,25 +37,46 @@ def normalize_game_name(name: str) -> str:
 
 
 async def find_matching_game(
-    name: str, bgg_id: str | None = None, boardgames_repo=BoardgamesRepository
+    name: str,
+    bgg_id: str | None = None,
+    year_released: int | None = None,
+    *,
+    boardgames_repo: BoardgamesRepository,
 ) -> BoardGameDb | None:
-    """Find existing game by BGG ID or normalized name."""
-    # First try exact BGG ID match
+    """Find the existing record of the same game, or None.
+
+    Rules (F1-11):
+    1. Same `bgg_id` → same game.
+    2. Otherwise match on the normalized name, but:
+       - when importing from BGG (`bgg_id` given) only games *without* a
+         bgg_id are candidates: a game with another bgg_id is a different
+         game (e.g. "Dune" 1979 vs "Dune" 2019, or two editions);
+       - when both years are known and differ, it is a different game;
+       - if several games still match, the name is ambiguous and nothing is
+         merged (better a duplicate than merging two different games).
+
+    Name matching covers every game in the catalogue (previously only the
+    first 1000 rows were scanned, silently disabling dedup beyond that).
+    """
     if bgg_id:
         existing = await boardgames_repo.get_by_bgg_id(bgg_id=bgg_id)
         if existing:
             return existing
 
-    # Try normalized name match
     normalized_name = normalize_game_name(name)
-    # todo: check for risky method. getall games could be slow
-    all_games = await boardgames_repo.get_all(1000)
+    candidates = [
+        entry
+        for entry in await boardgames_repo.list_name_entries()
+        if normalize_game_name(entry.canonical_name) == normalized_name
+    ]
+    if bgg_id:
+        candidates = [c for c in candidates if c.bgg_id is None]
+    if year_released is not None:
+        candidates = [c for c in candidates if c.year_released in (None, year_released)]
 
-    for game in all_games:
-        if normalize_game_name(game.canonical_name) == normalized_name:
-            return game
-
-    return None
+    if len(candidates) != 1:
+        return None
+    return await boardgames_repo.get_by_id(candidates[0].id)
 
 
 async def merge_game_metadata(
@@ -71,20 +92,13 @@ async def merge_game_metadata(
     new_metadata = MetadataSourceDb(
         source=new_source, data=new_data, last_updated=now_iso()
     )
-    # Check if source already exists
-    existing_sources = existing_game.metadata_sources
-    source_exists = any(s.source == new_source for s in existing_sources)
-
-    if source_exists:
-        # Update existing source
-        for i, source in enumerate(existing_sources):
-            if source.source == new_source:
-                existing_sources[i] = new_metadata
-                break
-        update.metadata_sources = existing_sources
-    else:
-        # Add new source
-        update.metadata_sources.append(new_metadata)
+    # Replace the entry for this source (if any) and keep every other source.
+    # Assign a new list: mutating the default (`update.metadata_sources.append`)
+    # does not mark the field as set, so the repository silently skipped it
+    # and the new source was never persisted (F1-10).
+    update.metadata_sources = [
+        s for s in existing_game.metadata_sources if s.source != new_source
+    ] + [new_metadata]
 
     # Update BGG ID if provided and not already set
     if bgg_id and not existing_game.bgg_id:

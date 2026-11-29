@@ -1,16 +1,16 @@
 from datetime import datetime, timezone
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 
-from app.db import get_db_session
+from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.token_crypto import decrypt_token, encrypt_token
 from app.orm_models.oauth_token import OAuthTokenTable
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
 from app.repositories.models.oauth_token_repo import OAuthTokenDb
 
 
-class PostgresOAuthTokenRepository(OAuthTokenRepository):
+class PostgresOAuthTokenRepository(PostgresRepository, OAuthTokenRepository):
 
     async def upsert(
         self,
@@ -20,7 +20,7 @@ class PostgresOAuthTokenRepository(OAuthTokenRepository):
         access_token: str | None = None,
         access_token_exp: datetime | None = None,
     ) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(OAuthTokenTable, (user_id, provider))
 
             refresh_enc = encrypt_token(refresh_token)
@@ -44,7 +44,7 @@ class PostgresOAuthTokenRepository(OAuthTokenRepository):
                 row.updated_at = now
 
     async def get(self, user_id: uuid.UUID, provider: str) -> OAuthTokenDb | None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             row = await session.get(OAuthTokenTable, (user_id, provider))
             if row is None:
                 return None
@@ -58,7 +58,7 @@ class PostgresOAuthTokenRepository(OAuthTokenRepository):
             )
 
     async def delete(self, user_id: uuid.UUID, provider: str) -> None:
-        async with get_db_session() as session:
+        async with self._db() as session:
             await session.execute(
                 delete(OAuthTokenTable).where(
                     OAuthTokenTable.user_id == user_id,

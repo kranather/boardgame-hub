@@ -1,0 +1,31 @@
+# /etc/sudoers.d/boardgame-hub — production, CT 170 (F9-03)
+#
+# Gli unici comandi che i deploy di produzione (utente boardgame) eseguono
+# come root: backend (deploy-backend.sh) e sito nginx (deploy-nginx.sh).
+# I test bats (cicd/tests) controllano che corrispondano esattamente ai
+# comandi sudo degli script: se cambi uno script, aggiorna anche questo file
+# e reinstallalo sul server (docs/DEPLOYMENT.md, sezione sudoers).
+#
+# Installazione: sempre con visudo -cf prima di copiarlo in /etc/sudoers.d.
+#
+# Nota: chi può installare una unit systemd o una configurazione di nginx
+# può far girare codice come root. Questa regola limita gli errori e rende
+# espliciti i comandi, ma l'utente di deploy resta un utente di fiducia.
+#
+# Il vecchio server 192.168.1.104 (Drone, servizio boardgame-frontend con
+# serve) non usa questo file.
+
+Cmnd_Alias BGH_BACKEND = \
+    /usr/bin/systemctl daemon-reload, \
+    /usr/bin/systemctl stop boardgame, \
+    /usr/bin/systemctl enable boardgame, \
+    /usr/bin/systemctl restart boardgame, \
+    /usr/bin/install -m 644 /opt/boardgame-hub/deploy/backend/boardgame.service /etc/systemd/system/boardgame.service
+
+Cmnd_Alias BGH_NGINX = \
+    /usr/bin/install -m 644 /opt/boardgame-hub/deploy/nginx/boardgame-hub.conf /etc/nginx/sites-enabled/boardgame-hub.conf, \
+    /usr/bin/install -m 644 /opt/boardgame-hub/deploy/nginx/boardgame-hub.conf.previous /etc/nginx/sites-enabled/boardgame-hub.conf, \
+    /usr/sbin/nginx -t, \
+    /usr/bin/systemctl reload nginx
+
+boardgame ALL=(root) NOPASSWD: BGH_BACKEND, BGH_NGINX

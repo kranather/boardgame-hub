@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Validates that the commit message follows Conventional Commits.
+# Activated by the frontend/package.json postinstall script
+# (git config core.hooksPath .githooks).
+
+msg_file="$1"
+first_line=$(head -n 1 "$msg_file")
+
+# Auto-generated commits: skip
+if echo "$first_line" | grep -qE "^(Merge|Revert|fixup!|squash!)"; then
+  exit 0
+fi
+
+# Release commits produced by CI: skip
+if echo "$first_line" | grep -qE "^chore\(release\): v[0-9]+\.[0-9]+\.[0-9]+"; then
+  exit 0
+fi
+
+pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: .+'
+
+if ! echo "$first_line" | grep -qE "$pattern"; then
+  cat >&2 <<EOF
+
+ERROR: the commit message does not follow Conventional Commits.
+
+Expected format:
+  <type>[(<scope>)]: <description>
+  <type>[(<scope>)]!: <description>         (breaking change, major bump)
+
+Or in the body:
+  BREAKING CHANGE: <reason>                 (major bump)
+
+Valid types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+
+Effect on the version (at release time):
+  feat              -> minor
+  fix/perf/refactor -> patch
+  breaking (!: or BREAKING CHANGE:) -> major
+  others            -> no impact (falls back to patch at release)
+
+Valid examples:
+  feat: add logout button
+  feat(auth): Google OAuth support
+  fix(api)!: rename /login to /auth/login
+  chore: update dependencies
+
+Received message:
+  $first_line
+
+EOF
+  exit 1
+fi
+
+exit 0
