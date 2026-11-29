@@ -48,7 +48,6 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 | `GOOGLE_CLIENT_ID` | sì, per Google | vuoto | Client OAuth di Google (login web e mobile, Calendar). |
 | `GOOGLE_CLIENT_SECRET` | sì, per Google | vuoto | Secret dello stesso client. |
 | `GOOGLE_REDIRECT_URI` | sì, per Google | `http://localhost:8000/api/auth/google/callback` | Callback registrata in Google Cloud Console. Attenzione: il default usa la porta 8000, il backend gira sulla 8001 (pulizia prevista in F4-13). |
-| `HAVEIBEENPWNED_URL` | no | nessuno | Base URL dell'API Pwned Passwords. Oggi inutilizzata: il controllo è commentato (F6-05). |
 
 ### Scheduler delle scadenze
 

@@ -1,12 +1,10 @@
 from datetime import datetime, timedelta, timezone
-import hashlib
 import re
 import uuid
 import bcrypt
-import httpx
 import jwt
 
-from ..config import HAVEIBEENPWNED_URL, JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_ALGORITHM
+from ..config import JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_ALGORITHM
 
 
 def generate_uuid() -> uuid.UUID:
@@ -69,20 +67,3 @@ def create_token(user_id: uuid.UUID, email: str) -> str:
         "iat": datetime.now(timezone.utc),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
-
-
-#todo: move into a new auth_service? Maybe
-async def is_password_pwned(password: str) -> bool:
-    sha1 = hashlib.sha1(password.encode("utf-8")).hexdigest().upper()
-    prefix, suffix = sha1[:5], sha1[5:]
-
-    async with httpx.AsyncClient() as client:
-        response = await client.get(
-            f"{HAVEIBEENPWNED_URL}/range/{prefix}",
-            headers={"Add-Padding": "true"},  # makes responses uniform-length for better privacy
-        )
-        response.raise_for_status()
-
-    # Each line is "HASHSUFFIX:COUNT"
-    hashes = (line.split(":") for line in response.text.splitlines())
-    return any(h == suffix for h, _ in hashes)
