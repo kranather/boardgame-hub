@@ -379,6 +379,19 @@ EOF
   grep -q '"fsync": "off"' "$CICD_DIR/ci/fast_test_database.py"
 }
 
+@test "woodpecker: every image has a fixed version, none is :latest or untagged" {
+  local image bad=0
+  while read -r image; do
+    case "$image" in
+      *@sha256:*) ;;                     # fixed by digest
+      *:latest|*:master|*:nightly) echo "moving tag: $image"; bad=1 ;;
+      *:*) ;;                            # numbered tag
+      *) echo "no tag: $image"; bad=1 ;;
+    esac
+  done < <(sed -n 's/^ *image: *//p' "$REPO_DIR/.woodpecker/production.yaml")
+  [ "$bad" -eq 0 ]
+}
+
 @test "woodpecker: manual only, and the steps in the safe order" {
   local file="$REPO_DIR/.woodpecker/production.yaml"
   grep -qx "  - event: manual" "$file"
