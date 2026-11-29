@@ -114,7 +114,6 @@ Dettagli: [`INTEGRATIONS.md`](INTEGRATIONS.md#boardgamegeek-bgg-xml-api2).
 | POST | `/bgg/import-collection/start` | utente | Import asincrono della collezione |
 | GET | `/bgg/import-collection/status` | utente | |
 | POST | `/bgg/import-collection/acknowledge` | utente | |
-| POST | `/bgg/import-collection` | utente | Legacy sincrono, non usato (F4-06) |
 
 ## Notifiche — `/notifications`
 
