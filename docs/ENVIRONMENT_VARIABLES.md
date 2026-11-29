@@ -4,7 +4,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 
 - **Backend:** letto da `backend/.env` (con `python-dotenv`) oppure dall'ambiente del processo; le variabili già presenti nell'ambiente **vincono** sul file. Modello: [`backend/env.example`](../backend/env.example) (da copiare in `backend/.env`).
 - **Frontend:** letto da Create React App **solo all'avvio/build** e incorporato nel bundle (quindi niente segreti). Modello: [`frontend/env.example`](../frontend/env.example) (in locale da copiare in `frontend/.env.development.local`).
-- I file `.env` veri non si committano (`.gitignore`); in testing li genera la pipeline Drone dai secret (`.drone.yml`).
+- I file `.env` veri non si committano (`.gitignore`); in produzione li genera la pipeline Woodpecker dai segreti ([`PRODUCTION.md`](PRODUCTION.md#configurazione-e-segreti)).
 
 ## Backend
 
@@ -19,7 +19,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 
 | Variabile | Obbligatoria | Default | Note |
 |---|---|---|---|
-| `ENVIRONMENT` | consigliata | nessuno (= non development) | Unico valore con effetti speciali: `development`. In development: la registrazione **non invia email** e segna l'account come già verificato; nessun vincolo di lunghezza/contenuto sulla password (altrimenti 12-60 caratteri, diversa da nickname ed email); `JWT_SECRET` facoltativo; cookie di auth senza `Domain`, `Secure=false`, `SameSite=lax`. Sui server: `testing`. |
+| `ENVIRONMENT` | consigliata | nessuno (= non development) | Unico valore con effetti speciali: `development`. In development: la registrazione **non invia email** e segna l'account come già verificato; nessun vincolo di lunghezza/contenuto sulla password (altrimenti 12-60 caratteri, diversa da nickname ed email); `JWT_SECRET` facoltativo; cookie di auth senza `Domain`, `Secure=false`, `SameSite=lax`. In produzione: `production`. |
 | `JWT_SECRET` | **sì** fuori da development | — | Firma dei JWT. Se vuoto o segnaposto (`...`, `changeme`, `secret`) e `ENVIRONMENT != development` il server **non parte** (`RuntimeError` da `check_required_settings`, chiamata in `server.py`); Alembic e gli script che importano solo i modelli non ne hanno bisogno. Generare con `openssl rand -hex 32`. In development, se manca, si usa un segreto locale fisso. |
 | `CORS_ORIGINS` | **sì** per il frontend | vuoto = nessuna origine | Elenco separato da virgole delle origini ammesse (con credenziali), es. `http://localhost:3000`. Niente `*`. Letta in `server.py`. |
 | `COOKIE_DOMAIN` | no | nessuno | Dominio del cookie di auth (login Google web), es. `.kranather.eu` quando frontend e API sono su sottodomini diversi. Ignorata in development. |
@@ -54,7 +54,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 | Variabile | Obbligatoria | Default | Note |
 |---|---|---|---|
 | `DEADLINE_SCHEDULER_DISABLED` | no | attivo | `1` disattiva lo scheduler che chiude le sessioni scadute. **Mettere `1` quando un backend locale punta a un DB condiviso** (dev/test): altrimenti due scheduler lavorano sulle stesse sessioni. La chiusura avviene comunque alla lettura della sessione. |
-| `DEADLINE_SCHEDULER_INTERVAL_SECONDS` | no | `300` | Intervallo del tick; minimo 30, valori non numerici → 300. In testing: 600. |
+| `DEADLINE_SCHEDULER_INTERVAL_SECONDS` | no | `300` | Intervallo del tick; minimo 30, valori non numerici → 300. In produzione: 600. |
 
 ### Log
 
@@ -62,31 +62,27 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 |---|---|---|---|
 | `LOG_LEVEL` | no | `INFO` | Livello minimo dei log: `DEBUG`, `INFO`, `WARNING`, `ERROR`. Valori sconosciuti → `INFO`. `sqlalchemy` resta comunque a `WARNING`. |
 | `SEQ_URL` | no | vuoto = solo console | Server Seq, porta di ingestione: `http://192.168.1.169:5341`. Il backend aggiunge `/ingest/clef`. Dettagli in [`LOGGING.md`](LOGGING.md). |
-| `SEQ_API_KEY` | con `SEQ_URL` | vuoto | API key di Seq con il solo permesso `Ingest`. È un segreto: mai nei file committati; in testing è il segreto Drone `SEQ_API_KEY`. Se manca, Seq rifiuta gli eventi (errore su stderr, l'app continua). |
+| `SEQ_API_KEY` | con `SEQ_URL` | vuoto | API key di Seq con il solo permesso `Ingest`. È un segreto: mai nei file committati; in produzione è il segreto Woodpecker `SEQ_API_KEY`. Se manca, Seq rifiuta gli eventi (errore su stderr, l'app continua). |
 | `SEQ_MIN_LEVEL` | no | `INFO` | Livello minimo degli eventi inviati a Seq (la console segue `LOG_LEVEL`). |
-| `APP_VERSION` | no | `dev` | Proprietà `Version` degli eventi. In testing la pipeline scrive il commit (`$DRONE_COMMIT_SHA`). |
-
-### Variabili presenti nel `.env` di Drone ma non lette dal codice
-
-`LOGIN_REDIRECT_URL` (scritta in `.drone.yml`, mai letta). I `DB_*` di `.drone.yml` servono solo a comporre gli URL sopra.
+| `APP_VERSION` | no | `dev` | Proprietà `Version` degli eventi. In produzione la pipeline scrive il commit. |
 
 ### Solo test
 
 | Variabile | Note |
 |---|---|
-| `TEST_DATABASE_URL` | Facoltativa: database PostgreSQL esistente per `pytest`, il cui nome **deve** finire in `_test` (le tabelle vengono svuotate a ogni test). Se manca, i test avviano un PostgreSQL incorporato (`pgserver`). `tests/conftest.py` imposta tutte le altre variabili e ignora `backend/.env`. In Drone punta al servizio `postgres-test`. |
+| `TEST_DATABASE_URL` | Facoltativa: database PostgreSQL esistente per `pytest`, il cui nome **deve** finire in `_test` (le tabelle vengono svuotate a ogni test). Se manca, i test avviano un PostgreSQL incorporato (`pgserver`). `tests/conftest.py` imposta tutte le altre variabili e ignora `backend/.env`. Nella pipeline punta al servizio `postgres-test`. |
 
 ## Frontend
 
 | Variabile | Obbligatoria | Default | Note |
 |---|---|---|---|
 | `REACT_APP_BACKEND_URL` | **sì** | — | URL del backend senza `/api` (es. `http://localhost:8001`). Se manca, tutte le chiamate vanno a `undefined/api/...` e falliscono. |
-| `REACT_APP_ENABLE_REGISTRATION` | no | chiusa | Solo `true` mostra il modulo di registrazione. Nota: il backend accetta `POST /api/auth/register` anche quando il modulo è nascosto (Q6). In testing: `false`. |
+| `REACT_APP_ENABLE_REGISTRATION` | no | chiusa | Solo `true` mostra il modulo di registrazione. Nota: il backend accetta `POST /api/auth/register` anche quando il modulo è nascosto (Q6). In produzione: `true`. |
 | `REACT_APP_ENV` | no | nessuna | Etichetta d'ambiente mostrata nell'header (`development` = rossa, `testing` = gialla; altri valori: nessuna). |
-| `REACT_APP_IMPORT_POLL_INTERVAL_MS` | no | `5000` | Intervallo di polling dell'import BGG. In testing: `3000`. |
+| `REACT_APP_IMPORT_POLL_INTERVAL_MS` | no | `5000` | Intervallo di polling dell'import BGG. In produzione: `3000`. |
 | `REACT_APP_GOOGLE_CLIENT_ID_WEB` | solo Android | vuoto | Client ID web di Google per il Sign-In nativo; letto anche da `capacitor.config.js` durante `npx cap sync`. |
 
 Variabili di build (non dell'app):
 
-- `CI`: Drone la imposta a `true` in ogni step. Con `CI=true` la build di Create React App tratta **ogni warning ESLint come errore** (eccetto quelli delle source map) e Jest gira una volta sola. Lo step `build-apk` la forza a `false`, insieme a `DISABLE_ESLINT_PLUGIN=true`, perché il codice è già controllato da `build-react`.
+- `CI`: lo step `frontend-build` la imposta a `true` per i test e per la build. Con `CI=true` la build di Create React App tratta **ogni warning ESLint come errore** (eccetto quelli delle source map) e Jest gira una volta sola. Lo step `build-apk` non ricompila React: riusa la build di `frontend-build`.
 - `ENABLE_HEALTH_CHECK`: plugin Emergent in `craco.config.js`, da rimuovere in F5-08.

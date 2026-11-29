@@ -8,10 +8,10 @@ BoardGame Hub: gruppi di gioco, sessioni con votazione di data e gioco, librerie
 
 - `backend/`: FastAPI, SQLAlchemy 2 async (asyncpg), Alembic, APScheduler, PostgreSQL 15. Python 3.12.
 - `frontend/`: React 19 (Create React App + craco), shadcn/ui, Tailwind; Android con Capacitor 8.
-- `cicd/`, `.woodpecker/` e `.drone.yml`: script di deploy (systemd, nginx), pipeline di produzione Woodpecker ([`docs/PRODUCTION.md`](docs/PRODUCTION.md)) e la vecchia pipeline Drone, non più usata (Drone è fermo, da rimuovere in F9-05). Nel YAML di Woodpecker niente `$`: la logica sta in `cicd/ci/*.sh`.
+- `cicd/` e `.woodpecker/`: script di deploy (systemd, nginx) e pipeline di produzione Woodpecker ([`docs/PRODUCTION.md`](docs/PRODUCTION.md)). Nel YAML di Woodpecker niente `$`: la logica sta in `cicd/ci/*.sh`.
 - `docs/`: documentazione in italiano, derivata dal codice. Indice: [`docs/README.md`](docs/README.md).
 
-**Ambienti** ([`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md)): development (`-dev`, macchina dello sviluppatore), testing (`-test`, container in LAN, ancora da creare), production (**nessuna desinenza**, pubblico via Cloudflare). Un nome senza desinenza è produzione. La produzione è sul CT 170 (`192.168.1.170`) dietro Cloudflare e Nginx Proxy Manager; la vecchia VM `192.168.1.104` (chiamata "testing" e "coll") è spenta dal 2026-11-28.
+**Ambienti** ([`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md)): development (`-dev`, macchina dello sviluppatore), testing (`-test`, container in LAN, ancora da creare), production (**nessuna desinenza**, pubblico via Cloudflare). Un nome senza desinenza è produzione. La produzione è sul CT 170 (`192.168.1.170`) dietro Cloudflare e Nginx Proxy Manager; la vecchia VM `192.168.1.104` è spenta dal 2026-11-28 e il vecchio Drone è dismesso.
 
 **La documentazione in `docs/archive/` è obsoleta** (parla di MongoDB e Docker): non usarla come fonte.
 

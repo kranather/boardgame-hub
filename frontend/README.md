@@ -33,8 +33,8 @@ REACT_APP_ENABLE_REGISTRATION=true
 | Comando | Cosa fa |
 |---|---|
 | `yarn start` | Server di sviluppo con ricaricamento automatico |
-| `CI=true yarn test --watchAll=false` | Test Jest una volta sola (in Drone gira prima del build) |
-| `yarn build` | Build di produzione in `build/`, con ESLint (regole Create React App + hooks, vedi `craco.config.js`). Con `CI=true`, come in Drone, ogni warning ESLint fa fallire la build. |
+| `CI=true yarn test --watchAll=false` | Test Jest una volta sola (in Woodpecker gira prima del build) |
+| `yarn build` | Build di produzione in `build/`, con ESLint (regole Create React App + hooks, vedi `craco.config.js`). Con `CI=true`, come nella pipeline, ogni warning ESLint fa fallire la build. |
 | `yarn android:dev` / `yarn android:release` | Build + `cap sync` + APK debug / release |
 | `yarn android:local` | APK firmato in locale (`scripts/build-apk-local.sh`) |
 
@@ -54,4 +54,4 @@ I test Jest stanno accanto al codice (`*.test.js`).
 
 ## Deploy
 
-Gestito dalla pipeline Drone (`.drone.yml`, pipeline `react-cicd`): bump di versione, test, build, deploy dei file statici e APK. Dettagli in [`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md), [`docs/ANDROID.md`](../docs/ANDROID.md) e [`docs/RELEASE.md`](../docs/RELEASE.md).
+Gestito dalla pipeline Woodpecker ([`.woodpecker/production.yaml`](../.woodpecker/production.yaml), step `version`, `frontend-build`, `deploy-frontend`, `build-apk`, `release`): versione, test, build, deploy dei file statici e APK. Dettagli in [`docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md), [`docs/ANDROID.md`](../docs/ANDROID.md) e [`docs/RELEASE.md`](../docs/RELEASE.md).

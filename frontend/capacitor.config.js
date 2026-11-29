@@ -1,5 +1,5 @@
 // serverClientId for the GoogleAuth plugin = Google OAuth Web Client ID
-// (NOT the Android Client ID). Injected by Drone at build time via env var.
+// (NOT the Android Client ID). Injected by the CI at build time via env var.
 // Locally: export REACT_APP_GOOGLE_CLIENT_ID_WEB=... before `npx cap sync`.
 const googleWebClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID_WEB || '';
 

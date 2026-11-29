@@ -19,14 +19,14 @@ Dove vanno i log del backend, come si configurano, cosa contengono e cosa non ci
    ```
 4. **Si sospetta Seq.** `sudo journalctl -u boardgame --no-pager | grep "seq logging"` mostra gli invii falliti (al massimo una riga al minuto).
 
-Il valore di `Environment` segue `ENVIRONMENT` del `.env`. Il server dell'utente `boardgame`, che dal 2026-11-26 è la **produzione** ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)), manda ancora `Environment = 'testing'`, finché la pipeline non viene riscritta (F8/F9): fino ad allora, nelle query, `testing` indica la produzione.
+Il valore di `Environment` segue `ENVIRONMENT` del `.env`. La produzione ([`ENVIRONMENTS.md`](ENVIRONMENTS.md)) manda `Environment = 'production'` dal deploy del 2026-11-28; gli eventi più vecchi, ancora in Seq per la retention, hanno `testing` e vengono dal vecchio server.
 
 ## Dove vanno (F7-01)
 
 `server.py` chiama all'avvio `configure_logging()` (`app/logging_config.py`):
 
 - **console** sempre, con il formato `data - logger - livello - messaggio`. Sui server la console finisce in journald: `journalctl -u boardgame`;
-- **Seq** solo se `SEQ_URL` è impostata: `http://192.168.1.169:5341`, la porta di ingestione ([`infra/SEQ_SETUP.md`](infra/SEQ_SETUP.md)). Sul server la pipeline scrive `SEQ_URL` nel `.env` e prende la chiave dal segreto Drone `SEQ_API_KEY`.
+- **Seq** solo se `SEQ_URL` è impostata: `http://192.168.1.169:5341`, la porta di ingestione ([`infra/SEQ_SETUP.md`](infra/SEQ_SETUP.md)). Sul server la pipeline scrive `SEQ_URL` nel `.env` e prende la chiave dal segreto Woodpecker `SEQ_API_KEY`.
 
 | Variabile | Default | Effetto |
 |---|---|---|
@@ -77,7 +77,7 @@ Ogni evento ha queste proprietà:
 | Proprietà | Valore |
 |---|---|
 | `Application` | `BoardGameHub` |
-| `Environment` | `$ENVIRONMENT`: `development`, `testing`, `production` (vedi sopra per il server di oggi) |
+| `Environment` | `$ENVIRONMENT`: `development`, `testing`, `production` (vedi sopra) |
 | `Version` | `$APP_VERSION` |
 | `SourceContext` | nome del logger, es. `app.services.deadline_scheduler` |
 
@@ -121,7 +121,7 @@ Non ci sono più `except Exception: pass`: le email fallite di inviti e risposte
 
 Query utili in Seq:
 
-- `Environment = 'testing' and @Level = 'Error'`: gli errori del server di oggi (la produzione, vedi sopra);
+- `Environment = 'production' and @Level = 'Error'`: gli errori della produzione;
 - `RequestId = '<valore di X-Request-ID>'`: tutto quello che è successo in una richiesta;
 - `UserId = '<id>'`: le richieste di un utente;
 - `SourceContext like 'app.services.deadline_scheduler%'`: lo scheduler;

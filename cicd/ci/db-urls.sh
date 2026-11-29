@@ -2,7 +2,7 @@
 # Sourced by the pipeline scripts: builds DATABASE_URL_APP and
 # DATABASE_URL_MIGRATIONS from the DB_* variables (.woodpecker/production.yaml)
 # and the two password secrets. The passwords are URL-encoded, so any
-# character works (the old .drone.yml put them in the URL as they were).
+# character works (the old pipeline put them in the URL as they were).
 #
 # In:  DB_HOST DB_PORT DB_NAME DB_APP_USER DB_APP_PASSWORD
 #      DB_MIGRATIONS_USER DB_MIGRATIONS_PASSWORD (only with --with-migrations)

@@ -1,8 +1,0 @@
-npm install --prefix /opt/boardgame-hub-coll/deploy/frontend/serve-14.2.4 --no-audit --no-fund serve@14.2.4
-sudo install -m 644 /opt/boardgame-hub-coll/deploy/frontend/boardgame-coll-frontend.service /etc/systemd/system/boardgame-coll-frontend.service
-sudo systemctl daemon-reload
-systemctl daemon-reload
-sudo systemctl enable boardgame-coll-frontend
-systemctl enable boardgame-coll-frontend
-sudo systemctl restart boardgame-coll-frontend
-systemctl restart boardgame-coll-frontend

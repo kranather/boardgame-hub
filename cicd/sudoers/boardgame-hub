@@ -11,9 +11,6 @@
 # Nota: chi può installare una unit systemd o una configurazione di nginx
 # può far girare codice come root. Questa regola limita gli errori e rende
 # espliciti i comandi, ma l'utente di deploy resta un utente di fiducia.
-#
-# Il vecchio server 192.168.1.104 (Drone, servizio boardgame-frontend con
-# serve) non usa questo file.
 
 Cmnd_Alias BGH_BACKEND = \
     /usr/bin/systemctl daemon-reload, \

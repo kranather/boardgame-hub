@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Funzioni comuni a deploy-backend.sh e deploy-frontend.sh (F8-03, F8-04).
+# Funzioni comuni a deploy-backend.sh e deploy-nginx.sh (F8-03, F8-04).
 # Viene copiato sul server insieme agli script e ai modelli in systemd/:
 #   /opt/<ambiente>/deploy/<componente>/{deploy-<componente>.sh,deploy-lib.sh,systemd/}
 # La unit generata resta accanto agli script (<servizio>.service): è il file
@@ -28,7 +28,7 @@ parse_args() {
 }
 
 # Ferma il servizio se la unit è installata. Nome completo: "boardgame" non
-# deve trovare boardgame-frontend.service (F8-01).
+# deve trovare boardgame-test.service (F8-01).
 stop_if_installed() {
   if systemctl list-unit-files | grep -q "^${SERVICE_NAME}\.service[[:space:]]"; then
     echo "Stopping existing service"
@@ -69,11 +69,11 @@ restart_service() {
 }
 
 # BIND_HOST (variabile d'ambiente, facoltativa): indirizzo su cui ascolta
-# uvicorn. 0.0.0.0 dove il backend è raggiunto direttamente da un'altra
-# macchina (la VM 104, spenta: default da rivedere in F9-05); 127.0.0.1 dietro nginx sulla stessa macchina
-# (CT 170, F9-03): così il backend non è raggiungibile dalla LAN.
+# uvicorn. Predefinito 127.0.0.1: dietro nginx sulla stessa macchina (CT 170,
+# F9-03) il backend non è raggiungibile dalla LAN. 0.0.0.0 solo se un'altra
+# macchina deve raggiungerlo direttamente.
 parse_bind_host() {
-  BIND_HOST=${BIND_HOST:-0.0.0.0}
+  BIND_HOST=${BIND_HOST:-127.0.0.1}
   if [[ ! "$BIND_HOST" =~ ^(0\.0\.0\.0|127\.0\.0\.1)$ ]]; then
     echo "ERRORE: BIND_HOST deve essere 0.0.0.0 o 127.0.0.1, non '$BIND_HOST'" >&2
     exit 2

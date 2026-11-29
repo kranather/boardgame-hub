@@ -6,7 +6,7 @@ def semverCore = semver.tokenize('-')[0]
 def (semverMajor, semverMinor, semverPatch) = semverCore.tokenize('.').collect { it.toInteger() }
 def computedVersionCode = semverMajor * 10000 + semverMinor * 100 + semverPatch
 
-// Signing config read from env vars (injected by Drone via secrets).
+// Signing config read from env vars (injected by the CI via secrets).
 // If not set, release builds produce an unsigned APK (not installable) —
 // fine for local development when only assembleDebug is needed.
 def keystoreFilePath = System.getenv('ANDROID_KEYSTORE_FILE')
