@@ -99,19 +99,49 @@ echo "nginx $*" >> "$CALLS"
 exit "${FAKE_NGINX_TEST_STATUS:-0}"
 EOF
 
-  # ssh, rsync, psql: only logged (psql prints FAKE_PSQL_OUTPUT)
+  # ssh, rsync, psql: only logged (ssh prints FAKE_SSH_OUTPUT, psql
+  # FAKE_PSQL_OUTPUT); FAKE_SSH_RUN and FAKE_RSYNC_COPY make them act
   cat > "$FAKE_BIN/ssh" <<'EOF'
 #!/usr/bin/env bash
 echo "ssh $*" >> "$CALLS"
+printf '%b' "${FAKE_SSH_OUTPUT:-}"
+# FAKE_SSH_RUN=1: the remote command runs here (its paths are the test's own)
+if [ "${FAKE_SSH_RUN:-0}" = 1 ]; then bash -c "$2"; fi
 EOF
   cat > "$FAKE_BIN/rsync" <<'EOF'
 #!/usr/bin/env bash
 echo "rsync $*" >> "$CALLS"
+# FAKE_RSYNC_COPY=1: copies the source to the destination ("host:" removed)
+# with mode 600, as --chmod=F600 does
+if [ "${FAKE_RSYNC_COPY:-0}" = 1 ]; then
+  src=${*: -2:1}
+  dest=${*: -1}
+  cp "$src" "${dest#*:}"
+  chmod 600 "${dest#*:}"
+fi
 EOF
   cat > "$FAKE_BIN/psql" <<'EOF'
 #!/usr/bin/env bash
 echo "psql $* PGPASSWORD=${PGPASSWORD:-}" >> "$CALLS"
 printf '%b' "${FAKE_PSQL_OUTPUT:-}"
+EOF
+
+  # pg_dump -f FILE: writes a small file, unless FAKE_PG_DUMP_FAIL=1.
+  # pg_restore --list: fails with FAKE_PG_RESTORE_FAIL=1.
+  cat > "$FAKE_BIN/pg_dump" <<'EOF'
+#!/usr/bin/env bash
+echo "pg_dump $* PGPASSWORD=${PGPASSWORD:-}" >> "$CALLS"
+[ "${FAKE_PG_DUMP_FAIL:-0}" != 1 ] || { echo "pg_dump: error: connection failed" >&2; exit 1; }
+while [ "$#" -gt 0 ]; do
+  [ "$1" = -f ] && echo "FAKE DUMP" > "$2"
+  shift
+done
+exit 0
+EOF
+  cat > "$FAKE_BIN/pg_restore" <<'EOF'
+#!/usr/bin/env bash
+echo "pg_restore $*" >> "$CALLS"
+[ "${FAKE_PG_RESTORE_FAIL:-0}" != 1 ]
 EOF
 
   chmod +x "$FAKE_BIN"/*
