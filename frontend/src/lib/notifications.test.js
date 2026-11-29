@@ -1,4 +1,10 @@
-import { isPendingGroupInvite, notificationTargetPath } from './notifications';
+import {
+  dropdownNotifications,
+  inviteAnswerLabel,
+  inviteResponseErrorMessage,
+  isPendingGroupInvite,
+  notificationTargetPath,
+} from './notifications';
 
 const notif = (notification_type, data = {}) => ({ id: 'n1', notification_type, data });
 
@@ -35,4 +41,49 @@ describe('isPendingGroupInvite', () => {
       expect(isPendingGroupInvite(notif(type, { group_id: 'g1', session_id: 's1' }))).toBe(false);
     }
   );
+});
+
+describe('dropdownNotifications', () => {
+  const n = (id, type, read, data = { group_id: 'g1' }) => ({ id, notification_type: type, read, data });
+
+  it('keeps unread notifications and drops read ones', () => {
+    const list = [n('a', 'session_closed', false), n('b', 'session_closed', true)];
+    expect(dropdownNotifications(list).map((x) => x.id)).toEqual(['a']);
+  });
+
+  it('keeps a pending group invite even when it was read (after "Mark all read")', () => {
+    const list = [n('a', 'group_invite', true), n('b', 'session_closed', true)];
+    expect(dropdownNotifications(list).map((x) => x.id)).toEqual(['a']);
+  });
+
+  it('drops a read invite that has been answered', () => {
+    const answered = n('a', 'group_invite', true, { group_id: 'g1', invite_response: 'declined' });
+    expect(dropdownNotifications([answered])).toEqual([]);
+  });
+});
+
+describe('inviteAnswerLabel', () => {
+  it('names the answer of an answered invite', () => {
+    expect(inviteAnswerLabel(notif('group_invite', { invite_response: 'accepted' }))).toBe('Accepted');
+    expect(inviteAnswerLabel(notif('group_invite', { invite_response: 'declined' }))).toBe('Declined');
+  });
+
+  it('is null for a pending invite and for other notifications', () => {
+    expect(inviteAnswerLabel(notif('group_invite', { group_id: 'g1' }))).toBeNull();
+    expect(inviteAnswerLabel(notif('session_closed', { invite_response: 'accepted' }))).toBeNull();
+  });
+});
+
+describe('inviteResponseErrorMessage', () => {
+  const err = (status) => ({ response: { status } });
+
+  it('explains a 404 and a 409', () => {
+    expect(inviteResponseErrorMessage(err(404))).toMatch(/no longer valid/);
+    expect(inviteResponseErrorMessage(err(409))).toMatch(/already answered/);
+  });
+
+  it('falls back to a generic message, also without a response', () => {
+    expect(inviteResponseErrorMessage(err(500))).toMatch(/try again/);
+    expect(inviteResponseErrorMessage(new Error('network'))).toMatch(/try again/);
+  });
 });

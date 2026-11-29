@@ -6,9 +6,15 @@ import { Badge } from './ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, ChevronDown } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '../lib/utils';
 import { PRIVACY_POLICY_URL } from '../lib/legal';
-import { isPendingGroupInvite, notificationTargetPath } from '../lib/notifications';
+import {
+  dropdownNotifications,
+  inviteResponseErrorMessage,
+  isPendingGroupInvite,
+  notificationTargetPath,
+} from '../lib/notifications';
 
 const ENV = process.env.REACT_APP_ENV?.toLowerCase();
 const ENV_CHIP_STYLES = {
@@ -29,14 +35,17 @@ export const Layout = ({ children }) => {
   const { user, api, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  // Everything the dropdown can show: unread notifications and pending group
+  // invites, read or not (F5-12). The dropdown lists `visible`.
   const [notifications, setNotifications] = useState([]);
+  const visible = dropdownNotifications(notifications);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const fetchNotifications = async () => {
       try {
         const apiInstance = api();
-        const response = await apiInstance.get('/notifications?unread_only=true');
+        const response = await apiInstance.get('/notifications?limit=100');
         setNotifications(response.data);
       } catch (error) {
         console.error('Failed to fetch notifications');
@@ -59,10 +68,16 @@ export const Layout = ({ children }) => {
         notification_id: notifId,
         accepted,
       });
-      const response = await api().get('/notifications?unread_only=true');
+      toast.success(accepted ? 'Invitation accepted' : 'Invitation declined');
+    } catch (error) {
+      toast.error(inviteResponseErrorMessage(error));
+    }
+    // Reload either way: after a 409 the invite shows as answered.
+    try {
+      const response = await api().get('/notifications?limit=100');
       setNotifications(response.data);
     } catch (error) {
-      console.error('Failed to respond to invite');
+      console.error('Failed to reload notifications');
     }
   };
 
@@ -70,7 +85,8 @@ export const Layout = ({ children }) => {
     try {
       const apiInstance = api();
       await apiInstance.patch('/notifications/read-all');
-      setNotifications([]);
+      // Pending group invites stay in the list: they are answered, not read.
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch (error) {
       console.error('Failed to mark notifications as read');
     }
@@ -79,7 +95,7 @@ export const Layout = ({ children }) => {
   // Every notification except a pending group invite is read by clicking it;
   // it then opens its session or group when it has one.
   const handleNotifClick = async (notif) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+    setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)));
     try {
       await api().patch(`/notifications/${notif.id}/read`);
     } catch (error) {
@@ -188,9 +204,9 @@ export const Layout = ({ children }) => {
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="relative rounded-full" data-testid="notifications-btn">
                     <Bell className="h-5 w-5" />
-                    {notifications.length > 0 && (
+                    {visible.length > 0 && (
                       <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs bg-primary">
-                        {notifications.length}
+                        {visible.length}
                       </Badge>
                     )}
                   </Button>
@@ -198,7 +214,7 @@ export const Layout = ({ children }) => {
                 <DropdownMenuContent align="end" className="w-[22rem] sm:w-96">
                   <div className="flex items-center justify-between px-3 py-2">
                     <p className="font-semibold">Notifications</p>
-                    {notifications.length > 0 && (
+                    {visible.some((n) => !n.read) && (
                       <Button variant="ghost" size="sm" onClick={handleMarkAllRead}>
                         Mark all read
                       </Button>
@@ -209,12 +225,12 @@ export const Layout = ({ children }) => {
                     className="max-h-[70vh] sm:max-h-96 overflow-y-auto overscroll-contain"
                     style={{ WebkitOverflowScrolling: 'touch' }}
                   >
-                    {notifications.length === 0 ? (
+                    {visible.length === 0 ? (
                       <p className="text-sm text-muted-foreground text-center py-4">
                         No new notifications
                       </p>
                     ) : (
-                      notifications.slice(0, 10).map((notif) => {
+                      visible.slice(0, 10).map((notif) => {
                         if (isPendingGroupInvite(notif)) {
                           return (
                             <DropdownMenuItem key={notif.id} className="flex flex-col items-start p-3" onSelect={(e) => e.preventDefault()}>
