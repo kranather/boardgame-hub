@@ -1,11 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Bell } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
-import { notificationTargetPath } from '../lib/notifications';
+import { Button } from '../components/ui/button';
+import { toast } from 'sonner';
+import {
+  inviteAnswerLabel,
+  inviteResponseErrorMessage,
+  isPendingGroupInvite,
+  notificationTargetPath,
+} from '../lib/notifications';
 
 const TYPE_LABELS = {
   session_invite: 'Session invite',
@@ -24,19 +31,34 @@ export const NotificationsHistoryPage = () => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchNotifications = async () => {
-      try {
-        const response = await api().get('/notifications?limit=200');
-        setNotifications(response.data);
-      } catch (error) {
-        console.error('Failed to fetch notifications:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchNotifications();
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const response = await api().get('/notifications?limit=200');
+      setNotifications(response.data);
+    } catch (error) {
+      console.error('Failed to fetch notifications:', error);
+    } finally {
+      setLoading(false);
+    }
   }, [api]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  const respondToInvite = async (notif, accepted) => {
+    try {
+      await api().post(`/playgroups/${notif.data.group_id}/invite-response`, {
+        notification_id: notif.id,
+        accepted,
+      });
+      toast.success(accepted ? 'Invitation accepted' : 'Invitation declined');
+    } catch (error) {
+      toast.error(inviteResponseErrorMessage(error));
+    }
+    // Reload either way: after a 409 the invite shows as answered.
+    await fetchNotifications();
+  };
 
   const openNotif = async (notif) => {
     const path = targetPath(notif);
@@ -91,7 +113,7 @@ export const NotificationsHistoryPage = () => {
                 className={[
                   'bg-card border-border transition-colors',
                   navigable ? 'cursor-pointer hover:bg-accent/40' : '',
-                  notif.read ? 'opacity-70' : '',
+                  notif.read && !isPendingGroupInvite(notif) ? 'opacity-70' : '',
                 ].join(' ')}
                 data-testid={`notification-${notif.id}`}
               >
@@ -108,6 +130,11 @@ export const NotificationsHistoryPage = () => {
                         <Badge variant="outline" className="text-xs">
                           {TYPE_LABELS[notif.notification_type] || notif.notification_type}
                         </Badge>
+                        {inviteAnswerLabel(notif) && (
+                          <Badge className="text-xs" data-testid={`invite-answer-${notif.id}`}>
+                            {inviteAnswerLabel(notif)}
+                          </Badge>
+                        )}
                         <p className={`font-medium ${notif.read ? 'text-muted-foreground' : 'text-foreground'}`}>
                           {notif.title}
                         </p>
@@ -115,6 +142,27 @@ export const NotificationsHistoryPage = () => {
                       <p className="text-sm text-muted-foreground mt-1 break-words">
                         {notif.message}
                       </p>
+                      {isPendingGroupInvite(notif) && (
+                        <div className="flex gap-2 mt-3 max-w-xs" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            size="sm"
+                            className="flex-1 h-8"
+                            onClick={() => respondToInvite(notif, true)}
+                            data-testid={`accept-invite-${notif.id}`}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 h-8"
+                            onClick={() => respondToInvite(notif, false)}
+                            data-testid={`decline-invite-${notif.id}`}
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      )}
                     </div>
                     <span
                       className="text-xs text-muted-foreground shrink-0"
