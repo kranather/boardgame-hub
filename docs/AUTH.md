@@ -84,4 +84,3 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 | Nessuna protezione CSRF dedicata per le chiamate con cookie | CORS restrittivo come unica difesa | F4-04 |
 | Nessun rate limit su login, register, direct-invite (solo cooldown in memoria sul reinvio) | — | F4-11 |
 | Nessuna revoca dei JWT emessi | logout lato client | — |
-| Controllo password compromesse (HaveIBeenPwned) predisposto ma disattivato | — | F6-05 |

@@ -34,7 +34,6 @@ Con soli cookie tecnici **il banner non serve** (Linee guida cookie del Garante,
 | Cloudflare | — | tutto il traffico verso l'app (TLS termina lì) |
 | BoardGameGeek | XML API (`config.py`) | immagini dei giochi e logo "Powered by BGG" (`cf.geekdo-images.com`) |
 | Unsplash, Pexels | — | immagini di `LandingPage.js` e `AuthPage.js` |
-| Have I Been Pwned | configurato (`HAVEIBEENPWNED_URL`) ma **non usato**: il controllo è commentato in `auth_router.py` | — |
 
 Font e immagini esterni non impostano cookie, ma ogni volta comunicano l'IP dell'utente a Google, Unsplash e Pexels. Per ridurre i terzi (task piccolo, frontend):
 - caratteri **in locale** (`@fontsource/manrope`, `@fontsource/inter`, `@fontsource/jetbrains-mono`) al posto di Google Fonts;

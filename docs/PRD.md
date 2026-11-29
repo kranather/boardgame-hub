@@ -74,7 +74,6 @@ Ogni voce rimanda al task o alla decisione aperta del [piano](plans/IMPROVEMENT_
 | Edizioni dello stesso gioco | compaiono come giochi distinti nella scelta | F5-15 |
 | Import BGG in memoria | un riavvio del backend perde lo stato dell'import in corso | F4-06 |
 | Login via cookie | nessuna protezione CSRF dedicata; nessun rate limit su login e registrazione | F4-04, F4-11 |
-| Controllo delle password compromesse (HaveIBeenPwned) | predisposto ma disattivato | F6-05 |
 | Notifiche | aggiornate con polling periodico, non in tempo reale | F5-02 |
 | Un solo processo backend | lo scheduler delle scadenze non sopporta più worker | F4-12 |
 | Solo ambiente testing e solo Android | non c'è una pipeline di produzione né una build iOS | [`DEPLOYMENT.md`](DEPLOYMENT.md) |
@@ -86,7 +85,6 @@ Evoluzioni che richiedono una decisione prima di partire (fase F6 del piano):
 - **Modello dati relazionale**: portare membri, inviti, partecipanti e voti dalle colonne JSONB a tabelle (F6-01).
 - **Strumenti del frontend**: da Create React App a Vite (F6-02), TypeScript incrementale (F6-03).
 - **Lingue**: italiano e inglese (F6-04).
-- **Sicurezza password**: attivare il controllo HaveIBeenPwned in registrazione (F6-05).
 
 Già pianificati, senza decisioni aperte:
 

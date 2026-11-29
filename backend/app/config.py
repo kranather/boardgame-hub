@@ -8,7 +8,6 @@ load_dotenv(ROOT_DIR / ".env")
 # Configuration
 APP_URL = os.environ.get("APP_URL")
 API_URL = os.environ.get("API_URL")
-HAVEIBEENPWNED_URL = os.environ.get("HAVEIBEENPWNED_URL")
 ENVIRONMENT = os.environ.get("ENVIRONMENT")
 
 # Domain attribute for the auth cookie. In prod we serve the frontend and the

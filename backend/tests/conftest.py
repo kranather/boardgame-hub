@@ -101,7 +101,6 @@ os.environ.update(
         "GOOGLE_CLIENT_ID": "",
         "GOOGLE_CLIENT_SECRET": "",
         "TOKEN_ENCRYPTION_KEY": "",
-        "HAVEIBEENPWNED_URL": "http://hibp.invalid",
         "DEADLINE_SCHEDULER_DISABLED": "1",
         # never send test logs to a real Seq (env.example has its URL)
         "SEQ_URL": "",
