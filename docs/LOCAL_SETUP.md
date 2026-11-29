@@ -52,7 +52,7 @@ Sul server `192.168.1.106`: `boardgame_hub_dev` con i ruoli `boardgame_hub_app_d
 Possibile per una prova veloce, con tre cautele:
 
 1. `DEADLINE_SCHEDULER_DISABLED=1` nel `.env`: sul server gira già uno scheduler, due scheduler sulle stesse sessioni chiudono e notificano due volte.
-2. **Non** lanciare `alembic upgrade` dal PC su `test`: lo fa la pipeline Drone al deploy. Controlla piuttosto che lo schema sia allineato al codice: `SELECT version_num FROM alembic_version;` deve dare la revisione `head` del branch (`alembic heads`).
+2. **Non** lanciare `alembic upgrade` dal PC su `test`: lo fa la pipeline Woodpecker al deploy. Controlla piuttosto che lo schema sia allineato al codice: `SELECT version_num FROM alembic_version;` deve dare la revisione `head` del branch (`alembic heads`).
 3. Utenti, gruppi e notifiche creati durante la prova restano nel DB condiviso.
 
 ## 3. Backend: configurazione, migrazioni, avvio
@@ -83,7 +83,7 @@ Le variabili `REACT_APP_*` si leggono solo all'avvio: dopo una modifica riavvia 
 
 ## 5. Test e controlli
 
-Gli stessi che esegue la pipeline Drone prima del deploy.
+Gli stessi che esegue la pipeline Woodpecker prima del deploy.
 
 ```powershell
 # backend (da backend/) — non serve alcun DB: i test avviano un PostgreSQL incorporato
@@ -91,11 +91,11 @@ Gli stessi che esegue la pipeline Drone prima del deploy.
 .\venv\Scripts\python -m ruff check .
 .\venv\Scripts\python -m mypy app
 
-# frontend (da frontend/): test Jest e build come in Drone (ogni warning ESLint = errore)
+# frontend (da frontend/): test Jest e build come nella pipeline (ogni warning ESLint = errore)
 $env:CI = "true"; yarn test --watchAll=false; yarn build; Remove-Item Env:CI
 ```
 
-In locale, senza `CI`, gli avvisi ESLint compaiono nel terminale di `yarn start` e `yarn build` ma non bloccano nulla. In Drone fermano la build e il deploy: conviene correggerli prima del merge.
+In locale, senza `CI`, gli avvisi ESLint compaiono nel terminale di `yarn start` e `yarn build` ma non bloccano nulla. Nella pipeline fermano la build e il deploy: conviene correggerli prima del merge.
 
 I test del backend ignorano `backend/.env` (lo neutralizza `tests/conftest.py`): non toccano mai il tuo database.
 
@@ -110,5 +110,5 @@ I test del backend ignorano `backend/.env` (lo neutralizza `tests/conftest.py`):
 | Le chiamate vanno a `.../undefined/api/...` | `REACT_APP_BACKEND_URL` mancante | crea `frontend/.env.development.local` e riavvia `yarn start` |
 | Il modulo di registrazione non compare | `REACT_APP_ENABLE_REGISTRATION` non è `true` | impostala e riavvia `yarn start` |
 | Warning `Failed to parse source map ... capacitor-google-auth` | source map incomplete della libreria | innocuo, l'app compila (`Compiled with warnings`); in CI viene ignorato |
-| In Drone `build-react` fallisce con `Treating warnings as errors because process.env.CI = true` | un warning ESLint (es. variabile inutilizzata, dipendenza mancante in `useEffect`) | correggilo (riga indicata nel log); riproducibile in locale con `$env:CI="true"; yarn build` |
+| In Woodpecker `frontend-build` fallisce con `Treating warnings as errors because process.env.CI = true` | un warning ESLint (es. variabile inutilizzata, dipendenza mancante in `useEffect`) | correggilo (riga indicata nel log); riproducibile in locale con `$env:CI="true"; yarn build` |
 | Ricerca/import BGG: "token not configured" | `BGG_API_TOKEN` vuoto | vedi [`BGG_API_SETUP.md`](BGG_API_SETUP.md) |

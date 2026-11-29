@@ -35,7 +35,7 @@ I messaggi seguono [Conventional Commits](https://www.conventionalcommits.org/),
 
 ## Test e controlli prima del merge
 
-Gli stessi che Drone esegue: se falliscono in CI non c'è deploy.
+Gli stessi che esegue la pipeline Woodpecker: se falliscono in CI non c'è deploy.
 
 **Backend** (da `backend/`, con il venv attivo e `requirements-dev.txt` installato):
 
@@ -55,7 +55,7 @@ CI=true yarn test --watchAll=false
 CI=true yarn build
 ```
 
-Con `CI=true` ogni warning ESLint è un errore, come in Drone. Su Windows lancia questi comandi da Git Bash.
+Con `CI=true` ogni warning ESLint è un errore, come nella pipeline. Su Windows lancia questi comandi da Git Bash.
 
 **Script di deploy e rilascio** (dalla radice del repository, in Git Bash; servono solo se tocchi `cicd/`, `frontend/scripts/` o `.githooks/`):
 
@@ -68,7 +68,7 @@ npx --yes bats@1.11.0 cicd/tests
 - I test `bats` (`cicd/tests/`) eseguono gli script veri con `systemctl`, `sudo`, `python3`, `pip` e `npm` finti nel `PATH`, in un filesystem finto con le cartelle del server: nessun server, nessun root. Ogni chiamata finta finisce in un log che il test controlla.
 - I file di `cicd/tests/fixtures/` sono i comandi eseguiti e le unit installate per ogni ambiente. Se cambi apposta il comportamento di uno script, rigenerali con `UPDATE_FIXTURES=1 npx --yes bats@1.11.0 cicd/tests` e rileggi il diff prima del commit.
 - Se cambi un comando `sudo` in uno script, aggiorna anche `cicd/sudoers/boardgame-hub`: un test lo controlla, e il file va reinstallato sul server (`docs/DEPLOYMENT.md`, sezione sudoers).
-- Su Windows i due test sui permessi del `.env` vengono saltati (NTFS non ha permessi Unix); in Drone girano.
+- Su Windows i due test sui permessi del `.env` vengono saltati (NTFS non ha permessi Unix); nella pipeline girano.
 - `.gitattributes` tiene gli script in LF anche nelle copie Windows: con CRLF né `bash` né `shellcheck` li leggono.
 
 ### Regole per i test
@@ -80,7 +80,7 @@ npx --yes bats@1.11.0 cicd/tests
 ## Migrazioni
 
 - Si generano da `backend/` con `alembic revision --autogenerate -m "<descrizione>"`; il nome del file segue `AAAAMMGG_<rev>_<slug>`. Rileggi sempre la migrazione generata.
-- Le migrazioni sui server le applica solo la pipeline Drone, prima del deploy del codice: devono restare compatibili con la versione precedente del codice per qualche minuto.
+- Le migrazioni sui server le applica solo la pipeline Woodpecker, prima del deploy del codice: devono restare compatibili con la versione precedente del codice per qualche minuto.
 - Il DB salva gli enum per **nome** (`'VOTING'`), mentre dentro le colonne JSONB i valori sono minuscoli (`'accepted'`). Dettagli in [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md).
 
 ## Stile
@@ -107,4 +107,4 @@ npx --yes bats@1.11.0 cicd/tests
 
 - I file `.env` non si committano. Per documentare le variabili si aggiornano i modelli `backend/env.example` e `frontend/env.example` e [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md).
 - Mai password, token o email reali nei log, nei test o nella documentazione.
-- I segreti di deploy stanno solo nei segreti di Drone.
+- I segreti di deploy stanno solo nei segreti di Woodpecker.

@@ -2,7 +2,7 @@
 #
 # The scripts run for real, from a tools folder laid out as on the server,
 # inside a fake filesystem root ($ROOT). systemctl, sudo, python3, pip and
-# npm are fakes put first in PATH: no server, no root, no network. Every fake
+# curl are fakes put first in PATH: no server, no root, no network. Every fake
 # call is appended to "$CALLS"; calls_log prints it with $ROOT stripped, so
 # the paths are the real server paths.
 
@@ -10,12 +10,9 @@
 CICD_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 REPO_DIR="$(cd "$CICD_DIR/.." && pwd)"
 
-# The four environments of deploy-backend.sh / deploy-frontend.sh:
+# The environment of deploy-backend.sh (production, CT 170):
 # component, service, folder, port, user.
-ENV_TESTING_BACKEND="backend boardgame /opt/boardgame-hub/backend 8001 boardgame"
-ENV_COLL_BACKEND="backend boardgame-coll /opt/boardgame-hub-coll/backend 8002 boardgame-coll"
-ENV_TESTING_FRONTEND="frontend boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame"
-ENV_COLL_FRONTEND="frontend boardgame-coll-frontend /opt/boardgame-hub-coll/frontend 3001 boardgame-coll"
+ENV_BACKEND="backend boardgame /opt/boardgame-hub/backend 8001 boardgame"
 
 # deploy-nginx.sh in production (CT 170): site, frontend folder, backend
 # port, app host, API host.
@@ -25,7 +22,7 @@ setup() {
   # The bats step of the pipeline gets the variables of the manual run
   # (DEPLOY_ANY_BRANCH=yes) and those of the CI: a test sees only what it
   # sets, wherever it runs.
-  unset DEPLOY_ANY_BRANCH DEPLOY_HOST CI_COMMIT_BRANCH CI_COMMIT_SHA DRONE_BRANCH \
+  unset DEPLOY_ANY_BRANCH DEPLOY_HOST CI_COMMIT_BRANCH CI_COMMIT_SHA \
     APP_VERSION BIND_HOST NGINX_CONF SERVICE_FILE LOG_LEVEL SEQ_URL SEQ_API_KEY \
     SEQ_MIN_LEVEL TOKEN_EXPIRY_HOURS \
     DEADLINE_SCHEDULER_DISABLED DEADLINE_SCHEDULER_INTERVAL_SECONDS \
@@ -44,7 +41,7 @@ setup() {
   HEALTH_ATTEMPTS=2
   export CALLS UNITS FAKE_PYTHON_VERSION HEALTH_INTERVAL HEALTH_ATTEMPTS
 
-  # The fakes start with "#!/usr/bin/env bash": the bats image used by Drone
+  # The fakes start with "#!/usr/bin/env bash": the bats image of the pipeline
   # (bats/bats, Alpine) has bash in /usr/local/bin and no /bin/bash.
 
   # systemctl: list-unit-files prints the units in "$UNITS"; stop fails, like
@@ -85,17 +82,6 @@ EOF
   cat > "$FAKE_BIN/pip" <<'EOF'
 #!/usr/bin/env bash
 echo "pip $*" >> "$CALLS"
-EOF
-
-  # npm install --prefix DIR ...: the serve executable in DIR
-  cat > "$FAKE_BIN/npm" <<'EOF'
-#!/usr/bin/env bash
-echo "npm $*" >> "$CALLS"
-if [ "$1 $2" = "install --prefix" ]; then
-  mkdir -p "$3/node_modules/.bin"
-  printf '#!/bin/sh\n' > "$3/node_modules/.bin/serve"
-  chmod +x "$3/node_modules/.bin/serve"
-fi
 EOF
 
   # curl: succeeds unless FAKE_CURL_FAIL=1 (service not answering)
@@ -152,7 +138,7 @@ installed_units() {
   for unit in "$@"; do echo "$unit.service" >> "$UNITS"; done
 }
 
-# use_env "$ENV_COLL_BACKEND": sets COMPONENT SERVICE DEPLOY PORT SUSER, plus
+# use_env "$ENV_BACKEND": sets COMPONENT SERVICE DEPLOY PORT SUSER, plus
 # DIR (deploy folder), TOOLS (tools folder) and UNIT (installed unit) inside
 # $ROOT, and creates the folders.
 use_env() {

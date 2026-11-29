@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a signed testing APK locally with the same configuration produced
-# by the Drone CI pipeline. Reads secrets from frontend/.env.local-build
+# by the CI pipeline. Reads secrets from frontend/.env.local-build
 # (which is gitignored — secrets never leave your machine).
 #
 # Usage:

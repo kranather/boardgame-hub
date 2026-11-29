@@ -54,7 +54,7 @@ def _migration_model_imports() -> str:
 
 
 def test_migrations_do_not_need_the_jwt_secret():
-    """F1-21: Drone runs `alembic upgrade head` in a step that only has the DB
+    """F1-21: the pipeline runs `alembic upgrade head` in a step that only has the DB
     credentials. Importing the ORM models pulled in app.config, which refused
     to load without JWT_SECRET, so every deploy failed before migrating."""
     result = _run_python(_migration_model_imports(), ENVIRONMENT="testing", JWT_SECRET="")

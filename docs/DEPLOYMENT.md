@@ -9,7 +9,7 @@ Come gli script di [`cicd/`](../cicd/) installano backend e sito su un server. *
 | Produzione | CT 170 (`192.168.1.170`), pipeline Woodpecker [`.woodpecker/production.yaml`](../.woodpecker/production.yaml) ([`PRODUCTION.md`](PRODUCTION.md)) |
 | Testing (`-test`) | **da ricreare** da zero, in un CT dedicato con la sua pipeline Woodpecker |
 | VM 104 (`192.168.1.104`, "bgg2") | **spenta** il 2026-11-28, non parte al boot, fuori dal backup notturno; ultimo backup `vzdump-qemu-104-2026_11_28-02_07_59` sul NAS. Da eliminare |
-| Drone (CT 105) | **fermo**: container rimossi; restano `/srv/drone`, immagini, OAuth App e segreti. Da pulire (F9-05) |
+| Drone (CT 105) | **fermo**: container rimossi; nel repository non resta più nulla. Restano da pulire, a cura dell'utente, `/srv/drone`, le immagini, l'OAuth App e i segreti (F9-05) |
 | Ambiente "coll" (VM 104, porte 8002/3001) | **non esiste più**: spento con la VM 104 |
 
 Sulla VM 104 giravano il vecchio `cloudflared`, la vecchia produzione (chiamata "testing", porte 8001 e 3000, servizio `boardgame-frontend` con `serve`) e "coll". La descrizione completa di quel deploy è nella storia git: `git show 56dfc96:docs/DEPLOYMENT.md`.
@@ -58,13 +58,9 @@ Si installa a mano, controllando sempre la sintassi con `visudo -cf` prima di co
 
 Limite noto: chi può installare una unit systemd o un sito nginx può anche scriverne uno che esegue codice come root. Il file riduce gli errori e rende espliciti i comandi, ma l'utente di deploy resta un utente di fiducia.
 
-## Cosa resta del vecchio deploy nel repository
+## Cosa è stato tolto dal repository
 
-Fino alla dismissione di Drone (F9-05) restano, senza essere usati:
-
-- [`.drone.yml`](../.drone.yml), con `SERVER: 192.168.1.104` e `http://192.168.1.104:3001` in `CORS_ORIGINS`: non arriva a nessun server, perché Drone è fermo e la VM spenta;
-- `cicd/deploy-frontend.sh` e `cicd/systemd/frontend.service` (frontend con `serve`), i test `bats` e le fixture `cicd/tests/fixtures/boardgame-frontend.*` e `boardgame-coll*`;
-- il valore predefinito `BIND_HOST=0.0.0.0` di `deploy-lib.sh`, pensato per la VM 104 (la pipeline di produzione passa sempre `127.0.0.1`).
+Con F9-05 (2026-11-29) sono usciti `.drone.yml`, `cicd/deploy-frontend.sh`, `cicd/systemd/frontend.service`, i test `bats` e le fixture del frontend con `serve` e di "coll". Il valore predefinito di `BIND_HOST` in `deploy-lib.sh` è ora `127.0.0.1`: `0.0.0.0` va chiesto in modo esplicito. Il vecchio testo è nella cronologia git (`git show 56dfc96:docs/DEPLOYMENT.md`).
 
 `backend/Dockerfile` e `frontend/Dockerfile` non sono usati da nessuna pipeline. Quello del backend è allineato a Python 3.12 (F2-05); quello del frontend usa ancora Node 18, mentre la CI usa Node 24.
 

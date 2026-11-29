@@ -1,4 +1,4 @@
-# Same Python minor version as the Drone CI image (python:3.12.3), which also
+# Same Python minor version as the CI image (python:3.12.3), which also
 # compiles the .pyc files that are deployed.
 FROM python:3.12-slim
 

@@ -100,28 +100,28 @@ backend_step_env() {
 # --- backend behind nginx, health check (F8-05) -------------------------------------
 
 @test "backend: BIND_HOST=127.0.0.1 puts uvicorn on localhost only" {
-  with_env_file "$ENV_TESTING_BACKEND"
+  with_env_file "$ENV_BACKEND"
   export BIND_HOST=127.0.0.1
-  run_env "$ENV_TESTING_BACKEND"
+  run_env "$ENV_BACKEND"
 
   assert_success
   grep -qxF "ExecStart=/opt/boardgame-hub/backend/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001" <(sed "s|$ROOT||g" "$UNIT")
 }
 
 @test "backend: an invalid BIND_HOST stops before touching the service" {
-  with_env_file "$ENV_TESTING_BACKEND"
+  with_env_file "$ENV_BACKEND"
   installed_units boardgame
   export BIND_HOST=192.168.1.170
-  run_env "$ENV_TESTING_BACKEND"
+  run_env "$ENV_BACKEND"
 
   [ "$status" -eq 2 ]
   not_called "systemctl stop boardgame"
 }
 
 @test "backend: the deploy fails if the service does not answer after the restart" {
-  with_env_file "$ENV_TESTING_BACKEND"
+  with_env_file "$ENV_BACKEND"
   export FAKE_CURL_FAIL=1
-  run_env "$ENV_TESTING_BACKEND"
+  run_env "$ENV_BACKEND"
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"non risponde"* ]]

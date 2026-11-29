@@ -13,7 +13,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=cicd/deploy-lib.sh
 source "$SCRIPT_DIR/deploy-lib.sh"
 
-# La versione della CI (immagine python:3.12.x): Drone compila i .pyc con
+# La versione della CI (immagine python:3.12.x): la pipeline compila i .pyc con
 # questa versione, e i test girano con questa.
 REQUIRED_PYTHON=3.12
 

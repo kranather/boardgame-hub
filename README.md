@@ -19,7 +19,7 @@ Web app (e app Android) per organizzare serate di giochi da tavolo tra amici: gr
 | Frontend | React 19 (Create React App + craco), Tailwind CSS, shadcn/ui, axios |
 | Mobile | Capacitor 8 (Android), Google Sign-In nativo |
 | Integrazioni | BoardGameGeek XML API2, Google OAuth e Calendar, Resend (email) |
-| CI/CD | Drone (`.drone.yml`): controlli, migrazioni, deploy via systemd, APK e release GitHub |
+| CI/CD | Woodpecker (`.woodpecker/production.yaml`): controlli, migrazioni, deploy (systemd e nginx), APK e release GitHub |
 
 ## Avvio rapido
 
@@ -46,7 +46,7 @@ Test: `python -m pytest` in `backend/` (avvia da solo un PostgreSQL incorporato)
 ```
 backend/    API FastAPI: app/api (router), app/repositories (accesso ai dati), app/services, alembic/ (migrazioni), tests/
 frontend/   SPA React e progetto Android (Capacitor)
-cicd/       script di deploy richiamati da Drone
+cicd/       script di deploy richiamati da Woodpecker
 docs/       documentazione (indice in docs/README.md)
 ```
 

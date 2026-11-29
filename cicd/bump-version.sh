@@ -4,7 +4,7 @@
 # If no commit implies a bump, a patch is applied by default
 # (every manual release trigger produces a new version).
 #
-#   bump-version.sh            both steps at once (Drone)
+#   bump-version.sh            both steps at once
 #   bump-version.sh prepare    new version in package.json and .release-version,
 #                              no commit: the build uses it
 #   bump-version.sh publish    commit, tag and push the prepared version: last
@@ -21,7 +21,7 @@ esac
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
-BRANCH="${CI_COMMIT_BRANCH:-${DRONE_BRANCH:-development}}"
+BRANCH="${CI_COMMIT_BRANCH:-development}"
 
 publish() {
   local version

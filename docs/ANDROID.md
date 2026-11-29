@@ -14,14 +14,14 @@ L'app Android è il frontend React impacchettato con **Capacitor 8** (`frontend/
 
 ### Variabili lette da Gradle
 
-| Variabile | Effetto | Valore in CI (testing) |
+| Variabile | Effetto | Valore in CI (produzione) |
 |---|---|---|
-| `ANDROID_APP_ID_SUFFIX` | suffisso del pacchetto: `com.boardgame.hub` + suffisso | `.testing` |
-| `ANDROID_VERSION_NAME_SUFFIX` | suffisso del `versionName` | `-testing` |
+| `ANDROID_APP_ID_SUFFIX` | suffisso del pacchetto: `com.boardgame.hub` + suffisso | vuoto (`.testing` per il futuro ambiente testing) |
+| `ANDROID_VERSION_NAME_SUFFIX` | suffisso del `versionName` | vuoto |
 | `ANDROID_KEYSTORE_FILE` | keystore di firma; se manca l'APK release **non è firmato** (non installabile) | `/tmp/release.keystore` |
-| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | credenziali del keystore | dai segreti Drone |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | credenziali del keystore | dai segreti Woodpecker |
 | `ANDROID_APPLINKS_HOST` | sovrascrive l'host degli App Link di `variables.gradle` | non impostata |
-| `REACT_APP_GOOGLE_CLIENT_ID_WEB` | letta da `capacitor.config.js` durante `npx cap sync`: `serverClientId` del plugin Google | segreto `GOOGLE_CLIENT_ID_TESTING` |
+| `REACT_APP_GOOGLE_CLIENT_ID_WEB` | letta da `capacitor.config.js` durante `npx cap sync`: `serverClientId` del plugin Google | segreto `GOOGLE_CLIENT_ID` |
 
 Pacchetti diversi (`com.boardgame.hub` e `com.boardgame.hub.testing`) si possono installare insieme sullo stesso telefono.
 
@@ -29,7 +29,7 @@ Pacchetti diversi (`com.boardgame.hub` e `com.boardgame.hub.testing`) si possono
 
 `build.gradle` legge `frontend/package.json` (aggiornato da `bump-version`, vedi [`RELEASE.md`](RELEASE.md)):
 
-- `versionName` = versione + suffisso, per esempio `1.2.0-testing`;
+- `versionName` = versione + suffisso, per esempio `1.2.0` (`1.2.0-testing` con il suffisso dell'ambiente testing);
 - `versionCode` = `major × 10000 + minor × 100 + patch` (1.2.0 → 10200). Minor e patch devono restare sotto 100, altrimenti il codice non cresce in modo monotono.
 
 ## Google Sign-In nativo
@@ -69,14 +69,14 @@ Se cambi chiave di firma, aggiorna l'impronta in `assetlinks.json`, altrimenti A
 
 ## Build in CI
 
-Lo step `build-apk` di `react-cicd` (immagine `mingc/android-build-box`):
+Lo step `build-apk` di [`.woodpecker/production.yaml`](../.woodpecker/production.yaml) (solo `main`, immagine `mingc/android-build-box`) esegue [`cicd/ci/build-apk.sh`](../cicd/ci/build-apk.sh):
 
-1. controlla che i quattro segreti di firma ci siano, decodifica `ANDROID_KEYSTORE_BASE64_TESTING` in `/tmp/release.keystore`;
-2. scrive `frontend/.env` come `build-react`, `yarn install` con le devDependencies, `yarn build` (qui con `CI=false` e ESLint disattivato: il lint è già stato fatto da `build-react`);
+1. controlla che i quattro segreti di firma ci siano e decodifica `ANDROID_KEYSTORE_BASE64` in `/tmp/release.keystore` (cancellato a fine step);
+2. non ricompila React: usa `frontend/build` e `node_modules` dello step `frontend-build` (F8-10), che ha già fatto test e ESLint;
 3. `npx cap sync android`, `./gradlew assembleRelease`;
-4. copia l'APK in `boardgame-hub-v<versione>-testing.apk`, che `github-release` allega alla release; cancella il keystore.
+4. copia l'APK in `dist/boardgame-hub-v<versione>.apk` (con `-<ambiente>` se l'ambiente non è `production`), che lo step `release` allega alla release GitHub.
 
-Per creare il segreto del keystore: `base64 -w0 release.keystore` e incolla l'output nel segreto `ANDROID_KEYSTORE_BASE64_TESTING`.
+Per creare il segreto del keystore: `base64 -w0 release.keystore` e incolla l'output nel segreto `ANDROID_KEYSTORE_BASE64`.
 
 ## Build in locale
 

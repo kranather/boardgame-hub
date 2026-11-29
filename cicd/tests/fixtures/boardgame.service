@@ -14,7 +14,7 @@ WorkingDirectory=/opt/boardgame-hub/backend
 # --host: 127.0.0.1 dietro nginx (CT 170), 0.0.0.0 altrove (BIND_HOST). uvicorn
 # accetta X-Forwarded-For e X-Forwarded-Proto solo da 127.0.0.1 (default),
 # cioè da nginx.
-ExecStart=/opt/boardgame-hub/backend/venv/bin/uvicorn server:app --host 0.0.0.0 --port 8001
+ExecStart=/opt/boardgame-hub/backend/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001
 Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1

@@ -191,7 +191,7 @@ steps:
   # --- APK and release (main only) ----------------------------------------------------
 
   # Uses frontend/build and node_modules of frontend-build (F8-10).
-  # Unpinned image, as in .drone.yml: to be pinned with F8-11.
+  # Unpinned image: to be pinned with F8-11.
   - name: build-apk
     image: mingc/android-build-box:latest
     environment:

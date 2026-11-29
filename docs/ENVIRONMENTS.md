@@ -32,7 +32,7 @@ Fino al 2026-11-25 l'ambiente servito dall'utente `boardgame` sulla VM 104 (`192
 |---|---|---|
 | `ENVIRONMENT=testing`, `REACT_APP_ENV=testing` nella pipeline | production | **fatto**: `production` nella pipeline Woodpecker |
 | DB `boardgame_hub_testing`, ruoli `boardgame_hub_app_testing`, `boardgame_hub_migrations_testing` | production (oggi) | **diventa il DB dell'ambiente testing**, con il nome attuale (decisione utente, Q16: eccezione alla desinenza `_test`, che resta riservata a `pytest`). La produzione ha un **DB nuovo**, `boardgame_hub` |
-| segreti Drone `*_TESTING` (e `SSH_KEY_DEPLOY_STAGING`, `TOKEN_ENCRYPTION_KEY_COLL`) | production | **fatto**: in Woodpecker senza desinenza (`TOKEN_ENCRYPTION_KEY` con il valore di `TOKEN_ENCRYPTION_KEY_COLL`). I segreti di Drone sono da cancellare con Drone (F9-05) |
+| segreti Drone `*_TESTING` (e `SSH_KEY_DEPLOY_STAGING`, `TOKEN_ENCRYPTION_KEY_COLL`) | production | **fatto**: in Woodpecker senza desinenza (`TOKEN_ENCRYPTION_KEY` con il valore di `TOKEN_ENCRYPTION_KEY_COLL`). I segreti di Drone sono da cancellare con Drone (F9-05, azione dell'utente) |
 | APK `com.boardgame.hub.testing`, versione `-testing` | production | → `com.boardgame.hub` (decisione utente), firmato con un keystore di produzione nuovo: è un'app nuova da installare. `assetlinks.json` **fatto**; client OAuth Android da creare prima del primo rilascio da `main` ([`ANDROID.md`](ANDROID.md)). `.testing` resta al futuro ambiente testing, con il vecchio keystore |
 | servizio `boardgame-frontend` (`serve` su Node) | production | **fatto**: sostituito da nginx sul CT 170 |
 | ambiente "coll" (`boardgame-coll`, `boardgame-coll-frontend`, utente `boardgame-coll`, `/opt/boardgame-hub-coll`, porte 8002/3001) | testing | **non esiste più**: spento con la VM 104 il 2026-11-28. Il testing si ricrea da zero in un CT suo con i nomi `-test` (`boardgame-test`, `/opt/boardgame-hub-test`, ...: Q17). I valori dei `.env` di "coll" e della vecchia produzione sono nel password manager dell'utente |
@@ -45,7 +45,7 @@ Fino al 2026-11-25 l'ambiente servito dall'utente `boardgame` sulla VM 104 (`192
 | testing | **da ricreare**: un CT dedicato, solo LAN, con la sua pipeline Woodpecker | `boardgame_hub_testing` (il DB della vecchia produzione sulla VM 104) |
 | development | macchina dello sviluppatore | `boardgame_hub_dev`, ruoli `boardgame_hub_migrations_dev` e `boardgame_hub_app_dev` |
 
-CI: Woodpecker su CT 105; Drone, sullo stesso CT, è fermo e da pulire (F9-05). Traffico pubblico: Cloudflare → `cloudflared` e Nginx Proxy Manager sul CT 168 → CT 170 ([`PRODUCTION.md`](PRODUCTION.md#traffico-in-ingresso)). Dettagli sui database: [`database/README.md`](database/README.md).
+CI: Woodpecker su CT 105; Drone, sullo stesso CT, è fermo e fuori dal repository (resta da pulire il CT, F9-05). Traffico pubblico: Cloudflare → `cloudflared` e Nginx Proxy Manager sul CT 168 → CT 170 ([`PRODUCTION.md`](PRODUCTION.md#traffico-in-ingresso)). Dettagli sui database: [`database/README.md`](database/README.md).
 
 ## Da quale branch si pubblica (Q15)
 
@@ -56,5 +56,3 @@ CI: Woodpecker su CT 105; Drone, sullo stesso CT, è fermo e da pulire (F9-05). 
 | qualsiasi | un altro branch | **avvio manuale** con variabili impostate al lancio del build (per esempio l'ambiente di destinazione), che sostituiscono la scelta automatica. Serve a pubblicare un branch di prova senza fare merge |
 
 In produzione, da un altro branch: `DEPLOY_ANY_BRANCH=yes` ([`PRODUCTION.md`](PRODUCTION.md#come-si-lancia)).
-
-Alcuni documenti parlano ancora di Drone e chiamano "testing" la vecchia produzione ([`RELEASE.md`](RELEASE.md), [`ANDROID.md`](ANDROID.md), [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`LOCAL_SETUP.md`](LOCAL_SETUP.md)): si aggiornano con la dismissione di Drone (F9-05).

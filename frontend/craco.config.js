@@ -39,7 +39,7 @@ const webpackConfig = {
       // hooks rules. CRA's own base config is minimal: the full one normally
       // comes from package.json "eslintConfig", which this project does not
       // have. eslint-config-react-app lives inside react-scripts, so it is
-      // resolved from there (F2-08). In CI (CI=true, set by Drone) every
+      // resolved from there (F2-08). In CI (CI=true, set by the CI) every
       // warning fails the build.
       extends: [
         require.resolve("eslint-config-react-app", {
