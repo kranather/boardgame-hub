@@ -22,7 +22,6 @@ from app.models.bgg import (
     BggSearchResponse,
     BggSearchResult,
     BggStatusResponse,
-    CollectionImportResponse,
     ImportJobResponse,
 )
 from app.repositories.postgresqldb.postgres_boardgames_repository import PostgresBoardGameRepository
@@ -319,55 +318,6 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
         subtype=item.get("type"),
         parent_bgg_id=parent_bgg_id,
     )
-
-
-def _parse_collection_item(item: ET.Element) -> BggGameData | None:
-    """Extract game data from BGG XML collection"""
-
-    try:
-        bgg_id = item.get("objectid") or ""
-        name_elem = item.find("name")
-        name = name_elem.text or "Unknown" if name_elem is not None else "Unknown"
-
-        stats = item.find("stats")
-        min_players = max_players = playing_time = None
-        if stats is not None:
-            min_players = int(v) if (v := stats.get("minplayers")) else None
-            max_players = int(v) if (v := stats.get("maxplayers")) else None
-            playing_time = int(v) if (v := stats.get("playingtime")) else None
-
-        image_elem = item.find("image")
-        year_elem = item.find("yearpublished")
-
-        weight = None
-        rating_elem = item.find("stats/rating/averageweight")
-        if rating_elem is not None:
-            try:
-                weight = float(rating_elem.get("value", 0)) or None
-            except (ValueError, TypeError):
-                pass
-
-        return BggGameData(
-            bgg_id=bgg_id,
-            canonical_name=name,
-            min_players=min_players,
-            max_players=max_players,
-            playing_time=playing_time,
-            year_released=(
-                int(year_elem.text)
-                if year_elem is not None and year_elem.text
-                else None
-            ),
-            image_url=image_elem.text if image_elem is not None else None,
-            weight=weight,
-            subtype=item.get("subtype", "boardgame"),
-        )
-    except Exception as e:
-        logger.warning(
-            "BGG collection item %(BggId)s not parsed: %(Error)s",
-            {"BggId": item.get("objectid", ""), "Error": f"{type(e).__name__}: {e}"},
-        )
-        return None
 
 
 # ==================== HTTP FETCHERS ====================
@@ -672,81 +622,3 @@ async def acknowledge_import(
         _import_jobs[user_id_str] = job
         raise HTTPException(status_code=409, detail="Import still in progress")
     return ImportJobResponse(**job)
-
-
-@bgg_router.post("/import-collection", response_model=CollectionImportResponse)
-async def import_bgg_collection(
-    current_user: UserResponse = Depends(get_current_user),
-    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
-    user_libraries_repo: UserLibrariesRepository = Depends(
-        get_user_libraries_repository
-    ),
-):
-    _require_token()
-
-    bgg_username = current_user.bgg_username
-    if not bgg_username:
-        raise HTTPException(
-            status_code=400,
-            detail="BGG username not set. Configure it in settings.",
-        )
-
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        collection_xml = await _fetch_bgg_collection(client, bgg_username)
-
-    try:
-        root = ET.fromstring(collection_xml)
-    except ET.ParseError as e:
-        logger.error("BGG collection XML not parsed: %(Error)s", {"Error": str(e)})
-        raise HTTPException(status_code=502, detail="Invalid response from BGG API")
-
-    items = root.findall("item")
-    if not items:
-        return CollectionImportResponse(
-            total_found=0, imported=0, skipped=0, errors=0, games=[]
-        )
-
-    imported_games: list[str] = []
-    skipped = 0
-    errors = 0
-
-    for item in items:
-        game_data = _parse_collection_item(item)
-        if game_data is None:
-            errors += 1
-            continue
-        try:
-            game_id = await _upsert_game(game_data, boardgames_repo)
-            added = await _add_to_library_if_missing(
-                current_user.id, game_id, user_libraries_repo
-            )
-            if added:
-                imported_games.append(game_data.canonical_name)
-            else:
-                skipped += 1
-        except Exception as e:
-            logger.warning(
-                "BGG import: game %(BggId)s not imported: %(Error)s",
-                {"BggId": game_data.bgg_id, "Error": f"{type(e).__name__}: {e}"},
-            )
-            errors += 1
-
-    logger.info(
-        "BGG import for user %(UserId)s done: %(Total)d found, %(Imported)d imported, "
-        "%(Skipped)d skipped, %(Errors)d errors",
-        {
-            "UserId": str(current_user.id),
-            "Total": len(items),
-            "Imported": len(imported_games),
-            "Skipped": skipped,
-            "Errors": errors,
-        },
-    )
-
-    return CollectionImportResponse(
-        total_found=len(items),
-        imported=len(imported_games),
-        skipped=skipped,
-        errors=errors,
-        games=imported_games[:50],
-    )

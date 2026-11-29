@@ -134,7 +134,7 @@ La pipeline si connette al CT 170 con `StrictHostKeyChecking=yes` e con la chiav
   - ogni altra route va a `index.html`, perché le route sono di React.
 - **`api.kranather.eu`**:
   - proxy verso `127.0.0.1:8001`, con `X-Forwarded-For` e `X-Forwarded-Proto` (che uvicorn accetta solo da `127.0.0.1`);
-  - timeout di 300 secondi, per l'import sincrono da BGG.
+  - timeout di 300 secondi: ricerca e import di un gioco da BGG ritentano fino a circa un minuto e mezzo.
 
 `deploy-nginx.sh` installa la configurazione a ogni deploy e poi esegue `nginx -t`. Se il controllo fallisce rimette la configurazione precedente, salvata accanto agli strumenti come `boardgame-hub.conf.previous`, e il deploy fallisce. Una modifica fatta a mano sul server viene sovrascritta: si cambia il modello nel repository.
 

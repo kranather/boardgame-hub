@@ -16,7 +16,6 @@ Richiede `BGG_API_TOKEN` (inviato come `Authorization: Bearer`); senza token gli
 | `POST /api/bgg/import-collection/start` | Avvia l'import asincrono della collezione BGG dell'utente (serve `bgg_username` nel profilo); 409 se un import è già in corso |
 | `GET /api/bgg/import-collection/status` | Stato del job (il frontend lo interroga ogni `REACT_APP_IMPORT_POLL_INTERVAL_MS`) |
 | `POST /api/bgg/import-collection/acknowledge` | Il frontend conferma di aver mostrato l'esito; il job viene dimenticato |
-| `POST /api/bgg/import-collection` | Import **sincrono** legacy: non usato dal frontend, da rimuovere (F4-06) |
 
 Dettagli dell'import:
 
