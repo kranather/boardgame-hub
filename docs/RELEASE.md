@@ -34,10 +34,47 @@ Dopo ogni rilascio, in locale: porta il commit di release in `development` (`git
 
 Lo step `release` crea la release dopo `build-apk`:
 
-- crea una release pubblica (non bozza, non pre-release) sul tag, con nome uguale al tag e senza note;
+- crea una release pubblica (non bozza, non pre-release) sul tag, con nome uguale al tag e con le note di rilascio come testo (`.release-notes.md`, vedi sotto);
 - allega l'APK `boardgame-hub-v<versione>.apk`.
 
 Se la creazione fallisce (token, oppure release già esistente per quel tag) lo step stampa la risposta di GitHub dopo `Errore creazione release` ed esce con errore.
+
+## Note di rilascio
+
+Le scrive [`cicd/release-notes.sh`](../cicd/release-notes.sh) nello step `version`, sugli stessi commit che decidono il salto di versione (le regole sono in [`cicd/commit-rules.sh`](../cicd/commit-rules.sh), comuni a `bump-version.sh`). Finiscono in due posti:
+
+- il testo della release GitHub (`.release-notes.md`, inviato come JSON costruito con `jq`);
+- una sezione `## vX.Y.Z — AAAA-MM-GG` in cima a [`CHANGELOG.md`](../CHANGELOG.md), nello stesso commit `chore(release)` della versione. Una versione che non arriva al rilascio non lascia note.
+
+Due parti (decisione Q14):
+
+1. **Per chi usa l'app**, in italiano: le righe `Nota: ...` dei corpi dei commit, così come sono scritte, una per riga dell'elenco. Contano solo le righe che iniziano esattamente con `Nota: `, da qualsiasi tipo di commit. Se nessun commit ne ha: "Miglioramenti interni.".
+2. **Per chi sviluppa**: la riga del build (numero e link della pipeline Woodpecker, commit, data), poi una riga per commit, `**scope**: oggetto (hash con link)`, raggruppate in quest'ordine:
+
+| Sezione | Commit |
+|---|---|
+| Modifiche incompatibili | `!` nell'oggetto o `BREAKING CHANGE:` a inizio riga del corpo, con il testo del footer |
+| Novità | `feat` |
+| Correzioni | `fix` |
+| Prestazioni | `perf` |
+| Refactor | `refactor` |
+| Pipeline e deploy | `ci`, `build`, e ogni commit con scope `cicd`, `deploy` o `release`, di qualunque tipo |
+
+Esclusi: `docs`, `test`, `style`, `chore`, `revert`, i commit `chore(release)` e i merge. Se non resta nulla: "Solo modifiche interne (documentazione e test).".
+
+**Come scrivere un commit che diventa una buona riga:** l'oggetto si legge da solo, senza il contesto del branch ("keep pending group invites reachable after mark all read", non "fix bug"). Se la modifica si vede nell'app, aggiungi la `Nota:`:
+
+```
+fix(frontend): keep pending group invites reachable after "mark all read"
+
+The dropdown now lists unread notifications plus pending invites.
+
+Nota: gli inviti a un gruppo restano nel menu anche dopo "segna tutte come lette"
+```
+
+**Correggere una release già pubblicata:** il testo si modifica a mano dalla pagina della release su GitHub (*Edit release*). Se va corretto anche `CHANGELOG.md`, si fa con un commit `docs(changelog): ...` su `development`: la pipeline non riscrive le sezioni già pubblicate, aggiunge solo quella nuova in cima.
+
+Le versioni fino a v1.4.0 sono state ricostruite dai tag il 2026-11-29: non hanno righe per gli utenti né il numero del build.
 
 ## Casi da sapere
 

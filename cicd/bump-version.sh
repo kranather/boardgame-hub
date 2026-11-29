@@ -7,7 +7,11 @@
 #   patch  a fix, perf or refactor subject, and the default when nothing else
 #          matches (every manual release trigger produces a new version).
 # Only subjects count for feat/fix/...: a line in a body that looks like one
-# does not.
+# does not. The rules are in commit-rules.sh, shared with release-notes.sh.
+#
+# prepare also writes the release notes (F8-16): .release-notes.md for the
+# GitHub release, and a new section at the top of CHANGELOG.md, committed by
+# publish together with the version.
 #
 #   bump-version.sh            both steps at once
 #   bump-version.sh prepare    new version in package.json and .release-version,
@@ -23,6 +27,10 @@ case "$MODE" in
   *) echo "uso: $(basename "$0") [prepare|publish]" >&2; exit 2 ;;
 esac
 
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=cicd/commit-rules.sh
+source "$SCRIPT_DIR/commit-rules.sh"
+
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
@@ -31,7 +39,7 @@ BRANCH="${CI_COMMIT_BRANCH:-development}"
 publish() {
   local version
   version=$(cat .release-version)
-  git add frontend/package.json
+  git add frontend/package.json CHANGELOG.md
   git commit -m "chore(release): v${version}"
   git tag "v${version}"
   # One push for both: if it is refused, origin gets neither the commit nor
@@ -69,13 +77,13 @@ subjects=$(git log --pretty=format:"%s" "$range")
 bodies=$(git log --pretty=format:"%b" "$range")
 
 bump="none"
-if echo "$subjects" | grep -qE "^[a-z]+(\([a-z0-9._/-]+\))?!:"; then
+if echo "$subjects" | grep -qE "$BREAKING_SUBJECT_RE"; then
   bump="major"
-elif echo "$bodies" | grep -qE "^BREAKING[ -]CHANGE:"; then
+elif echo "$bodies" | grep -qE "$BREAKING_FOOTER_RE"; then
   bump="major"
-elif echo "$subjects" | grep -qE "^feat(\([a-z0-9._/-]+\))?:"; then
+elif echo "$subjects" | grep -qE "$MINOR_RE"; then
   bump="minor"
-elif echo "$subjects" | grep -qE "^(fix|perf|refactor)(\([a-z0-9._/-]+\))?:"; then
+elif echo "$subjects" | grep -qE "$PATCH_RE"; then
   bump="patch"
 fi
 
@@ -110,6 +118,36 @@ sed -i -E "s/^(  \"version\": \")${version_re}(\")/\1${NEW_VERSION}\2/" frontend
 
 # For the next steps (APK name, release) and for publish
 echo "$NEW_VERSION" > .release-version
+
+# Release notes (F8-16): the same commits as the version jump
+release_date=${RELEASE_DATE:-$(date -u +%F)}
+export RELEASE_DATE=$release_date
+bash "$SCRIPT_DIR/release-notes.sh" "$last_tag" HEAD > .release-notes.md
+
+section=$(mktemp)
+trap 'rm -f "$section"' EXIT
+{
+  echo "## v${NEW_VERSION} — ${release_date}"
+  echo
+  bash "$SCRIPT_DIR/release-notes.sh" --heading-level 3 "$last_tag" HEAD
+  echo
+} > "$section"
+if [ ! -f CHANGELOG.md ]; then
+  {
+    echo "# Changelog"
+    echo
+    echo "Una sezione per versione, la più recente in alto, scritta dalla pipeline al rilascio (cicd/release-notes.sh, docs/RELEASE.md)."
+    echo
+  } > CHANGELOG.md
+fi
+# The new section goes before the first "## v", i.e. after the heading and
+# the introduction; at the end if there is no version yet.
+awk -v section="$section" '
+  !done && /^## v/ { while ((getline line < section) > 0) print line; done = 1 }
+  { print }
+  END { if (!done) while ((getline line < section) > 0) print line }
+' CHANGELOG.md > CHANGELOG.md.new
+mv CHANGELOG.md.new CHANGELOG.md
 
 if [ "$MODE" = all ]; then
   publish

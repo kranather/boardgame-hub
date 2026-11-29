@@ -105,3 +105,4 @@ frontend/node_modules/.cache/default-development/0.pack
 # written by cicd/bump-version.sh for the release steps
 .release-version
 db-backup/
+.release-notes.md

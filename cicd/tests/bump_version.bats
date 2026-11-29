@@ -14,7 +14,7 @@ setup() {
   git init -q -b main "$WORK"
   mkdir -p "$WORK/frontend" "$WORK/cicd"
   printf '{\n  "name": "frontend",\n  "version": "1.2.3",\n  "private": true\n}\n' > "$WORK/frontend/package.json"
-  cp "$CICD_DIR/bump-version.sh" "$WORK/cicd/"
+  cp "$CICD_DIR/bump-version.sh" "$CICD_DIR/commit-rules.sh" "$CICD_DIR/release-notes.sh" "$WORK/cicd/"
   git -C "$WORK" config user.name "Test"
   git -C "$WORK" config user.email "test@example.invalid"
   git -C "$WORK" config commit.gpgsign false
@@ -203,4 +203,46 @@ new_version() { cat "$WORK/.release-version"; }
 
   [ "$status" -ne 0 ]
   [ "$(git -C "$ORIGIN" rev-parse main)" = "$origin_head" ]
+}
+
+# --- release notes and CHANGELOG.md (F8-16) ------------------------------------------
+
+@test "prepare writes the release notes of the same commits" {
+  commit "feat: x" "Nota: una cosa nuova"
+  export RELEASE_DATE=2026-11-29
+  bump prepare
+  assert_success
+  grep -qx "## Per chi usa l'app" "$WORK/.release-notes.md"
+  grep -qx -- "- una cosa nuova" "$WORK/.release-notes.md"
+  grep -q -- "^- x (" "$WORK/.release-notes.md"
+}
+
+@test "prepare starts CHANGELOG.md, then adds each version at the top" {
+  export RELEASE_DATE=2026-11-29
+  commit "feat: first"
+  bump prepare
+  assert_success
+  [ "$(head -n 1 "$WORK/CHANGELOG.md")" = "# Changelog" ]
+  grep -qx "## v1.3.0 — 2026-11-29" "$WORK/CHANGELOG.md"
+  grep -qx "### Per chi sviluppa" "$WORK/CHANGELOG.md"
+  grep -qx "#### Novità" "$WORK/CHANGELOG.md"
+  bump publish
+  assert_success
+
+  commit "fix: second"
+  bump prepare
+  assert_success
+  [ "$(grep '^## v' "$WORK/CHANGELOG.md" | tr '\n' '|')" = "## v1.3.1 — 2026-11-29|## v1.3.0 — 2026-11-29|" ]
+  # the newer section has only the newer commit
+  [ "$(awk '/^## v1.3.1/ { on = 1; next } /^## v/ { on = 0 } on && /^- /' "$WORK/CHANGELOG.md" | wc -l)" -eq 1 ]
+  [ "$(head -n 1 "$WORK/CHANGELOG.md")" = "# Changelog" ]
+}
+
+@test "publish commits CHANGELOG.md with the version" {
+  commit "feat: x"
+  bump prepare
+  assert_success
+  bump publish
+  assert_success
+  [ "$(git -C "$ORIGIN" show --name-only --format= main | sort | tr '\n' ' ')" = "CHANGELOG.md frontend/package.json " ]
 }

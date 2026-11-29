@@ -46,8 +46,9 @@ steps:
   - name: bats
     image: bats/bats:1.11.0
     commands:
-      # git: cicd/tests/bump_version.bats runs bump-version.sh on a throwaway repository
-      - apk add --no-cache git
+      # git: bump_version.bats and release_notes.bats use a throwaway
+      # repository; jq: the body of the GitHub release (release_notes.bats)
+      - apk add --no-cache git jq
       - bats --version
       - bats cicd/tests
 

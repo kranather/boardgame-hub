@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # GitHub release for the tag created by bump-version.sh publish, with the
-# APKs of dist/ attached (docs/RELEASE.md).
+# release notes of .release-notes.md as its text (F8-16) and the APKs of
+# dist/ attached (docs/RELEASE.md).
 #
 # In: GITHUB_TOKEN (secret), CI_REPO (owner/name, set by Woodpecker)
 set -euo pipefail
@@ -14,12 +15,22 @@ require GITHUB_TOKEN CI_REPO
 version=$(cat "$REPO_DIR/.release-version")
 tag="v$version"
 api="https://api.github.com/repos/$CI_REPO"
+notes="$REPO_DIR/.release-notes.md"
+if [ ! -s "$notes" ]; then
+  echo "ERRORE: $notes manca o è vuoto: lo step version non l'ha scritto" >&2
+  exit 1
+fi
+
+# JSON built by jq, never by joining strings: quotes, backslashes and new
+# lines of the commit messages cannot break the request
+payload=$(jq -n --arg tag "$tag" --rawfile body "$notes" \
+  '{tag_name: $tag, name: $tag, body: $body, draft: false, prerelease: false}')
 
 response=$(curl -sS -X POST \
   -H "Authorization: Bearer $GITHUB_TOKEN" \
   -H "Accept: application/vnd.github+json" \
   "$api/releases" \
-  -d "{\"tag_name\":\"$tag\",\"name\":\"$tag\",\"draft\":false,\"prerelease\":false}")
+  -d "$payload")
 upload_url=$(jq -r '.upload_url' <<< "$response" | sed 's/{?.*}//')
 if [ "$upload_url" = "null" ] || [ -z "$upload_url" ]; then
   echo "ERRORE: release $tag non creata:" >&2
