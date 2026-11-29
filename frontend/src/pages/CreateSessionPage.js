@@ -15,6 +15,7 @@ import GameRichItem from '../components/GameRichItem';
 import { format, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
 import { gamesFromAvailableResponse } from '../lib/availableGames';
+import { mergeMemberProfile } from '../lib/members';
 
 const getRemainingCurrentWeek = () => {
   const today = new Date();
@@ -182,7 +183,7 @@ export const CreateSessionPage = () => {
       currentGroup.members.map(async (m) => {
         try {
           const res = await api().get(`/users/${m.user_id}`);
-          return { ...m, ...res.data };
+          return mergeMemberProfile(m, res.data);
         } catch {
           return { ...m, display_name: null };
         }

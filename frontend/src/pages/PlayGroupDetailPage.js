@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, Palette, UserPlus, LogOut, Trash2, Eye, EyeOff } from 'lucide-react';
 import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
 
+import { mergeMemberProfile } from '../lib/members';
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
   '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
@@ -55,7 +56,7 @@ export const PlayGroupDetailPage = () => {
         groupRes.data.members.map(async (m) => {
           try {
             const userRes = await api().get(`/users/${m.user_id}`);
-            return { ...m, ...userRes.data };
+            return mergeMemberProfile(m, userRes.data);
           } catch {
             return { ...m, display_name: 'Unknown', nickname: 'unknown' };
           }
