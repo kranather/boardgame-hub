@@ -13,7 +13,7 @@ Indice dei documenti attuali, scritti dal codice durante la fase F3 di [`plans/I
 | [`API.md`](API.md) | Indice degli endpoint con i permessi (schemi su `/docs`) | aggiornato (D3) |
 | [`ENVIRONMENTS.md`](ENVIRONMENTS.md) | Ambienti development, testing, production e regola dei nomi (desinenze `-dev`, `-test`, nessuna) | aggiornato (2026-11-26) |
 | [`PRODUCTION.md`](PRODUCTION.md) | Produzione: pipeline Woodpecker, CT 170 con nginx, segreti, chiave host, sudoers, problemi comuni | aggiornato (F9-03) |
-| [`DEPLOYMENT.md`](DEPLOYMENT.md) | Pipeline Drone, server e servizi systemd, segreti, proxy HTTPS, ambiente "coll", problemi comuni | aggiornato (D4) |
+| [`DEPLOYMENT.md`](DEPLOYMENT.md) | Script di deploy sul server (backend, sito nginx, unit systemd, sudoers), stato dei vecchi server, problemi comuni | aggiornato (D4) |
 | [`ANDROID.md`](ANDROID.md) | Capacitor, Google Sign-In nativo, App Link, firma, build in CI e in locale | aggiornato (D4) |
 | [`RELEASE.md`](RELEASE.md) | Calcolo della versione, tag, release GitHub con APK | aggiornato (D4) |
 | [`LOCAL_SETUP.md`](LOCAL_SETUP.md) | Avvio di backend, database e frontend in locale; test; problemi comuni | aggiornato (D1) |

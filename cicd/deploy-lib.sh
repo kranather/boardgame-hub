@@ -70,7 +70,7 @@ restart_service() {
 
 # BIND_HOST (variabile d'ambiente, facoltativa): indirizzo su cui ascolta
 # uvicorn. 0.0.0.0 dove il backend è raggiunto direttamente da un'altra
-# macchina (192.168.1.104); 127.0.0.1 dietro nginx sulla stessa macchina
+# macchina (la VM 104, spenta: default da rivedere in F9-05); 127.0.0.1 dietro nginx sulla stessa macchina
 # (CT 170, F9-03): così il backend non è raggiungibile dalla LAN.
 parse_bind_host() {
   BIND_HOST=${BIND_HOST:-0.0.0.0}

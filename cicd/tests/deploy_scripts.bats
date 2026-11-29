@@ -138,12 +138,6 @@ update() { # <env> <service>
   grep -qF '"bash /opt/boardgame-hub/deploy/frontend/deploy-frontend.sh boardgame-frontend /opt/boardgame-hub/frontend 3000 boardgame"' "$drone"
 }
 
-@test "DEPLOYMENT.md has the commands for the coll environment" {
-  local doc="$REPO_DIR/docs/DEPLOYMENT.md"
-  grep -qF '"bash /opt/boardgame-hub-coll/deploy/backend/deploy-backend.sh boardgame-coll /opt/boardgame-hub-coll/backend 8002 boardgame-coll"' "$doc"
-  grep -qF '"bash /opt/boardgame-hub-coll/deploy/frontend/deploy-frontend.sh boardgame-coll-frontend /opt/boardgame-hub-coll/frontend 3001 boardgame-coll"' "$doc"
-}
-
 # --- The tests themselves run in the bats image of Drone -------------------------
 
 @test "fake commands do not need /bin/bash (missing in the bats image)" {

@@ -63,7 +63,8 @@ docs/       documentazione (indice in docs/README.md)
 - [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) — BGG, Google Calendar, ICS, email
 - [`docs/API.md`](docs/API.md) — endpoint e permessi
 - [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — setup locale
-- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — pipeline Drone, server, segreti
+- [`docs/PRODUCTION.md`](docs/PRODUCTION.md) — produzione: pipeline Woodpecker, CT 170, traffico, segreti
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — script di deploy sul server
 - [`docs/ANDROID.md`](docs/ANDROID.md) — app Android (Capacitor, firma, App Link)
 - [`docs/RELEASE.md`](docs/RELEASE.md) — versioni e release
 - [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md) — tutte le variabili d'ambiente
