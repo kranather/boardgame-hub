@@ -43,9 +43,14 @@ Tutto questo è configurato dall'utente fuori dal repository:
 | Nginx Proxy Manager | due proxy host, `boardgamehub.kranather.eu` e `api.kranather.eu` → `http://192.168.1.170:80`, **senza SSL**; *Websockets Support* e *Block Common Exploits* attivi, *Cache Assets* spento (le regole di cache le decide nginx sul CT 170) |
 
 - Il vecchio tunnel `kranather-backend` era gestito localmente (`config.yml` sulla VM 104). Resta nella dashboard, `Down`, come paracadute, ed è da eliminare.
-- Sul CT 170 l'unico client atteso è `192.168.1.168`: il log di accesso di nginx lo conferma. Il backend vede come client nginx (`127.0.0.1`).
-- **IP reale degli utenti** (serve al rate limit F4-11 e ai log, F8-13): Cloudflare lo mette in `CF-Connecting-IP`. NPM, con la configurazione predefinita, riscrive `X-Forwarded-For` con l'indirizzo da cui riceve (il container `cloudflared`) e `X-Forwarded-Proto` con `http`. Da verificare sugli header reali prima di F8-13. Oggi il backend non usa né l'IP del client né lo schema della richiesta.
-- La porta 80 del CT 170 è raggiungibile da tutta la LAN. Limitarla a NPM (`allow 192.168.1.168; allow 127.0.0.1; deny all;`) è un rafforzamento possibile, non ancora fatto.
+- Sul CT 170 l'unico client atteso è `192.168.1.168` (NPM): la connessione arriva sempre da lì.
+- **IP reale degli utenti** (F8-13; serve al rate limit F4-11 e a indagare sugli abusi). Cloudflare mette l'indirizzo dell'utente in `CF-Connecting-IP`; `cloudflared` e NPM lasciano passare l'header, mentre `X-Forwarded-For` lo riscrive ogni salto. Il modello [`site.conf`](../cicd/nginx/site.conf) fa così:
+  - `set_real_ip_from 192.168.1.168;` (parametro `TRUSTED_PROXY` dello step `deploy-frontend`) e `real_ip_header CF-Connecting-IP;`: **solo** NPM può dire chi è l'utente. Da lì in poi `$remote_addr` è l'IP dell'utente, nel log di accesso di nginx e nel resto della configurazione; l'indirizzo di NPM resta in `$realip_remote_addr`. Senza l'header (o da un'altra macchina) nginx lascia l'indirizzo della connessione;
+  - verso il backend, `X-Forwarded-For` vale `$remote_addr` e basta, senza accodarsi a quello che un client avesse scritto;
+  - la unit di uvicorn ha `--proxy-headers --forwarded-allow-ips 127.0.0.1`: il backend accetta `X-Forwarded-For` solo da nginx locale, e `request.client.host` è l'IP dell'utente.
+  - L'IP **non** è ancora scritto nei log applicativi (Seq): l'informativa privacy elenca per i log tecnici data, operazione, esito e identificativo interno, non l'indirizzo IP. Prima di registrarlo (F4-11, o per le indagini) va aggiornata l'informativa ([`legal/`](legal/README.md)). Il log di nginx lo contiene già, per circa 14 giorni.
+  - **Come verificarlo** dopo il deploy: dal telefono **senza Wi-Fi** apri `https://boardgamehub.kranather.eu`, poi sul CT 170 `sudo tail -n 5 /var/log/nginx/access.log`: il primo campo di ogni riga deve essere l'IP pubblico del telefono (lo vedi cercando "il mio ip"), non `192.168.1.168`. Se è ancora `192.168.1.168`, l'header non arriva a nginx: guarda con `sudo tcpdump -A -i any -s0 port 80 | grep -i cf-connecting-ip` (richiede `tcpdump`; solo lettura) o scrivimi cosa trovi.
+- La porta 80 del CT 170 è raggiungibile da tutta la LAN. `allow`/`deny` di nginx non servono a limitarla a NPM: dopo `real_ip` confrontano l'indirizzo **dell'utente**, non quello di NPM. Se la si vuole chiudere, il posto giusto è il firewall del CT (per esempio `ufw allow from 192.168.1.168 to any port 80`, oltre all'accesso locale), non fatto.
 - Controllo rapido: `curl https://api.kranather.eu/api/health` risponde `{"status":"healthy"}`.
 
 ## Come si lancia
@@ -170,7 +175,7 @@ La pipeline si connette al CT 170 con `StrictHostKeyChecking=yes` e con la chiav
   - `/.well-known/assetlinks.json` come file vero;
   - ogni altra route va a `index.html`, perché le route sono di React.
 - **`api.kranather.eu`**:
-  - proxy verso `127.0.0.1:8001`, con `X-Forwarded-For` e `X-Forwarded-Proto` (che uvicorn accetta solo da `127.0.0.1`);
+  - proxy verso `127.0.0.1:8001`, con `X-Forwarded-For` (l'IP dell'utente, vedi sopra) e `X-Forwarded-Proto` (che uvicorn accetta solo da `127.0.0.1`);
   - timeout di 300 secondi: ricerca e import di un gioco da BGG ritentano fino a circa un minuto e mezzo.
 
 `deploy-nginx.sh` installa la configurazione a ogni deploy e poi esegue `nginx -t`. Se il controllo fallisce rimette la configurazione precedente, salvata accanto agli strumenti come `boardgame-hub.conf.previous`, e il deploy fallisce. Una modifica fatta a mano sul server viene sovrascritta: si cambia il modello nel repository.

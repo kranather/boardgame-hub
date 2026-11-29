@@ -97,6 +97,41 @@ backend_step_env() {
   [ ! -s "$CALLS" ]
 }
 
+# --- real address of the user behind Cloudflare and NPM (F8-13) -------------------
+
+@test "nginx: only the reverse proxy may say who the user is" {
+  run_nginx "$NGINX_PRODUCTION"
+  assert_success
+  grep -qxF "set_real_ip_from 192.168.1.168;" "$NGINX_FILE"
+  grep -qxF "real_ip_header CF-Connecting-IP;" "$NGINX_FILE"
+  # no other source, and no network instead of a single address
+  [ "$(grep -c '^set_real_ip_from' "$NGINX_FILE")" -eq 1 ]
+}
+
+@test "nginx: the backend gets the user's address, not a chain a client could extend" {
+  run_nginx "$NGINX_PRODUCTION"
+  assert_success
+  grep -qF "proxy_set_header X-Forwarded-For \$remote_addr;" "$NGINX_FILE"
+  if grep -q 'proxy_add_x_forwarded_for' "$NGINX_FILE"; then echo "X-Forwarded-For still appends to the client's"; return 1; fi
+}
+
+@test "nginx: a proxy address that is not a single IPv4 address is refused" {
+  local bad
+  for bad in "192.168.1.0/24" "any" "192.168.1" "192.168.1.168; allow all" "0.0.0.0/0"; do
+    run bash "$CICD_DIR/deploy-nginx.sh" boardgame-hub /opt/x 8001 app.example api.example "$bad"
+    [ "$status" -eq 2 ]
+  done
+  [ ! -s "$CALLS" ]
+}
+
+@test "backend unit: uvicorn trusts forwarded headers only from this machine" {
+  with_env_file "$ENV_BACKEND"
+  export BIND_HOST=127.0.0.1
+  run_env "$ENV_BACKEND"
+  assert_success
+  grep -q -- "--proxy-headers --forwarded-allow-ips 127.0.0.1$" <(sed "s|$ROOT||g" "$UNIT")
+}
+
 # --- backend behind nginx, health check (F8-05) -------------------------------------
 
 @test "backend: BIND_HOST=127.0.0.1 puts uvicorn on localhost only" {
@@ -105,7 +140,7 @@ backend_step_env() {
   run_env "$ENV_BACKEND"
 
   assert_success
-  grep -qxF "ExecStart=/opt/boardgame-hub/backend/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001" <(sed "s|$ROOT||g" "$UNIT")
+  grep -qxF "ExecStart=/opt/boardgame-hub/backend/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips 127.0.0.1" <(sed "s|$ROOT||g" "$UNIT")
 }
 
 @test "backend: an invalid BIND_HOST stops before touching the service" {
@@ -261,6 +296,7 @@ backend_step_env() {
   export DEPLOY_HOST=192.168.1.170 DEPLOY_USER=boardgame DEPLOY_ROOT=/opt/boardgame-hub
   export SERVICE_NAME=boardgame BACKEND_PORT=8001 SSH_KEY=fake
   export NGINX_SITE=boardgame-hub APP_HOST=boardgamehub.kranather.eu API_HOST=api.kranather.eu
+  export TRUSTED_PROXY=192.168.1.168
 
   run bash "$REPO/cicd/ci/remote-deploy.sh" frontend
 

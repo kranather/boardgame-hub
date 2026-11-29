@@ -212,6 +212,9 @@ steps:
       NGINX_SITE: boardgame-hub
       APP_HOST: boardgamehub.kranather.eu
       API_HOST: api.kranather.eu
+      # Nginx Proxy Manager (CT 168): the only address nginx believes when it
+      # says who the user is (CF-Connecting-IP), F8-13
+      TRUSTED_PROXY: 192.168.1.168
       SSH_KEY:
         from_secret: SSH_KEY_DEPLOY
     commands:

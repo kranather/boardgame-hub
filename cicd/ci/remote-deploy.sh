@@ -10,7 +10,7 @@
 #
 # In: DEPLOY_HOST DEPLOY_USER SSH_KEY DEPLOY_ROOT SERVICE_NAME BACKEND_PORT
 #     backend:  BIND_HOST, plus everything write-backend-env.sh needs
-#     frontend: NGINX_SITE APP_HOST API_HOST
+#     frontend: NGINX_SITE APP_HOST API_HOST TRUSTED_PROXY
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -47,7 +47,7 @@ case "$component" in
     ssh "$DEPLOY_HOST" "BIND_HOST=${BIND_HOST:-127.0.0.1} bash $tools/deploy-backend.sh $SERVICE_NAME $app $BACKEND_PORT $DEPLOY_USER"
     ;;
   frontend)
-    require NGINX_SITE APP_HOST API_HOST
+    require NGINX_SITE APP_HOST API_HOST TRUSTED_PROXY
     tools="$DEPLOY_ROOT/deploy/nginx"
     site="$DEPLOY_ROOT/frontend"
     if [ ! -f frontend/build/index.html ]; then
@@ -58,7 +58,7 @@ case "$component" in
     ssh "$DEPLOY_HOST" "mkdir -p $site $tools"
     rsync -rlptz --delete frontend/build/ "$DEPLOY_HOST:$site/"
     rsync -rlptz cicd/deploy-nginx.sh cicd/deploy-lib.sh cicd/nginx "$DEPLOY_HOST:$tools/"
-    ssh "$DEPLOY_HOST" "bash $tools/deploy-nginx.sh $NGINX_SITE $site $BACKEND_PORT $APP_HOST $API_HOST"
+    ssh "$DEPLOY_HOST" "bash $tools/deploy-nginx.sh $NGINX_SITE $site $BACKEND_PORT $APP_HOST $API_HOST $TRUSTED_PROXY"
     ;;
   *)
     echo "uso: $(basename "$0") backend|frontend" >&2
