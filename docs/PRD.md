@@ -67,7 +67,6 @@ Ogni voce rimanda al task o alla decisione aperta del [piano](plans/IMPROVEMENT_
 | Registrazione nascosta solo nel frontend | `POST /api/auth/register` resta aperto a chi lo chiama direttamente | Q6 |
 | Inserimento manuale dei giochi disattivato nella UI | l'unica fonte di giochi è BoardGameGeek, che richiede il token BGG | Q7 |
 | UI solo in inglese | — | Q5, F6-04 |
-| Colore di gruppo | nella UI il colore globale prevale su quello scelto per il gruppo | F5-13 |
 | Nascondere un gioco dalle proposte | l'API esiste, la UI no | F5-14 |
 | Reinvio dell'email di verifica | l'API esiste, la UI no | F5-16 |
 | Edizioni dello stesso gioco | compaiono come giochi distinti nella scelta | F5-15 |
