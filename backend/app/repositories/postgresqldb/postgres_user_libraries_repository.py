@@ -65,7 +65,9 @@ class PostgresUserLibrariesRepository(PostgresRepository, UserLibrariesRepositor
         the same game to the same user's library.
         """
         async with self._db() as session:
-            row = await session.get(UserLibraryTable, user_id)
+            row = await session.get(
+                UserLibraryTable, user_id, with_for_update=True, populate_existing=True
+            )
 
             if not row:
                 # Mirror Mongo's upsert=True — create the library on the fly
@@ -89,7 +91,9 @@ class PostgresUserLibrariesRepository(PostgresRepository, UserLibrariesRepositor
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID
     ) -> None:
         async with self._db() as session:
-            row = await session.get(UserLibraryTable, user_id)
+            row = await session.get(
+                UserLibraryTable, user_id, with_for_update=True, populate_existing=True
+            )
             if not row:
                 return
 

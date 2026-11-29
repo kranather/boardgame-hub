@@ -22,9 +22,23 @@ def _orm_to_pydantic(row: PlayGroupTable) -> PlayGroupDb:
     return PlayGroupDb.model_validate(row, from_attributes=True)
 
 
-async def _get_or_404(session, playgroup_id: uuid.UUID) -> PlayGroupTable:
-    """Fetch a playgroup row by id, raising ValueError if not found."""
-    row = await session.get(PlayGroupTable, playgroup_id)
+async def _get_or_404(
+    session, playgroup_id: uuid.UUID, for_update: bool = False
+) -> PlayGroupTable:
+    """Fetch a playgroup row by id, raising ValueError if not found.
+
+    With `for_update=True` the row is locked (SELECT ... FOR UPDATE) until the
+    surrounding transaction ends, so two requests changing the JSONB columns
+    (members, invitations) of the same group run one after the other and no
+    change is lost (F4-02). ``populate_existing`` reloads the row even if the
+    request's session already holds it: the change is applied to the content
+    just locked, not to the copy read earlier (see postgres_gamesessions)."""
+    row = await session.get(
+        PlayGroupTable,
+        playgroup_id,
+        with_for_update=for_update,
+        populate_existing=for_update,
+    )
     if not row:
         raise ValueError(f"PlayGroup {playgroup_id} not found.")
     return row
@@ -107,7 +121,7 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         self, group_id: uuid.UUID, invitation: PlayGroupInvitationDb
     ) -> None:
         async with self._db() as session:
-            row = await _get_or_404(session, group_id)
+            row = await _get_or_404(session, group_id, for_update=True)
             row.invitations.append(invitation.model_dump(mode="json"))
             flag_modified(row, "invitations")
 
@@ -119,7 +133,7 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         added_by_user_id: uuid.UUID,
     ) -> None:
         async with self._db() as session:
-            row = await _get_or_404(session, group_id)
+            row = await _get_or_404(session, group_id, for_update=True)
 
             # Mark the invitation as used
             invitation_found = False
@@ -140,9 +154,8 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
             flag_modified(row, "members")
 
     async def add_member_direct(self, group_id: uuid.UUID, member: PlayGroupMemberDb) -> None:
-        from sqlalchemy.orm.attributes import flag_modified
         async with self._db() as session:
-            row = await _get_or_404(session, group_id)
+            row = await _get_or_404(session, group_id, for_update=True)
             row.members.append(member.model_dump(mode="json"))
             flag_modified(row, "members")
 
@@ -150,7 +163,7 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
         async with self._db() as session:
-            row = await _get_or_404(session, group_id)
+            row = await _get_or_404(session, group_id, for_update=True)
             user_id_str = str(user_id)
             row.members = [m for m in row.members if m["user_id"] != user_id_str]
             flag_modified(row, "members")
@@ -159,7 +172,7 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
         async with self._db() as session:
-            row = await _get_or_404(session, group_id)
+            row = await _get_or_404(session, group_id, for_update=True)
             user_id_str = str(user_id)
 
             promoted = False
@@ -178,7 +191,7 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
     ) -> None:
         async with self._db() as session:
-            row = await _get_or_404(session, group_id)
+            row = await _get_or_404(session, group_id, for_update=True)
             user_id_str = str(user_id)
 
             for member in row.members:
@@ -190,6 +203,8 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
 
     async def delete(self, group_id: uuid.UUID) -> None:
         async with self._db() as session:
-            row = await session.get(PlayGroupTable, group_id)
+            row = await session.get(
+                PlayGroupTable, group_id, with_for_update=True, populate_existing=True
+            )
             if row is not None:
                 await session.delete(row)
