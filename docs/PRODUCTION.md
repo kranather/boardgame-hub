@@ -108,7 +108,7 @@ Tutti i log tecnici si cancellano dopo **circa 14 giorni**, come dice l'informat
 |---|---|---|
 | CT 170 | journald (servizio `boardgame`, sistema) | `/etc/systemd/journald.conf.d/retention.conf`: `MaxRetentionSec=14day`, `SystemMaxUse=200M` (prima nessun limite di tempo) |
 | CT 170 | nginx (`/var/log/nginx/`) | logrotate di Ubuntu: giornaliero, 14 copie |
-| CT 168 | Nginx Proxy Manager, log di accesso e di errore | `/opt/npm/logrotate-npm.conf`, montato in sola lettura su `/etc/logrotate.d/nginx-proxy-manager` dal `compose.yaml`: giornaliero, 14 copie (prima settimanale, 4 e 10 copie). `backend.log` di NPM invariato |
+| CT 168 | Nginx Proxy Manager, log di accesso e di errore | `/opt/npm/logrotate-npm.conf`, montato su `/etc/logrotate.d/nginx-proxy-manager` dal `compose.yaml`, **non** in sola lettura: lo script di avvio di NPM fa un `chmod` su quel file, e con `:ro` NPM non parte. Giornaliero, 14 copie (prima settimanale, 4 e 10 copie). `backend.log` di NPM invariato |
 | CT 169 | Seq | retention di 14 giorni ([`infra/SEQ_SETUP.md`](infra/SEQ_SETUP.md)) |
 
 Se cambi una di queste durate, aggiorna anche l'informativa.
