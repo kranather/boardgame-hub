@@ -224,9 +224,12 @@ steps:
   # --- APK and release (main only) ----------------------------------------------------
 
   # Uses frontend/build and node_modules of frontend-build (F8-10).
-  # Unpinned image: to be pinned with F8-11.
+  # Fixed by digest (F8-11): the image weighs about 6 GB and `latest` can change
+  # between two runs. This is the `latest` of 2026-08-10, the one that built
+  # v1.4.0. The numbered tags are older (1.29.0 is from April 2025). To update:
+  # take the digest of the new tag on Docker Hub and build an APK before merging.
   - name: build-apk
-    image: mingc/android-build-box:latest
+    image: mingc/android-build-box@sha256:47a26138302605eb8a37b024e8a263af0812c14800813458bc674df47cc26331
     environment:
       ENV_NAME: production
       ANDROID_KEYSTORE_BASE64:
