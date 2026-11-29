@@ -56,6 +56,10 @@ Le impronte sono pubbliche; keystore e password stanno solo nel KeePass e nei se
 
 Gli APK v1.0.1–v1.0.5 firmati come `com.boardgame.hub` con il keystore di testing non si aggiornano con l'APK di produzione: Android rifiuta una firma diversa, quindi chi li ha disinstalla e reinstalla.
 
+## Immagini esterne nella WebView
+
+Nell'app la pagina gira su `https://localhost` (`androidScheme: 'https'` in `capacitor.config.js`). Con il Referer `https://localhost/` le foto profilo di Google (`lh3.googleusercontent.com`) rispondono con un errore e l'immagine appare rotta, mentre sul web si vedono. Per questo `public/index.html` ha `<meta name="referrer" content="no-referrer">`: nessuna richiesta dell'app manda il Referer (un test Jest lo controlla). Il backend non usa il Referer: CORS si basa su `Origin`.
+
 ## App Link (deep link)
 
 Un link `https://boardgamehub.kranather.eu/sessions/...` aperto sul telefono apre l'app invece del browser, se:
