@@ -48,7 +48,7 @@ Un gruppo di amici che gioca da tavolo deve potersi organizzare senza chat infin
 
 ### Notifiche e calendario
 
-- Notifiche in app (inviti ai gruppi e alle sessioni, spareggi, chiusure, annullamenti) con contatore, "segna tutte come lette" e storico; ogni notifica porta alla pagina relativa.
+- Notifiche in app (inviti ai gruppi e alle sessioni, spareggi, chiusure, annullamenti) con contatore, "segna tutte come lette" e storico; ogni notifica porta alla pagina relativa. Un invito a un gruppo senza risposta resta nel menu (e nello storico) con i pulsanti Accetta/Rifiuta anche dopo "segna tutte come lette"; quando ha una risposta lo storico mostra "Accepted" o "Declined"; gli errori 404 e 409 di `invite-response` compaiono come messaggio.
 - Email per verifica dell'account e inviti.
 - Google Calendar: calendario dedicato dell'app, con un evento per ogni sessione a cui si partecipa (provvisorio finché la sessione non è chiusa, rimosso se si rifiuta o la sessione viene annullata); pulizia degli eventi passati, eliminazione del calendario, riautorizzazione.
 - Feed ICS personale da aggiungere a qualsiasi calendario (link `webcal`), con token rigenerabile.
@@ -67,7 +67,6 @@ Ogni voce rimanda al task o alla decisione aperta del [piano](plans/IMPROVEMENT_
 | Registrazione nascosta solo nel frontend | `POST /api/auth/register` resta aperto a chi lo chiama direttamente | Q6 |
 | Inserimento manuale dei giochi disattivato nella UI | l'unica fonte di giochi è BoardGameGeek, che richiede il token BGG | Q7 |
 | UI solo in inglese | — | Q5, F6-04 |
-| Inviti a un gruppo dopo "segna tutte come lette" | i pulsanti accetta/rifiuta spariscono dal menu delle notifiche | F5-12 |
 | Colore di gruppo | nella UI il colore globale prevale su quello scelto per il gruppo | F5-13 |
 | Nascondere un gioco dalle proposte | l'API esiste, la UI no | F5-14 |
 | Reinvio dell'email di verifica | l'API esiste, la UI no | F5-16 |
