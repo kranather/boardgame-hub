@@ -1,4 +1,5 @@
 import { Dice6 } from 'lucide-react';
+import { PRIVACY_POLICY_URL } from '../lib/legal';
 
 export const AppFooter = ({ className = '' }) => (
   <footer className={`border-t border-border py-6 px-4 sm:px-6 lg:px-8 ${className}`}>
@@ -15,7 +16,8 @@ export const AppFooter = ({ className = '' }) => (
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        © 2025 BoardGame Hub. All rights reserved.
+        © 2025 BoardGame Hub. All rights reserved. ·{' '}
+        <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">Privacy</a>
       </p>
     </div>
   </footer>

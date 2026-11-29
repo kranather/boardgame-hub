@@ -100,6 +100,19 @@ Segreti di Woodpecker, tutti limitati all'evento `manual`. Un test `bats` contro
 
 Un segreto che finisce nel `.env` del backend ha lo **stesso nome** della variabile letta dall'app (per esempio `BGG_API_TOKEN`, come in `backend/env.example`); un test `bats` lo controlla. Fanno eccezione le due password del DB, che entrano negli URL `DATABASE_URL*`, e la chiave SSH e il keystore, che nel `.env` non ci vanno.
 
+## Durata dei log
+
+Tutti i log tecnici si cancellano dopo **circa 14 giorni**, come dice l'informativa privacy ([`legal/PRIVACY_POLICY.md`](legal/PRIVACY_POLICY.md)). Configurazioni fatte dall'utente il 2026-11-29, fuori dal repository:
+
+| Dove | Log | Configurazione |
+|---|---|---|
+| CT 170 | journald (servizio `boardgame`, sistema) | `/etc/systemd/journald.conf.d/retention.conf`: `MaxRetentionSec=14day`, `SystemMaxUse=200M` (prima nessun limite di tempo) |
+| CT 170 | nginx (`/var/log/nginx/`) | logrotate di Ubuntu: giornaliero, 14 copie |
+| CT 168 | Nginx Proxy Manager, log di accesso e di errore | `/opt/npm/logrotate-npm.conf`, montato in sola lettura su `/etc/logrotate.d/nginx-proxy-manager` dal `compose.yaml`: giornaliero, 14 copie (prima settimanale, 4 e 10 copie). `backend.log` di NPM invariato |
+| CT 169 | Seq | retention di 14 giorni ([`infra/SEQ_SETUP.md`](infra/SEQ_SETUP.md)) |
+
+Se cambi una di queste durate, aggiorna anche l'informativa.
+
 ## Chiave host del CT 170
 
 La pipeline si connette al CT 170 con `StrictHostKeyChecking=yes` e con la chiave scritta in [`cicd/known_hosts`](../cicd/known_hosts) ([`ssh-setup.sh`](../cicd/ci/ssh-setup.sh)). Una macchina che in LAN si spacciasse per il CT 170 non riceverebbe né il codice né il `.env`. Prima, `ssh-keyscan` accettava qualsiasi chiave (F8-08).

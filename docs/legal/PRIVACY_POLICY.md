@@ -1,8 +1,8 @@
 # Informativa privacy (bozza) / Privacy policy (draft)
 
-> **Bozza, da completare prima della pubblicazione.** I campi tra `[parentesi quadre]` li compila il titolare. Il contenuto è ricavato dal codice al 2026-11-29: se l'app cambia (nuovi servizi, nuovi dati), va aggiornata. Non è una consulenza legale.
+> **Testo sorgente dell'informativa.** La versione pubblicata è [`frontend/public/privacy.html`](../../frontend/public/privacy.html): se cambi una delle due, cambia anche l'altra. I campi tra `[parentesi quadre]` li compila il titolare. Il contenuto è ricavato dal codice al 2026-11-29: se l'app cambia (nuovi servizi, nuovi dati), va aggiornata. Non è una consulenza legale.
 >
-> Da pubblicare come pagina statica `https://boardgamehub.kranather.eu/privacy.html` (vedi [`README.md`](README.md)).
+> Pubblicata a `https://boardgamehub.kranather.eu/privacy.html` (vedi [`README.md`](README.md)).
 
 ---
 
@@ -14,8 +14,8 @@ BoardGame Hub è un'app gratuita per organizzare serate di giochi da tavolo con 
 
 ### Chi è il titolare
 
-[Nome e cognome], privato cittadino, Italia. L'app non ha scopo di lucro: niente pubblicità, niente abbonamenti.
-Contatto per qualsiasi domanda sulla privacy: **[indirizzo email di contatto]**.
+Massimiliano Cantini, privato cittadino, Italia. L'app non ha scopo di lucro: niente pubblicità, niente abbonamenti.
+Contatto per qualsiasi domanda sulla privacy: **support@kranather.eu**.
 
 ### Quali dati usiamo e perché
 
@@ -28,7 +28,7 @@ Contatto per qualsiasi domanda sulla privacy: **[indirizzo email di contatto]**.
 | Quello che inserisci | da te | far funzionare l'app: gruppi e membri, inviti, sessioni di gioco, voti su date e giochi, librerie di giochi, nome utente BoardGameGeek, preferenze (tema, colore, notifiche) |
 | Calendario Google (facoltativo) | solo se attivi l'integrazione | l'app crea **un calendario secondario suo** nel tuo Google Calendar e ci scrive le sessioni a cui partecipi. Chiede solo il permesso `calendar.app.created`: **non vede né modifica gli altri tuoi calendari**. I token di accesso sono salvati cifrati |
 | Feed del calendario (facoltativo) | creato dall'app su tua richiesta | un indirizzo privato da aggiungere alla tua app di calendario. Chi conosce l'indirizzo vede le tue sessioni: puoi rigenerarlo quando vuoi |
-| Log tecnici | dal funzionamento dell'app | sicurezza e correzione degli errori: data e ora, operazione richiesta, esito, identificativo interno dell'utente. Token ed email vengono tolti automaticamente. Conservati per circa [14] giorni |
+| Log tecnici | dal funzionamento dell'app | sicurezza e correzione degli errori: data e ora, operazione richiesta, esito, identificativo interno dell'utente. Token ed email vengono tolti automaticamente. Conservati per circa 14 giorni |
 
 Non usiamo i tuoi dati per pubblicità o profilazione, **non li vendiamo e non li cediamo** a nessuno.
 
@@ -54,7 +54,7 @@ Alcuni di questi servizi hanno sede negli Stati Uniti. Il trasferimento avviene 
 
 L'app usa **solo strumenti tecnici**, necessari per farti restare collegato. Per questo non c'è un banner dei cookie.
 
-- Cookie `auth_token`: tiene aperta la sessione dopo l'accesso. È protetto (HttpOnly, Secure) e scade dopo [24] ore o quando esci.
+- Cookie `auth_token`: tiene aperta la sessione dopo l'accesso. È protetto (HttpOnly, Secure) e scade dopo 24 ore o quando esci.
 - Memoria locale del browser (`localStorage`): contiene il token di accesso, per lo stesso scopo. Viene cancellato quando esci.
 - Cloudflare può impostare propri cookie tecnici di sicurezza (per esempio contro i bot).
 
@@ -62,11 +62,11 @@ Niente cookie di profilazione, niente statistiche o strumenti di tracciamento di
 
 ### Per quanto tempo
 
-I dati dell'account restano finché l'account esiste. Se chiedi la cancellazione, l'account e i dati collegati vengono eliminati entro [30] giorni. I log tecnici si cancellano da soli dopo circa [14] giorni.
+I dati dell'account restano finché l'account esiste. Se chiedi la cancellazione, l'account e i dati collegati vengono eliminati entro 30 giorni. I log tecnici si cancellano da soli dopo circa 14 giorni.
 
 ### I tuoi diritti
 
-Puoi chiedere in qualsiasi momento di **vedere** i tuoi dati, **correggerli**, **cancellarli** (compreso l'intero account), riceverne una **copia**, oppure **opporti** a un trattamento o limitarlo. Scrivi a **[indirizzo email di contatto]**: rispondiamo entro 30 giorni.
+Puoi chiedere in qualsiasi momento di **vedere** i tuoi dati, **correggerli**, **cancellarli** (compreso l'intero account), riceverne una **copia**, oppure **opporti** a un trattamento o limitarlo. Scrivi a **support@kranather.eu**: rispondiamo entro 30 giorni.
 
 Puoi scollegare Google Calendar dalle impostazioni dell'app, e revocare l'accesso dell'app anche dal tuo account Google (<https://myaccount.google.com/permissions>).
 
@@ -84,14 +84,14 @@ Se questa informativa cambia, la nuova versione viene pubblicata su questa pagin
 
 ## English
 
-*Last updated: [date]*
+*Last updated: 29/11/2026*
 
 BoardGame Hub is a free app for organising board game nights with your groups. This page explains what data it uses, why, and how you can control it.
 
 ### Who is responsible
 
 [Full name], a private individual in Italy. The app is non-profit: no ads, no subscriptions.
-Contact for any privacy question: **[contact email address]**.
+Contact for any privacy question: **support@kranather.eu**.
 
 ### What data we use and why
 
@@ -104,7 +104,7 @@ Contact for any privacy question: **[contact email address]**.
 | What you enter | from you | running the app: groups and members, invitations, game sessions, votes on dates and games, game libraries, BoardGameGeek username, preferences (theme, colour, notifications) |
 | Google Calendar (optional) | only if you turn on the integration | the app creates **its own secondary calendar** in your Google Calendar and adds the sessions you take part in. It asks only for the `calendar.app.created` permission: **it cannot see or change your other calendars**. Access tokens are stored encrypted |
 | Calendar feed (optional) | created by the app when you ask | a private address to add to your calendar app. Anyone who knows the address can see your sessions: you can regenerate it at any time |
-| Technical logs | from the app running | security and fixing errors: date and time, requested operation, outcome, internal user identifier. Tokens and emails are removed automatically. Kept for about [14] days |
+| Technical logs | from the app running | security and fixing errors: date and time, requested operation, outcome, internal user identifier. Tokens and emails are removed automatically. Kept for about 14 days |
 
 We do not use your data for advertising or profiling, and we **do not sell or share it** with anyone.
 
@@ -130,7 +130,7 @@ Some of these services are based in the United States. Transfers rely on the saf
 
 The app uses **only technical tools**, needed to keep you signed in. This is why there is no cookie banner.
 
-- `auth_token` cookie: keeps your session open after you sign in. It is protected (HttpOnly, Secure) and expires after [24] hours or when you sign out.
+- `auth_token` cookie: keeps your session open after you sign in. It is protected (HttpOnly, Secure) and expires after 24 hours or when you sign out.
 - Browser local storage (`localStorage`): holds the access token, for the same purpose. It is deleted when you sign out.
 - Cloudflare may set its own technical security cookies (for example against bots).
 
@@ -138,11 +138,11 @@ No profiling cookies, no analytics, no third-party tracking tools.
 
 ### How long
 
-Account data is kept for as long as the account exists. If you ask for deletion, the account and its data are deleted within [30] days. Technical logs delete themselves after about [14] days.
+Account data is kept for as long as the account exists. If you ask for deletion, the account and its data are deleted within 30 days. Technical logs delete themselves after about 14 days.
 
 ### Your rights
 
-At any time you can ask to **access** your data, **correct** it, **delete** it (including the whole account), get a **copy** of it, or **object to** or restrict its processing. Write to **[contact email address]**: we reply within 30 days.
+At any time you can ask to **access** your data, **correct** it, **delete** it (including the whole account), get a **copy** of it, or **object to** or restrict its processing. Write to **support@kranather.eu**: we reply within 30 days.
 
 You can disconnect Google Calendar in the app settings, and also remove the app's access from your Google account (<https://myaccount.google.com/permissions>).
 

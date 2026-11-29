@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { PRIVACY_POLICY_URL } from '../lib/legal';
 import { isPendingGroupInvite, notificationTargetPath } from '../lib/notifications';
 
 const ENV = process.env.REACT_APP_ENV?.toLowerCase();
@@ -328,7 +329,8 @@ export const Layout = ({ children }) => {
           </div>
           <EnvChip />
           <p className="text-xs text-muted-foreground">
-            © 2025 BoardGame Hub. All rights reserved.
+            © 2025 BoardGame Hub. All rights reserved. ·{' '}
+            <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">Privacy</a>
           </p>
         </div>
       </footer>

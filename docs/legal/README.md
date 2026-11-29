@@ -11,7 +11,7 @@ Note per chi mantiene l'app. Il testo per gli utenti è [`PRIVACY_POLICY.md`](PR
 - **Nome e cognome non vengono salvati.** Il login Google chiede `userinfo.profile`, ma di quel profilo l'app tiene solo il collegamento alla foto (`picture`).
 - Token Google (`oauth_tokens`): cifrati con Fernet (`TOKEN_ENCRYPTION_KEY`).
 - Dati inseriti dagli utenti: gruppi, membri e inviti, sessioni, voti, librerie, notifiche (colonne JSONB, [`DATA_MODEL.md`](../DATA_MODEL.md)).
-- Log: Seq (14 giorni, [`infra/SEQ_SETUP.md`](../infra/SEQ_SETUP.md)) e journald/nginx sul CT 170, che hanno una durata da verificare. Token ed email sono tolti automaticamente ([`LOGGING.md`](../LOGGING.md)). L'IP degli utenti oggi non arriva al backend: nginx vede quello di NPM ([`PRODUCTION.md`](../PRODUCTION.md#traffico-in-ingresso)).
+- Log: Seq (14 giorni, [`infra/SEQ_SETUP.md`](../infra/SEQ_SETUP.md)) e journald e nginx sul CT 170 e NPM sul CT 168, tutti a circa 14 giorni ([`PRODUCTION.md`](../PRODUCTION.md#durata-dei-log)). Token ed email sono tolti automaticamente ([`LOGGING.md`](../LOGGING.md)). L'IP degli utenti oggi non arriva al backend: nginx vede quello di NPM ([`PRODUCTION.md`](../PRODUCTION.md#traffico-in-ingresso)).
 
 ## Cookie e storage del browser
 
@@ -21,7 +21,7 @@ Note per chi mantiene l'app. Il testo per gli utenti è [`PRIVACY_POLICY.md`](PR
 | `token` | `localStorage` | frontend (`AuthContext.js`) | lo stesso JWT, per l'header `Authorization` (da togliere con F5-10, Q3) |
 | `__cf_bm` e simili | cookie | Cloudflare, se le sue protezioni li attivano | sicurezza |
 
-Nel codice del frontend non ci sono analytics, pixel o SDK di tracciamento: niente Google Analytics, Firebase, Sentry o simili. `@react-oauth/google` è tra le dipendenze ma **non è importato**: il login Google sul web è un redirect lato server, e su Android usa il plugin nativo. Si può togliere.
+Nel codice del frontend non ci sono analytics, pixel o SDK di tracciamento: niente Google Analytics, Firebase, Sentry o simili. Il login Google sul web è un redirect lato server, e su Android usa il plugin nativo: nessuno script di Google nelle pagine. `@react-oauth/google`, installato ma mai importato, è stato tolto il 2026-11-29.
 
 Con soli cookie tecnici **il banner non serve** (Linee guida cookie del Garante, 10 giugno 2021): basta l'informativa.
 
@@ -44,17 +44,25 @@ Con queste due modifiche, Unsplash, Pexels e Google Fonts escono dall'informativ
 
 ## Punti da decidere prima di pubblicare
 
-- **Cancellazione dell'account:** oggi non esiste un endpoint, si fa a mano su richiesta via email. Va bene per l'informativa. Se l'app finisse su Google Play, però, servirebbe un modo per chiederla dall'app e da una pagina web.
-- **Resend:** in quale regione è configurato il dominio (USA o UE)? Da indicare, se vuoi essere preciso.
-- **Durate:** sessione (24 h), log (14 giorni in Seq; journald e nginx da verificare), tempi di cancellazione (30 giorni proposti).
+- **Cancellazione dell'account:** oggi non esiste un endpoint, si fa a mano su richiesta via email. Il pulsante nelle impostazioni è il task F6-06.
+- **Resend:** in quale regione è configurato il dominio (USA o UE)? Da verificare: per ora il testo è generico.
+- **Durate:** decise il 2026-11-29: sessione 24 h, log circa 14 giorni ovunque ([`PRODUCTION.md`](../PRODUCTION.md#durata-dei-log)), cancellazione su richiesta entro 30 giorni.
 - **Google OAuth "In production":** la schermata di consenso vuole l'URL dell'informativa sul dominio verificato, e il paragrafo *Limited Use* è già nel testo (F9-06).
 
-## Dove pubblicarla (proposta)
+## Pubblicazione
 
-1. **Pagina statica** `frontend/public/privacy.html`: HTML semplice, stessi colori dell'app, italiano e inglese con due ancore (`#it`, `#en`).
-   - nginx la serve così com'è (`try_files $uri`) a `https://boardgamehub.kranather.eu/privacy.html`;
-   - si legge senza login e senza JavaScript, quindi la vedono anche il controllo di Google, Google Play e chi non ha un account.
-2. **Link nel footer:** "Privacy" in `src/components/AppFooter.js` (landing e login) e nel footer di `src/components/Layout.js` (pagine dopo il login).
-3. **Link nella schermata di login:** sotto i pulsanti di `src/pages/AuthPage.js`, nella lingua della UI (oggi inglese, Q5): "By signing in you agree to our [Privacy policy](/privacy.html)".
-4. **Google Cloud:** stesso URL nella schermata di consenso OAuth (*Privacy policy link*).
-5. **Nell'app Android:** il link apre il browser, perché `/privacy.html` non è una route di React.
+- **Pagina:** [`frontend/public/privacy.html`](../../frontend/public/privacy.html), a `https://boardgamehub.kranather.eu/privacy.html`.
+  - HTML statico, italiano (`#it`) e inglese (`#en`), con i colori dell'app e il tema chiaro o scuro del sistema;
+  - non carica niente da terzi: niente script, font o immagini esterni;
+  - nginx la serve così com'è, senza login e senza JavaScript; nell'app Android si apre dai file dell'APK.
+  - È generata da [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md): quando cambi il testo, cambia entrambi. Un test Jest (`src/lib/legal.test.js`) controlla che la pagina esista, abbia le due lingue e non carichi risorse esterne.
+- **Link:** `PRIVACY_POLICY_URL` in `src/lib/legal.js`, usato da:
+  - "Privacy" nel footer di `AppFooter.js` (landing e login) e di `Layout.js` (pagine dopo il login);
+  - "By signing in you agree to our Privacy policy" sotto le schede di `AuthPage.js`.
+  - È un `<a href>` normale, non un `<Link>` di React Router, perché la pagina non è una route di React.
+- **Google Cloud:** lo stesso URL nella schermata di consenso OAuth, prima di pubblicarla (F9-06).
+
+Ancora aperti:
+- regione di Resend, da verificare; il testo resta generico;
+- cancellazione dell'account dall'app (F6-06): quando ci sarà, l'informativa va aggiornata;
+- font e immagini in locale (F6-07): Google Fonts, Unsplash e Pexels escono dall'informativa.
