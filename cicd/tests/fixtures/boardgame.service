@@ -11,10 +11,13 @@ Wants=network-online.target
 User=boardgame
 Group=boardgame
 WorkingDirectory=/opt/boardgame-hub/backend
-# --host: 127.0.0.1 dietro nginx (CT 170), 0.0.0.0 altrove (BIND_HOST). uvicorn
-# accetta X-Forwarded-For e X-Forwarded-Proto solo da 127.0.0.1 (default),
-# cioè da nginx.
-ExecStart=/opt/boardgame-hub/backend/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001
+# --host: 127.0.0.1 dietro nginx (CT 170), 0.0.0.0 altrove (BIND_HOST).
+# --proxy-headers e --forwarded-allow-ips: uvicorn accetta X-Forwarded-For e
+# X-Forwarded-Proto solo da 127.0.0.1, cioè da nginx, che scrive in
+# X-Forwarded-For l'indirizzo reale dell'utente (F8-13): request.client.host.
+# Sono i valori predefiniti, scritti qui perché FORWARDED_ALLOW_IPS nel
+# .env o nell'ambiente non li cambi senza che si veda.
+ExecStart=/opt/boardgame-hub/backend/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1

@@ -6,7 +6,9 @@
 #
 # Si esegue dalla cartella degli strumenti sul server, dove la pipeline copia
 # deploy-nginx.sh, deploy-lib.sh e nginx/:
-#   bash /opt/<ambiente>/deploy/nginx/deploy-nginx.sh <sito> <cartella_frontend> <porta_backend> <host_app> <host_api>
+#   bash /opt/<ambiente>/deploy/nginx/deploy-nginx.sh <sito> <cartella_frontend> <porta_backend> <host_app> <host_api> <ip_proxy>
+# <ip_proxy>: l'indirizzo del reverse proxy (Nginx Proxy Manager) a cui nginx
+# crede quando dice chi è l'utente (CF-Connecting-IP, F8-13).
 set -euxo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -14,22 +16,25 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SCRIPT_DIR/deploy-lib.sh"
 
 usage() {
-  echo "uso: $(basename "$0") <sito> <cartella_frontend> <porta_backend> <host_app> <host_api>" >&2
+  echo "uso: $(basename "$0") <sito> <cartella_frontend> <porta_backend> <host_app> <host_api> <ip_proxy>" >&2
   exit 2
 }
 
-[ "$#" -eq 5 ] || usage
+[ "$#" -eq 6 ] || usage
 SITE=$1
 FRONTEND_PATH=$2
 BACKEND_PORT=$3
 APP_HOST=$4
 API_HOST=$5
+TRUSTED_PROXY=$6
 # finiscono nella configurazione di nginx e nei comandi sudo
 [[ "$SITE" =~ ^[a-z][a-z0-9-]*$ ]] || usage
 [[ "$FRONTEND_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]] || usage
 [[ "$BACKEND_PORT" =~ ^[0-9]+$ ]] || usage
 [[ "$APP_HOST" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || usage
 [[ "$API_HOST" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || usage
+# un solo indirizzo IPv4: niente reti, che darebbero fiducia a più macchine
+[[ "$TRUSTED_PROXY" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || usage
 # NGINX_CONF si sovrascrive solo nei test (cicd/tests)
 NGINX_CONF=${NGINX_CONF:-/etc/nginx/sites-enabled/${SITE}.conf}
 
@@ -51,6 +56,7 @@ sed -e "s|@APP_HOST@|${APP_HOST}|g" \
     -e "s|@API_HOST@|${API_HOST}|g" \
     -e "s|@FRONTEND_PATH@|${FRONTEND_PATH}|g" \
     -e "s|@BACKEND_PORT@|${BACKEND_PORT}|g" \
+    -e "s|@TRUSTED_PROXY@|${TRUSTED_PROXY}|g" \
     "$SCRIPT_DIR/nginx/site.conf" > "$rendered"
 if grep -q '@[A-Z_]*@' "$rendered"; then
   echo "ERRORE: segnaposto non sostituiti in $rendered" >&2

@@ -201,5 +201,5 @@ make_dump() { # <name>: a dump in db-backup/, as db-backup.sh leaves it
 }
 
 @test "the dumps of the workspace are never committed" {
-  grep -qx "db-backup/" "$REPO_DIR/.gitignore"
+  sed 's/[[:cntrl:]]*$//' "$REPO_DIR/.gitignore" | grep -qx "db-backup/"
 }

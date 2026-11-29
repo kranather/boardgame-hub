@@ -15,8 +15,8 @@ REPO_DIR="$(cd "$CICD_DIR/.." && pwd)"
 ENV_BACKEND="backend boardgame /opt/boardgame-hub/backend 8001 boardgame"
 
 # deploy-nginx.sh in production (CT 170): site, frontend folder, backend
-# port, app host, API host.
-NGINX_PRODUCTION="boardgame-hub /opt/boardgame-hub/frontend 8001 boardgamehub.kranather.eu api.kranather.eu"
+# port, app host, API host, reverse proxy (NPM).
+NGINX_PRODUCTION="boardgame-hub /opt/boardgame-hub/frontend 8001 boardgamehub.kranather.eu api.kranather.eu 192.168.1.168"
 
 # Called by setup() below, and by the .bats files that need their own setup().
 common_setup() {
@@ -153,8 +153,8 @@ setup() { common_setup; }
 # run_nginx "$NGINX_PRODUCTION": tools folder as on the server, the React
 # build already copied (unless NO_BUILD=1), then deploy-nginx.sh.
 run_nginx() {
-  local site frontend port app api
-  read -r site frontend port app api <<< "$1"
+  local site frontend port app api proxy
+  read -r site frontend port app api proxy <<< "$1"
   NGINX_TOOLS="$ROOT/opt/boardgame-hub/deploy/nginx"
   NGINX_FILE="$ROOT/etc/nginx/sites-enabled/$site.conf"
   FRONTEND_DIR="$ROOT$frontend"
@@ -163,7 +163,7 @@ run_nginx() {
   cp "$CICD_DIR/deploy-nginx.sh" "$CICD_DIR/deploy-lib.sh" "$NGINX_TOOLS/"
   cp -r "$CICD_DIR/nginx" "$NGINX_TOOLS/"
   export NGINX_CONF="$NGINX_FILE"
-  run bash "$NGINX_TOOLS/deploy-nginx.sh" "$site" "$FRONTEND_DIR" "$port" "$app" "$api"
+  run bash "$NGINX_TOOLS/deploy-nginx.sh" "$site" "$FRONTEND_DIR" "$port" "$app" "$api" "$proxy"
 }
 
 installed_units() {
