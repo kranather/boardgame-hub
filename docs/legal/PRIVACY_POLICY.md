@@ -8,7 +8,7 @@
 
 ## Italiano
 
-*Ultimo aggiornamento: [data]*
+*Ultimo aggiornamento: 29/11/2026*
 
 BoardGame Hub è un'app gratuita per organizzare serate di giochi da tavolo con i propri gruppi. Questa pagina spiega quali dati usa, perché e come puoi controllarli.
 
@@ -90,7 +90,7 @@ BoardGame Hub is a free app for organising board game nights with your groups. T
 
 ### Who is responsible
 
-[Full name], a private individual in Italy. The app is non-profit: no ads, no subscriptions.
+Massimiliano Cantini, a private individual in Italy. The app is non-profit: no ads, no subscriptions.
 Contact for any privacy question: **support@kranather.eu**.
 
 ### What data we use and why
