@@ -26,12 +26,14 @@ I messaggi seguono [Conventional Commits](https://www.conventionalcommits.org/),
 [corpo: perché, non cosa]
 
 [BREAKING CHANGE: ...]
+[Nota: frase in italiano per chi usa l'app]
 ```
 
 - Tipi ammessi: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`.
 - Lo scope è facoltativo e in minuscolo: `fix(playgroups): ...`.
 - L'hook `.githooks/commit-msg` rifiuta i messaggi fuori formato (salta i merge e i `chore(release)` della CI). Si attiva da solo con `yarn install` in `frontend/` (`postinstall` imposta `core.hooksPath`); a mano: `git config core.hooksPath .githooks`.
-- Il tipo decide la versione al rilascio: `feat` → minor, `fix`/`perf`/`refactor` → patch, `!` o `BREAKING CHANGE` → major ([`docs/RELEASE.md`](docs/RELEASE.md)).
+- Il tipo decide la versione al rilascio: `feat` → minor, `fix`/`perf`/`refactor` → patch, `!` o `BREAKING CHANGE:` a inizio riga → major ([`docs/RELEASE.md`](docs/RELEASE.md)).
+- L'oggetto diventa una riga delle note di rilascio per chi sviluppa. Se la modifica si vede nell'app, aggiungi nel corpo una riga `Nota: ...` in italiano, scritta per chi usa l'app ("ora puoi ordinare i giochi per nome"): è l'unico testo che finisce nella parte per gli utenti ([`docs/RELEASE.md`](docs/RELEASE.md#note-di-rilascio)).
 
 ## Test e controlli prima del merge
 
