@@ -18,7 +18,8 @@ ENV_BACKEND="backend boardgame /opt/boardgame-hub/backend 8001 boardgame"
 # port, app host, API host.
 NGINX_PRODUCTION="boardgame-hub /opt/boardgame-hub/frontend 8001 boardgamehub.kranather.eu api.kranather.eu"
 
-setup() {
+# Called by setup() below, and by the .bats files that need their own setup().
+common_setup() {
   # The bats step of the pipeline gets the variables of the manual run
   # (DEPLOY_ANY_BRANCH=yes) and those of the CI: a test sees only what it
   # sets, wherever it runs.
@@ -116,6 +117,8 @@ EOF
   chmod +x "$FAKE_BIN"/*
   export PATH="$FAKE_BIN:$PATH"
 }
+
+setup() { common_setup; }
 
 # run_nginx "$NGINX_PRODUCTION": tools folder as on the server, the React
 # build already copied (unless NO_BUILD=1), then deploy-nginx.sh.

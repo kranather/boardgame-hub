@@ -14,17 +14,17 @@ Ogni esecuzione della pipeline di produzione su `main` produce una nuova version
 
 | Se tra i commit c'è almeno un... | Salto | Esempio |
 |---|---|---|
-| tipo con `!` (`feat!:`, `fix(api)!:`) oppure il testo `BREAKING CHANGE` | major | 1.2.0 → 2.0.0 |
+| tipo con `!` nell'oggetto (`feat!:`, `fix(api)!:`) oppure una riga del corpo che **inizia** con `BREAKING CHANGE:` o `BREAKING-CHANGE:` | major | 1.2.0 → 2.0.0 |
 | `feat:` | minor | 1.2.0 → 1.3.0 |
 | `fix:`, `perf:` o `refactor:` | patch | 1.2.0 → 1.2.1 |
 | nient'altro (solo `docs`, `test`, `chore`, `ci`, `build`...) | patch comunque | 1.2.0 → 1.2.1 |
 
-Vale il salto più alto trovato. Lo scope tra parentesi deve essere in minuscolo (`feat(api):` sì, `feat(API):` no); l'hook `.githooks/commit-msg` controlla già il formato in locale.
+Vale il salto più alto trovato. `feat`, `fix`, `perf` e `refactor` contano solo se sono nell'**oggetto** del commit, non in una riga del corpo; le parole "BREAKING CHANGE" in mezzo a una frase non fanno un major. Lo scope tra parentesi deve essere in minuscolo (`feat(api):` sì, `feat(API):` no); l'hook `.githooks/commit-msg` controlla già il formato in locale.
 
-Lo script lavora in due tempi:
+Lo script lavora in due tempi. Prima di calcolare, `prepare` controlla che `HEAD` sia l'ultimo commit di `origin/main`: se il branch è andato avanti (per esempio riavviando una pipeline vecchia) si ferma subito con un messaggio, invece di far fallire il push alla fine, dopo il deploy.
 
 1. `prepare` (step `version`, all'inizio): scrive la nuova versione in `frontend/package.json` e in `.release-version`, **senza commit**; la build, l'APK e il sito la usano;
-2. `publish` (step `release`, alla fine, solo se il deploy è riuscito): fa il commit `chore(release): vX.Y.Z` come "Woodpecker CI", crea il tag `vX.Y.Z` e fa push del commit su `main` e del tag.
+2. `publish` (step `release`, alla fine, solo se il deploy è riuscito): fa il commit `chore(release): vX.Y.Z` come "Woodpecker CI", crea il tag `vX.Y.Z` e fa **un solo** `git push --atomic` del commit su `main` e del tag: se origin rifiuta uno dei due non arriva nessuno dei due.
 
 Per fare push usa il segreto `GITHUB_TOKEN`: se è scaduto o non può scrivere sul repository, lo step `release` fallisce, dopo che sito e backend sono già stati aggiornati.
 
