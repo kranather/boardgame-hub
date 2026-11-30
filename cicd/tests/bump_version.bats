@@ -2,6 +2,8 @@
 # cicd/bump-version.sh on a throwaway repository with a local "origin"
 # (F8-09): which commits make which jump, the check that HEAD is the last
 # commit of the branch, and the atomic push of commit and tag.
+# Each @test runs in its own subshell: the exports stay local to it.
+# shellcheck disable=SC2030,SC2031
 
 load test_helper
 
@@ -166,7 +168,7 @@ new_version() { cat "$WORK/.release-version"; }
   assert_success
 
   [ "$(git -C "$ORIGIN" log -1 --format=%s main)" = "chore(release): v1.3.0" ]
-  [ "$(git -C "$ORIGIN" rev-parse v1.3.0^{commit})" = "$(git -C "$ORIGIN" rev-parse main)" ]
+  [ "$(git -C "$ORIGIN" rev-parse "v1.3.0^{commit}")" = "$(git -C "$ORIGIN" rev-parse main)" ]
 }
 
 @test "publish refused by origin leaves neither the commit nor the tag there" {

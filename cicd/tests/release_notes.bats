@@ -2,6 +2,8 @@
 # cicd/release-notes.sh (F8-16) on a throwaway repository: sections, the
 # "Nota:" lines for the users, exclusions, the build line, and the GitHub
 # release body built with jq.
+# Each @test runs in its own subshell: the exports stay local to it.
+# shellcheck disable=SC2030,SC2031
 
 load test_helper
 
@@ -201,11 +203,13 @@ section() {
 }
 
 @test "special characters in a subject are printed as they are" {
+  # shellcheck disable=SC2016  # literal text on purpose: nothing must expand
   commit 'fix: handle "quotes", `code`, $HOME and a \ backslash'
 
   notes
 
   assert_success
+  # shellcheck disable=SC2016  # literal text on purpose
   [[ "$(section "Correzioni")" == '- handle "quotes", `code`, $HOME and a \ backslash ('* ]]
 }
 
@@ -224,6 +228,7 @@ section() {
   mkdir -p "$repo/cicd/ci"
   cp "$CICD_DIR"/ci/*.sh "$repo/cicd/ci/"
   echo "1.2.3" > "$repo/.release-version"
+  # shellcheck disable=SC2016  # literal Markdown with backticks
   printf '%s\n' '## Per chi usa l'"'"'app' '' '- "virgolette", \ e `codice`' > "$repo/.release-notes.md"
   # curl: keeps the JSON sent with -d, answers with an upload_url
   cat > "$FAKE_BIN/curl" <<'EOF'

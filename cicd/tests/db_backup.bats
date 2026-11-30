@@ -113,6 +113,7 @@ make_dump() { # <name>: a dump in db-backup/, as db-backup.sh leaves it
 
   assert_success
   local kept
+  # shellcheck disable=SC2012  # file names made by the test, all plain
   kept=$(cd "$SERVER/backups" && ls -1 | tr '\n' ' ')
   [ "$kept" = "boardgame_hub-20261103T030000Z-1111111.dump boardgame_hub-20261104T030000Z-1111111.dump boardgame_hub-20261105T030000Z-1111111.dump boardgame_hub-20261106T030000Z-1111111.dump boardgame_hub-20261129T100000Z-abc1234.dump notes.txt " ]
   if ! is_windows; then  # NTFS has no Unix permissions
@@ -134,6 +135,7 @@ make_dump() { # <name>: a dump in db-backup/, as db-backup.sh leaves it
   run bash "$REPO/cicd/ci/db-backup-store.sh"
 
   assert_success
+  # shellcheck disable=SC2012  # file names made by the test, all plain
   [ "$(ls -1 "$SERVER/backups" | wc -l)" -eq 2 ]
   [ -e "$SERVER/backups/boardgame_hub-20261129T100000Z-abc1234.dump" ]
   [ -e "$SERVER/backups/boardgame_hub-20261102T030000Z-1111111.dump" ]
