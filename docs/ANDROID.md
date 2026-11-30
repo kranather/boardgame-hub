@@ -73,7 +73,7 @@ Lo step `build-apk` di [`.woodpecker/production.yaml`](../.woodpecker/production
 
 1. controlla che i quattro segreti di firma ci siano e decodifica `ANDROID_KEYSTORE_BASE64` in `/tmp/release.keystore` (cancellato a fine step);
 2. non ricompila React: usa `frontend/build` e `node_modules` dello step `frontend-build` (F8-10), che ha già fatto test e ESLint;
-3. `npx cap sync android`, `./gradlew assembleRelease`;
+3. `npx cap sync android`, `./gradlew assembleRelease --console=plain`, **in silenzio** (F8-17): l'output completo va in un file temporaneo, e nel log dello step compare una riga per comando; se un comando fallisce, lo step stampa le ultime 200 righe del suo output (`BUILD_LOG_TAIL`) ed esce con errore. Migliaia di righe di log inviate a Woodpecker mentre Gradle satura il disco del CT 105 tenevano bloccato il database SQLite di Woodpecker, e il server uccideva la pipeline prima di `release`;
 4. copia l'APK in `dist/boardgame-hub-v<versione>.apk` (con `-<ambiente>` se l'ambiente non è `production`), che lo step `release` allega alla release GitHub.
 
 Per creare il segreto del keystore: `base64 -w0 release.keystore` e incolla l'output nel segreto `ANDROID_KEYSTORE_BASE64`.
