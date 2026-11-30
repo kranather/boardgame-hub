@@ -2,6 +2,35 @@
 
 Una sezione per versione, la più recente in alto, scritta dalla pipeline al rilascio (cicd/release-notes.sh, docs/RELEASE.md). Le versioni fino a v1.4.0 sono state ricostruite dai tag il 2026-11-29: non hanno righe per gli utenti né il numero del build.
 
+## v1.5.0 — 2026-11-30
+
+### Per chi usa l'app
+
+Miglioramenti interni.
+
+### Per chi sviluppa
+
+Build: [Woodpecker #12](https://cicd.lan.kranather.eu/repos/1/pipeline/12) · commit [330d863](https://github.com/kranather/Bgg.Test.Ai/commit/330d863d06d765d7434ad333c9e2e30cd29289db) · 2026-11-30
+
+#### Correzioni
+
+- **frontend**: the group colour wins over the global one ([c88382d](https://github.com/kranather/Bgg.Test.Ai/commit/c88382d5fbcd0ecdd44c37eac9884fef41caae83))
+- **frontend**: keep pending group invites reachable after "mark all read" ([fac9cce](https://github.com/kranather/Bgg.Test.Ai/commit/fac9ccec9d1f3a203c8986f5607e70aeaa44f13c))
+- **backend**: lock the row in every JSONB read-modify-write ([e591ff7](https://github.com/kranather/Bgg.Test.Ai/commit/e591ff7473a7f497dd156713ebbc83466e0ea2bc))
+- **frontend**: send no Referer, so Google profile pictures load in the Android app ([6f4fe70](https://github.com/kranather/Bgg.Test.Ai/commit/6f4fe70c31a75666ecbba7a5aa6a842329e4daec))
+
+#### Pipeline e deploy
+
+- **cicd**: keep Capacitor and Gradle output out of the build-apk log ([ef71ebe](https://github.com/kranather/Bgg.Test.Ai/commit/ef71ebe1fa775595c2a433ba8d156887050c7ec0))
+- **cicd**: clear every Woodpecker CI_ variable before each bats test ([4961ddc](https://github.com/kranather/Bgg.Test.Ai/commit/4961ddc2cf884dac8537270130297ac63d2c9e6d))
+- **cicd**: fix the shellcheck findings that stopped the pipeline ([7d3bfb2](https://github.com/kranather/Bgg.Test.Ai/commit/7d3bfb2954bab001b6a07523a52609febac1b8b1))
+- **release**: release notes for users and developers, CHANGELOG.md ([9f73566](https://github.com/kranather/Bgg.Test.Ai/commit/9f735668aa9c511435558f40a2cf9d272d22c563))
+- **ci**: pin the Android build image by digest ([1cacc23](https://github.com/kranather/Bgg.Test.Ai/commit/1cacc23677279bf2ea5db6ebb944da9a05363e82))
+- **cicd**: nginx takes the real user address from Cloudflare via the trusted proxy ([e27e243](https://github.com/kranather/Bgg.Test.Ai/commit/e27e243d77b85821af42a41ade1997d7bca40028))
+- **cicd**: back up the database with pg_dump before every migration ([7825034](https://github.com/kranather/Bgg.Test.Ai/commit/7825034730f1efa6ea7f00d74e07f7c3f6b0c21d))
+- **cicd**: bump-version stops on a stale HEAD, stricter major rule, atomic push ([1c66452](https://github.com/kranather/Bgg.Test.Ai/commit/1c664520d1bee4f47d5fbb6b5cb97f2912fe14e5))
+- **cicd**: remove Drone, the old frontend deploy and the VM 104 leftovers ([ec8f862](https://github.com/kranather/Bgg.Test.Ai/commit/ec8f8627a065f6ae7d67bca5bad564373399d848))
+
 ## v1.4.0 — 2026-11-29
 
 ### Per chi usa l'app
