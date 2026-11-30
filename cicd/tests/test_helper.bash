@@ -23,11 +23,15 @@ common_setup() {
   # The bats step of the pipeline gets the variables of the manual run
   # (DEPLOY_ANY_BRANCH=yes) and those of the CI: a test sees only what it
   # sets, wherever it runs.
-  unset DEPLOY_ANY_BRANCH DEPLOY_HOST CI_COMMIT_BRANCH CI_COMMIT_SHA \
+  # Every CI_* variable of Woodpecker (CI_COMMIT_*, CI_PIPELINE_*, CI_REPO...)
+  # in one go, so that a new one read by a script cannot leak into the tests.
+  unset "${!CI_@}"
+  unset DEPLOY_ANY_BRANCH DEPLOY_HOST \
     APP_VERSION BIND_HOST NGINX_CONF SERVICE_FILE LOG_LEVEL SEQ_URL SEQ_API_KEY \
     SEQ_MIN_LEVEL TOKEN_EXPIRY_HOURS \
     DEADLINE_SCHEDULER_DISABLED DEADLINE_SCHEDULER_INTERVAL_SECONDS \
-    REACT_APP_IMPORT_POLL_INTERVAL_MS
+    REACT_APP_IMPORT_POLL_INTERVAL_MS \
+    REPO_URL RELEASE_DATE BACKUP_KEEP TRUSTED_PROXY GITHUB_TOKEN
 
   ROOT="$BATS_TEST_TMPDIR/root"
   FAKE_BIN="$BATS_TEST_TMPDIR/bin"
