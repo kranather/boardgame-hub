@@ -78,6 +78,9 @@ Le versioni fino a v1.4.0 sono state ricostruite dai tag il 2026-11-29: non hann
 
 ## Casi da sapere
 
+- **Repository rinominato su GitHub** (F8-18): Woodpecker continua a passare il vecchio nome in `CI_REPO`. `git push` segue il reindirizzamento, l'API REST invece risponde `301 Moved Permanently` alla creazione della release. `github-release.sh` chiede prima a GitHub il nome attuale e crea la release lì, con una nota nel log. Conviene comunque aggiornare il nome in Woodpecker (impostazioni del repository) e il `remote` locale (`git remote set-url origin <nuovo URL>`).
+- **Tag senza release** (come v1.5.0 il 2026-11-30, prima di F8-18): commit e tag sono su `main`, la release no. Si crea a mano dalla pagina dei tag su GitHub (*Create release from tag*), con il testo della sezione della versione in `CHANGELOG.md` e, se serve, un APK costruito in locale (`yarn android:local`, [`ANDROID.md`](ANDROID.md)). Un nuovo avvio della pipeline non la ricrea: produce la versione successiva.
+
 - **Build o deploy falliti**: nessun tag, perché il commit e il tag si fanno solo alla fine (F8-09). La versione scritta da `prepare` non è mai stata pubblicata e il run successivo la ricalcola.
 - **Deploy riuscito ma APK fallito**: il sito ha già la nuova versione, ma non ci sono né tag né release; un nuovo avvio ricalcola la stessa versione, perché nessun tag è stato creato.
 - **Release creata, upload dell'APK fallito**: il tag esiste già. Lo script non è ripetibile sullo stesso tag (GitHub rifiuta una seconda release): allega l'APK a mano dalla pagina della release.
