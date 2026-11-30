@@ -65,6 +65,7 @@ commit_ref() { # <hash>
   if [ -n "$repo_url" ]; then
     printf '[%s](%s/commit/%s)' "$short" "$repo_url" "$1"
   else
+    # shellcheck disable=SC2016  # the backticks are Markdown, not a command
     printf '`%s`' "$short"
   fi
 }
