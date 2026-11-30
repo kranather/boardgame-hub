@@ -2,6 +2,20 @@
 
 Una sezione per versione, la più recente in alto, scritta dalla pipeline al rilascio (cicd/release-notes.sh, docs/RELEASE.md). Le versioni fino a v1.4.0 sono state ricostruite dai tag il 2026-11-29: non hanno righe per gli utenti né il numero del build.
 
+## v1.5.1 — 2026-11-30
+
+### Per chi usa l'app
+
+Miglioramenti interni.
+
+### Per chi sviluppa
+
+Build: [Woodpecker #13](https://cicd.lan.kranather.eu/repos/1/pipeline/13) · commit [59e2afc](https://github.com/kranather/Bgg.Test.Ai/commit/59e2afc10d91e488325c00585f6495352c751bff) · 2026-11-30
+
+#### Pipeline e deploy
+
+- **cicd**: create the GitHub release under the repository's current name ([a0b4be2](https://github.com/kranather/Bgg.Test.Ai/commit/a0b4be28da31e142d59b56cccc597079bf341f39))
+
 ## v1.5.0 — 2026-11-30
 
 ### Per chi usa l'app
