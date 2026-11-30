@@ -14,12 +14,31 @@ source "$SCRIPT_DIR/db-urls.sh"  # for require
 require GITHUB_TOKEN CI_REPO
 version=$(cat "$REPO_DIR/.release-version")
 tag="v$version"
-api="https://api.github.com/repos/$CI_REPO"
 notes="$REPO_DIR/.release-notes.md"
 if [ ! -s "$notes" ]; then
   echo "ERRORE: $notes manca o è vuoto: lo step version non l'ha scritto" >&2
   exit 1
 fi
+
+# The repository may have been renamed on GitHub while Woodpecker still has
+# the old name in CI_REPO (F8-18). git push follows the redirect, but the REST
+# API answers a POST to the old name with "301 Moved Permanently". So first ask
+# GitHub the current name: a GET, which follows redirects (-L).
+repo_info=$(curl -sSL \
+  -H "Authorization: Bearer $GITHUB_TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  "https://api.github.com/repos/$CI_REPO")
+# tr: jq on Windows (local runs of the tests) ends the line with CRLF
+full_name=$(jq -r '.full_name // empty' <<< "$repo_info" | tr -d '\r')
+if [ -z "$full_name" ]; then
+  echo "ERRORE: GitHub non trova il repository $CI_REPO (nome cambiato e non raggiungibile, o token senza accesso):" >&2
+  jq '.' <<< "$repo_info" >&2 || printf '%s\n' "$repo_info" >&2
+  exit 1
+fi
+if [ "$full_name" != "$CI_REPO" ]; then
+  echo "Nota: su GitHub il repository ora si chiama $full_name; Woodpecker usa ancora $CI_REPO (docs/RELEASE.md)"
+fi
+api="https://api.github.com/repos/$full_name"
 
 # JSON built by jq, never by joining strings: quotes, backslashes and new
 # lines of the commit messages cannot break the request

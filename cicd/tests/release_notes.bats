@@ -222,6 +222,73 @@ section() {
 
 # --- GitHub release: the notes are its body -----------------------------------------------
 
+# fake_github <current full name, or "" for a repository GitHub cannot find>:
+# curl answers the GET of the repository (redirects followed) with its
+# current name, and the POST of the release with an upload_url. It keeps the
+# URL and the JSON of the POST.
+fake_github() {
+  export FAKE_FULL_NAME=$1
+  cat > "$FAKE_BIN/curl" <<'CURL'
+#!/usr/bin/env bash
+method=GET url="" data=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -X) method=$2; shift ;;
+    -d) data=$2; shift ;;
+    https://*) url=$1 ;;
+  esac
+  shift
+done
+echo "curl $method $url" >> "$CALLS"
+if [ "$method" = POST ]; then
+  printf '%s' "$data" > "$BATS_TEST_TMPDIR/payload.json"
+  echo '{"upload_url":"https://uploads.example/assets{?name,label}"}'
+elif [ -n "$FAKE_FULL_NAME" ]; then
+  printf '{"full_name":"%s"}\n' "$FAKE_FULL_NAME"
+else
+  echo '{"message":"Not Found"}'
+fi
+CURL
+  chmod +x "$FAKE_BIN/curl"
+}
+
+# a repository folder with the CI scripts, version 1.2.3 and some notes
+release_repo() {
+  RREPO="$BATS_TEST_TMPDIR/repo"
+  mkdir -p "$RREPO/cicd/ci"
+  cp "$CICD_DIR"/ci/*.sh "$RREPO/cicd/ci/"
+  echo "1.2.3" > "$RREPO/.release-version"
+  echo "## Per chi usa l'app" > "$RREPO/.release-notes.md"
+}
+
+@test "github-release.sh: a repository renamed on GitHub gets its release under the new name" {
+  command -v jq > /dev/null || skip "jq not installed"
+  release_repo
+  fake_github owner/new-name
+  export GITHUB_TOKEN=t CI_REPO=owner/old-name
+
+  run bash "$RREPO/cicd/ci/github-release.sh"
+
+  assert_success
+  called "curl GET https://api.github.com/repos/owner/old-name"
+  called "curl POST https://api.github.com/repos/owner/new-name/releases"
+  [[ "$output" == *"ora si chiama owner/new-name"* ]]
+}
+
+@test "github-release.sh: a repository GitHub cannot find stops before any POST" {
+  command -v jq > /dev/null || skip "jq not installed"
+  release_repo
+  fake_github ""
+  export GITHUB_TOKEN=t CI_REPO=owner/gone
+
+  run bash "$RREPO/cicd/ci/github-release.sh"
+
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"GitHub non trova il repository owner/gone"* ]]
+  if calls_log | grep -q "^curl POST"; then echo "a release was attempted"; return 1; fi
+}
+
+
 @test "github-release.sh sends the notes as body, as valid JSON whatever they contain" {
   command -v jq > /dev/null || skip "jq not installed"
   local repo="$BATS_TEST_TMPDIR/repo"
@@ -230,23 +297,14 @@ section() {
   echo "1.2.3" > "$repo/.release-version"
   # shellcheck disable=SC2016  # literal Markdown with backticks
   printf '%s\n' '## Per chi usa l'"'"'app' '' '- "virgolette", \ e `codice`' > "$repo/.release-notes.md"
-  # curl: keeps the JSON sent with -d, answers with an upload_url
-  cat > "$FAKE_BIN/curl" <<'EOF'
-#!/usr/bin/env bash
-while [ "$#" -gt 0 ]; do
-  [ "$1" = -d ] && printf '%s' "$2" > "$BATS_TEST_TMPDIR/payload.json"
-  shift
-done
-echo '{"upload_url":"https://uploads.example/assets{?name,label}"}'
-EOF
-  chmod +x "$FAKE_BIN/curl"
+  fake_github owner/repo
   export GITHUB_TOKEN=t CI_REPO=owner/repo
 
   run bash "$repo/cicd/ci/github-release.sh"
 
   assert_success
   [ "$(jq -r .tag_name "$BATS_TEST_TMPDIR/payload.json")" = "v1.2.3" ]
-  [ "$(jq -r .body "$BATS_TEST_TMPDIR/payload.json")" = "$(cat "$repo/.release-notes.md")" ]
+  [ "$(jq -r .body "$BATS_TEST_TMPDIR/payload.json" | tr -d '\r')" = "$(cat "$repo/.release-notes.md")" ]  # tr: jq on Windows ends lines with CRLF
 }
 
 @test "github-release.sh refuses to create a release without notes" {
