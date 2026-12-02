@@ -13,10 +13,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Progress } from '../components/ui/progress';
 import { toast } from 'sonner';
-import { Dice6, Search, Import, Clock, Users, Star, Trash2, Download, Loader2, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { Dice6, Search, Import, Clock, Users, Star, Trash2, Download, Loader2, ExternalLink, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 // eslint-disable-next-line no-unused-vars
 import { Plus } from 'lucide-react';
 import { PlayerCountBar } from '../components/PlayerCountBar';
+import { hiddenCount, isGameVisible, withVisibility } from '../lib/library';
 
 const IMPORT_POLL_INTERVAL_MS = parseInt(process.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
 
@@ -217,6 +218,18 @@ export const LibraryPage = () => {
     }
   };
 
+  // F5-14: a hidden game stays in the library but is not offered for sessions
+  const handleToggleVisibility = async (game) => {
+    const visible = !isGameVisible(game);
+    try {
+      await api().patch(`/library/${game.id}/visibility`, null, { params: { visible } });
+      setGames((current) => withVisibility(current, game.id, visible));
+      toast.success(visible ? 'Game will be offered for sessions' : 'Game hidden from sessions');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Could not change the visibility');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -233,6 +246,10 @@ export const LibraryPage = () => {
           <h1 className="text-3xl font-bold text-foreground">My Library</h1>
           <p className="text-muted-foreground mt-1">
             {games.filter(g => !g.subtype || g.subtype === 'boardgame').length} game{games.filter(g => !g.subtype || g.subtype === 'boardgame').length !== 1 ? 's' : ''} in your collection
+          </p>
+          <p className="text-xs text-muted-foreground mt-1" data-testid="library-visibility-hint">
+            Use the eye on a game to hide it from sessions: it stays in your library but is not offered when you create a session.
+            {hiddenCount(games) > 0 && ` ${hiddenCount(games)} hidden.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -589,6 +606,7 @@ export const LibraryPage = () => {
                       game={game}
                       index={index}
                       onRemove={() => handleRemoveFromLibrary(game.id)}
+                      onToggleVisibility={() => handleToggleVisibility(game)}
                       onSelect={() => setSelectedGameId(game.id)}
                     />
                   ))}
@@ -613,6 +631,7 @@ export const LibraryPage = () => {
                       index={index}
                       small
                       onRemove={() => handleRemoveFromLibrary(game.id)}
+                      onToggleVisibility={() => handleToggleVisibility(game)}
                       onSelect={() => setSelectedGameId(game.id)}
                     />
                   ))}
@@ -635,10 +654,11 @@ export const LibraryPage = () => {
   );
 };
 
-const GameCard = ({ game, index, onRemove, onSelect, small = false }) => {
+const GameCard = ({ game, index, onRemove, onToggleVisibility, onSelect, small = false }) => {
+  const visible = isGameVisible(game);
   return (
     <Card
-      className="bg-card border-border card-hover group relative overflow-hidden cursor-pointer"
+      className={`bg-card border-border card-hover group relative overflow-hidden cursor-pointer ${visible ? '' : 'opacity-60'}`}
       style={{ animationDelay: `${index * 30}ms` }}
       onClick={onSelect}
     >
@@ -702,6 +722,20 @@ const GameCard = ({ game, index, onRemove, onSelect, small = false }) => {
         onClick={(e) => { e.stopPropagation(); onRemove(); }}
       >
         <Trash2 className="h-4 w-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className={`absolute top-2 left-2 transition-opacity bg-background/80 rounded-full h-8 w-8 ${
+          visible ? 'opacity-80 hover:opacity-100' : 'text-muted-foreground'
+        }`}
+        onClick={(e) => { e.stopPropagation(); onToggleVisibility(); }}
+        title={visible ? 'Hide from sessions' : 'Hidden from sessions: click to offer it again'}
+        aria-label={visible ? 'Hide from sessions' : 'Show in sessions'}
+        aria-pressed={!visible}
+        data-testid={`library-visibility-${game.id}`}
+      >
+        {visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
       </Button>
     </Card>
   );
