@@ -244,3 +244,41 @@ EOF
   [ -n "$tune" ] && [ -n "$tests" ]
   [ "$tune" -lt "$tests" ]
 }
+
+# --- which workflow starts on a manual run -------------------------------------------------
+
+@test "workflows: a manual run starts production on main and testing on development, never both" {
+  local prod="$REPO_DIR/.woodpecker/production.yaml"
+  # the evaluate of the top-level `when` (the first one in each file)
+  prod_when=$(grep -m1 "^    evaluate: " "$prod")
+  test_when=$(grep -m1 "^    evaluate: " "$YAML")
+  [ "$prod_when" = "    evaluate: 'DEPLOY_TARGET == \"production\" || (DEPLOY_TARGET != \"testing\" && CI_COMMIT_BRANCH == \"main\")'" ]
+  [ "$test_when" = "    evaluate: 'DEPLOY_TARGET == \"testing\" || (DEPLOY_TARGET != \"production\" && CI_COMMIT_BRANCH == \"development\")'" ]
+  # it sits right under `when:` / `- event: manual`, before the services and steps
+  [ "$(grep -n "^when:" "$prod" | head -1 | cut -d: -f1)" -lt "$(grep -n "^services:" "$prod" | cut -d: -f1)" ]
+  grep -A2 "^when:" "$YAML" | grep -q "evaluate"
+}
+
+@test "workflows: the two conditions cannot be true together unless a target says so" {
+  # truth table of the two expressions, written out: (branch, DEPLOY_TARGET) -> who starts
+  starts() { # <branch> <target> -> "production", "testing", "both" or "none"
+    local branch=$1 target=$2 p=0 t=0
+    if [ "$target" = production ] || { [ "$target" != testing ] && [ "$branch" = main ]; }; then p=1; fi
+    if [ "$target" = testing ] || { [ "$target" != production ] && [ "$branch" = development ]; }; then t=1; fi
+    if [ $p = 1 ] && [ $t = 1 ]; then echo both; elif [ $p = 1 ]; then echo production
+    elif [ $t = 1 ]; then echo testing; else echo none; fi
+  }
+  [ "$(starts main "")" = production ]
+  [ "$(starts development "")" = testing ]
+  [ "$(starts feat/x "")" = none ]
+  [ "$(starts feat/x production)" = production ]
+  [ "$(starts feat/x testing)" = testing ]
+  [ "$(starts main testing)" = testing ]
+  [ "$(starts development production)" = production ]
+  local branch target
+  for branch in main development feat/x; do
+    for target in "" production testing; do
+      [ "$(starts "$branch" "$target")" != both ]
+    done
+  done
+}

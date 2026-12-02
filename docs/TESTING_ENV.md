@@ -32,9 +32,19 @@ Nomi in LAN: `boardgamehub-test.lan.kranather.eu` (app) e `api-test.lan.kranathe
 
 ## Come si lancia
 
-In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`development`** e, nella stessa finestra, il workflow **`testing`**. Un altro branch si pubblica solo con la variabile `DEPLOY_ANY_BRANCH=yes` impostata al lancio ([`guard-branch.sh`](../cicd/ci/guard-branch.sh)).
+In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`development`**. Non c'è nessun workflow da scegliere: parte da solo `testing`.
 
-**Scegli sempre il workflow `testing`.** Anche `production.yaml` accetta l'evento `manual`. Per la documentazione di Woodpecker, all'avvio manuale si sceglie un solo workflow e parte solo quello; se non se ne sceglie nessuno, probabilmente partono tutti e due. Le due guardie sul branch fermano il workflow sbagliato nei casi normali (`development` non è `main`, e viceversa), ma con `DEPLOY_ANY_BRANCH=yes` e nessun workflow scelto passerebbero entrambe: lo stesso branch finirebbe in produzione **e** in testing.
+Un avvio manuale fa partire **tutti** i workflow la cui condizione è vera, e `production.yaml` accetta lo stesso evento. Per questo ogni file ha in cima un `when` con `evaluate` (verificato dai test `bats`):
+
+| Branch | Variabili del lancio | Parte |
+|---|---|---|
+| `development` | nessuna | solo `testing` |
+| `main` | nessuna | solo `production` |
+| un altro branch | nessuna | **niente** |
+| un altro branch | `DEPLOY_TARGET=testing` e `DEPLOY_ANY_BRANCH=yes` | solo `testing`: il branch si distribuisce in testing |
+| un altro branch | `DEPLOY_TARGET=production` e `DEPLOY_ANY_BRANCH=yes` | solo `production`, senza versione, APK e release |
+
+La guardia del primo step ([`guard-branch.sh`](../cicd/ci/guard-branch.sh)) resta come seconda difesa: chiede `DEPLOY_ANY_BRANCH=yes` per ogni branch diverso da quello dell'ambiente. Se Woodpecker non rendesse `DEPLOY_TARGET` visibile alla condizione, `main` e `development` partirebbero comunque nel modo giusto e gli altri branch non partirebbero affatto (si sbaglia dal lato sicuro).
 
 ## Differenze dalla produzione
 

@@ -17,8 +17,12 @@
 # Order: what can fail without touching anything comes first; the database
 # is migrated only once code and builds are good.
 
+# Which workflow starts: see production.yaml. On development this one only;
+# on main, production only; another branch only with DEPLOY_TARGET=testing
+# and DEPLOY_ANY_BRANCH=yes.
 when:
   - event: manual
+    evaluate: 'DEPLOY_TARGET == "testing" || (DEPLOY_TARGET != "production" && CI_COMMIT_BRANCH == "development")'
 
 # Throwaway PostgreSQL for the test-suite (same major version as the
 # servers). The credentials exist only inside this run: not a secret.
