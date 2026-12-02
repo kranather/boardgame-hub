@@ -128,7 +128,7 @@ async def test_scheduler_tick_logs_its_outcome(client, poll_session, logs):  # n
 
 
 async def test_scheduler_counts_failures(client, poll_session, logs, monkeypatch):  # noqa: F811
-    from app.api import gamesessions_router
+    from app.services import game_session_service
     from app.services.deadline_scheduler import reconcile_expired_sessions
 
     s = await poll_session(deadline=_day(1))
@@ -137,7 +137,7 @@ async def test_scheduler_counts_failures(client, poll_session, logs, monkeypatch
     async def broken(*args, **kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(gamesessions_router, "check_and_close_session", broken)
+    monkeypatch.setattr(game_session_service, "check_and_close_session", broken)
 
     await reconcile_expired_sessions()
 

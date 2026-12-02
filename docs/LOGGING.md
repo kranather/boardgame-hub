@@ -109,7 +109,7 @@ Un `extra` con una chiave già presente sul record (per esempio `UserId` durante
 
 | Area | Eventi (modello del messaggio) | Livello |
 |---|---|---|
-| Sessioni (`app.api.gamesessions_router`) | `Game session {SessionId} closed ({Trigger})`: `all voted`, `deadline` o `forced by admin`, con `BoardgameId`; `... moved to tie-break` (`DateTie`, `GameTie`, `DeadlineExpired`); `... cancelled: nobody accepted`; `... cancelled by {By}` (`creator` o `group admin`) | INFO |
+| Sessioni (`app.api.gamesessions_router` e, dal F4-03, `app.services.game_session_service`: chiusura, spareggio, annullamento per assenza di partecipanti) | `Game session {SessionId} closed ({Trigger})`: `all voted`, `deadline` o `forced by admin`, con `BoardgameId`; `... moved to tie-break` (`DateTie`, `GameTie`, `DeadlineExpired`); `... cancelled: nobody accepted`; `... cancelled by {By}` (`creator` o `group admin`) | INFO |
 | Scheduler (`app.services.deadline_scheduler`) | `reconciling {Expired} expired session(s)`; a fine giro `tick done, {Closed} closed, {TieBreak} tie-break, {Cancelled} cancelled, {Unchanged} unchanged, {Failed} failed`; `reconcile failed for session {SessionId}` con traceback; `calendar sync failed for user {TargetUserId}, session {SessionId}` | INFO / ERROR |
 | Login (`app.api.auth_router`) | `Login failed: {Reason}`: `unknown user`, `wrong password`, `email not verified`, con `TargetUserId` se l'account esiste. Mai l'identificativo digitato | WARNING |
 | Email (`app.services.email_services`) | `Email {EmailType} sent` (`welcome`, `group_invite`, `group_invite_response`); `Email {EmailType} to user {RecipientId} failed` e `Failed to send verification email`, con traceback. Mai l'indirizzo | INFO / ERROR |

@@ -1,6 +1,6 @@
 # Sessioni di gioco
 
-Regole di una sessione di gioco, ricavate da `backend/app/api/gamesessions_router.py` (task D3, 2026-11-23). Ogni regola è coperta da test in `backend/tests/` (soprattutto `test_gamesession_state_machine.py`, `test_gamesession_votes.py`, `test_former_member_sessions.py`, `test_declined_votes.py`). Formato dei dati: [`DATA_MODEL.md`](DATA_MODEL.md#gamesessions).
+Regole di una sessione di gioco, ricavate da `backend/app/api/gamesessions_router.py` (task D3, 2026-11-23) e dal servizio `backend/app/services/game_session_service.py`, dove dal 2026-12-02 (F4-03) stanno chiusura, spareggio e notifiche. Ogni regola è coperta da test in `backend/tests/` (soprattutto `test_gamesession_state_machine.py`, `test_gamesession_votes.py`, `test_former_member_sessions.py`, `test_declined_votes.py`). Formato dei dati: [`DATA_MODEL.md`](DATA_MODEL.md#gamesessions).
 
 ## Stati
 
@@ -58,7 +58,7 @@ stateDiagram-v2
 
 ## Chiusura automatica
 
-Funzione `check_and_close_session`, chiamata dopo voti e risposte, alla lettura di una sessione scaduta e dal tick dello scheduler. Agisce solo su sessioni `voting`.
+Funzione `check_and_close_session` (`game_session_service.py`), chiamata dopo voti e risposte, alla lettura di una sessione scaduta e dal tick dello scheduler. Agisce solo su sessioni `voting`.
 
 **Gate** — la sessione si valuta quando vale una delle due:
 
