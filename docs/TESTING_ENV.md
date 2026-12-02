@@ -40,10 +40,10 @@ In Woodpecker: repository → **Manual pipeline** → file `.woodpecker/testing.
 |---|---|---|
 | Branch | `main` | `development` |
 | Versione, tag, `CHANGELOG`, release GitHub | sì | **no**: nessun commit e nessun tag |
-| APK | sì | **no** (nessun posto dove pubblicarlo; vedi sotto) |
+| APK | sì | **no**, per decisione dell'utente |
 | Segreti | senza desinenza | con `_TEST` |
 | Email (Resend) | sì | **no**: niente chiave, nessuna email parte |
-| Login Google | client OAuth di produzione | un client OAuth **separato**, in modalità "Testing" |
+| Login Google | client OAuth di produzione | un client OAuth Web **separato**, nello stesso progetto Google Cloud, con la stessa schermata di consenso (pubblicata) |
 | Database | `boardgame_hub`, vuoto alla nascita | `boardgame_hub_testing`: i dati della vecchia produzione |
 
 Gli step sono gli stessi, nello stesso ordine: `branch`, `shellcheck`, `bats`, `backend-checks`, `frontend-build`, `db-backup`, `db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`. Il backup prima delle migrazioni finisce in `/opt/boardgame-hub-test/backups/` (ultimi 5), come in produzione.
@@ -53,7 +53,7 @@ Gli step sono gli stessi, nello stesso ordine: `branch`, `shellcheck`, `bats`, `
 Il database di testing contiene le email vere degli utenti della vecchia produzione. Per questo il testing **non ha una chiave di Resend** (decisione dell'utente, 2026-12-02): [`write-backend-env.sh`](../cicd/ci/write-backend-env.sh) per `ENVIRONMENT=testing` accetta `EMAIL_API_TOKEN` vuoto e scrive un avviso. L'invio fallisce, l'errore finisce nel log (`Failed to send verification email`) e la registrazione o l'invito riescono lo stesso.
 
 Conseguenze:
-- una **nuova registrazione** non riceve il link di verifica: per provare l'app si entra con gli account che esistono già nel database, oppure si segna l'utente come verificato a mano (richiede un'operazione sul database, da proporre caso per caso);
+- gli **utenti si creano a mano** (decisione dell'utente, 2026-12-02): la registrazione dall'app non è la via per averne di nuovi, perché non arriva il link di verifica. Si entra con gli account già presenti nel database, o con il login Google;
 - gli inviti e le notifiche in-app funzionano; solo le email non partono.
 
 Se un giorno servisse l'email nel testing: una chiave di Resend con un dominio di prova che consegna solo a indirizzi tuoi, e `EMAIL_API_TOKEN_TEST` in `testing.yaml`. Va fatto insieme a una scelta sui dati (database svuotato dalle email vere).
@@ -62,9 +62,9 @@ Se un giorno servisse l'email nel testing: una chiave di Resend con un dominio d
 
 Dalla LAN non c'è Cloudflare, quindi nessun `CF-Connecting-IP`: il backend vede l'indirizzo di NPM per tutti. I **limiti di frequenza** ([`AUTH.md`](AUTH.md#rate-limit)) contano quindi un solo "utente": 10 tentativi di login falliti da chiunque bloccano il login di tutti per 10 minuti. Per un ambiente di prova è accettabile; se dà fastidio, `app/helpers/rate_limit.py` ha i limiti in cima.
 
-### APK di testing
+### Niente APK
 
-Il piano prevedeva un APK `com.boardgame.hub.testing` firmato con il vecchio keystore. Non c'è: senza una release GitHub non c'è dove pubblicarlo, e il testing non crea release. Resta da decidere se serve (per esempio copiandolo sul CT 171 e servendolo da nginx). Per questo `CORS_ORIGINS` del testing contiene solo l'app web, senza `https://localhost` e `capacitor://localhost`.
+Nel testing non si costruisce l'APK (decisione dell'utente, 2026-12-02). Per questo `CORS_ORIGINS` contiene solo l'app web, senza `https://localhost` e `capacitor://localhost`, e non serve un client OAuth Android di testing.
 
 ## Segreti di Woodpecker
 
@@ -84,11 +84,12 @@ Tutti limitati all'evento `manual`, tutti con `_TEST`. Un test `bats` ([`testing
 
 ## Login Google nel testing
 
-Un client OAuth Web separato (console di Google), con la schermata di consenso in modalità **Testing** e gli utenti di prova elencati:
+Un **nuovo client OAuth di tipo Web nello stesso progetto Google Cloud** della produzione. La schermata di consenso è quella di sempre, **pubblicata**: non si passa a "Testing" (decisione dell'utente, 2026-12-02).
 
-- **URI di reindirizzamento autorizzato:** `https://api-test.lan.kranather.eu/api/auth/google/callback`;
-- in modalità Testing i **token di aggiornamento scadono dopo 7 giorni**: il calendario Google smette di aggiornarsi finché non si riautorizza. Per provare le funzioni non è un problema;
-- il login Google su Android nel testing richiederebbe un terzo client, di tipo Android: non serve finché non c'è l'APK.
+- **URI di reindirizzamento autorizzato** del nuovo client: `https://api-test.lan.kranather.eu/api/auth/google/callback`. Il client di produzione non cambia.
+- Il client id e il segreto del nuovo client sono `GOOGLE_CLIENT_ID_TEST` e `GOOGLE_CLIENT_SECRET_TEST`.
+- Con la schermata pubblicata non valgono i limiti della modalità Testing: nessun elenco di utenti di prova e i token di aggiornamento **non** scadono dopo 7 giorni.
+- Chi arriva ad `app-test` può accedere con **qualsiasi** account Google (e se l'email è già nel database, entra nell'account esistente). Il testing è raggiungibile solo dalla LAN, ma è bene saperlo: sul database ci sono i dati della vecchia produzione.
 
 ## Chiave host e sudoers del CT 171
 
