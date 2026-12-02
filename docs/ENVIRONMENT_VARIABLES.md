@@ -23,7 +23,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 | `JWT_SECRET` | **sì** fuori da development | — | Firma dei JWT. Se vuoto o segnaposto (`...`, `changeme`, `secret`) e `ENVIRONMENT != development` il server **non parte** (`RuntimeError` da `check_required_settings`, chiamata in `server.py`); Alembic e gli script che importano solo i modelli non ne hanno bisogno. Generare con `openssl rand -hex 32`. In development, se manca, si usa un segreto locale fisso. |
 | `CORS_ORIGINS` | **sì** per il frontend | vuoto = nessuna origine | Elenco separato da virgole delle origini ammesse (con credenziali), es. `http://localhost:3000`. Niente `*`. Letta in `server.py`. |
 | `COOKIE_DOMAIN` | no | nessuno | Dominio del cookie di auth (login Google web), es. `.kranather.eu` quando frontend e API sono su sottodomini diversi. Ignorata in development. |
-| `TOKEN_ENCRYPTION_KEY` | sì, se si usa Google | vuoto | Chiave Fernet per cifrare i refresh token OAuth salvati. Se vuota, le operazioni che salvano/leggono token Google falliscono. Generare con `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. |
+| `TOKEN_ENCRYPTION_KEY` | sì, se si usa Google | vuoto | Chiave Fernet per cifrare i refresh token OAuth salvati. Se vuota, le operazioni che salvano/leggono token Google falliscono. Se cambia (database ripristinato su un altro ambiente, chiave ruotata), i token già salvati non si decifrano più: l'app li tratta come assenti (avviso nel log, `Stored google token of user … cannot be decrypted`) e l'utente collega Google di nuovo; il resto continua a funzionare. Generare con `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. |
 
 ### URL pubblici
 

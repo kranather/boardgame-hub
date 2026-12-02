@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
+import logging
 import uuid
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import delete
 
 from app.repositories.postgresqldb.base import PostgresRepository
@@ -8,6 +10,8 @@ from app.helpers.token_crypto import decrypt_token, encrypt_token
 from app.orm_models.oauth_token import OAuthTokenTable
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
 from app.repositories.models.oauth_token_repo import OAuthTokenDb
+
+logger = logging.getLogger(__name__)
 
 
 class PostgresOAuthTokenRepository(PostgresRepository, OAuthTokenRepository):
@@ -48,14 +52,25 @@ class PostgresOAuthTokenRepository(PostgresRepository, OAuthTokenRepository):
             row = await session.get(OAuthTokenTable, (user_id, provider))
             if row is None:
                 return None
-            return OAuthTokenDb(
-                user_id=row.user_id,
-                provider=row.provider,
-                refresh_token=decrypt_token(row.refresh_token_enc),
-                access_token=decrypt_token(row.access_token_enc) if row.access_token_enc else None,
-                access_token_exp=row.access_token_exp,
-                updated_at=row.updated_at,
-            )
+            try:
+                return OAuthTokenDb(
+                    user_id=row.user_id,
+                    provider=row.provider,
+                    refresh_token=decrypt_token(row.refresh_token_enc),
+                    access_token=decrypt_token(row.access_token_enc) if row.access_token_enc else None,
+                    access_token_exp=row.access_token_exp,
+                    updated_at=row.updated_at,
+                )
+            except InvalidToken:
+                # Encrypted with another key (a restored database, a rotated
+                # key): as good as no token. The caller treats it like a user
+                # who never connected Google, and the user can connect again.
+                # A missing key is a different matter: that stays an error.
+                logger.warning(
+                    "Stored %(Provider)s token of user %(TargetUserId)s cannot be decrypted",
+                    {"Provider": row.provider, "TargetUserId": str(row.user_id)},
+                )
+                return None
 
     async def delete(self, user_id: uuid.UUID, provider: str) -> None:
         async with self._db() as session:
