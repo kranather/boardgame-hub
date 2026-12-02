@@ -42,6 +42,5 @@ class GameSessionTable(Base):
 
     # Nested structures stored as JSONB
     participants:        Mapped[list]                   = mapped_column(JSONB, nullable=False, default=list)
-    date_options:        Mapped[list | None]            = mapped_column(JSONB, nullable=True)
     date_poll:           Mapped[dict | None]            = mapped_column(JSONB, nullable=True)
     game_poll:           Mapped[dict | None]            = mapped_column(JSONB, nullable=True)

@@ -83,7 +83,6 @@ class GameSessionCreateDb(BaseModel):
     date_selection_type: GameSessionSelectionType
     fixed_date: datetime | None = None
     date_poll: DatePollDb | None = None
-    date_options: List[DateOptionDb] | None = None
     game_selection_type: GameSessionSelectionType
     fixed_boardgame_id: uuid.UUID | None = None
     fixed_expansion_ids: List[uuid.UUID] = []

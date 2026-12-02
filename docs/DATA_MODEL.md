@@ -1,6 +1,6 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `4f5a6b7c8d9e`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `5a6b7c8d9e0f`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
 Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
 
@@ -142,7 +142,6 @@ erDiagram
 | `summary` | text | sì | Titolo breve "Gruppo - Gioco" usato per il calendario |
 | `participants` | jsonb array | no | vedi sotto |
 | `date_poll`, `game_poll` | jsonb object | sì | Presenti solo se la selezione è `POLL` |
-| `date_options` | jsonb array | sì | **Legacy**: scritta alla creazione, mai letta (si usa `date_poll`); rimozione in F4-18 |
 
 Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SESSIONS.md).
 
