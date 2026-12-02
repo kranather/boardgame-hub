@@ -55,7 +55,9 @@ Tutto questo è configurato dall'utente fuori dal repository:
 
 ## Come si lancia
 
-In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`main`**.
+In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`main`** e, nella stessa finestra, il workflow **`production`**.
+
+- **Scegli sempre il workflow.** In `.woodpecker/` ci sono due file che accettano l'evento `manual` (`production.yaml` e [`testing.yaml`](../.woodpecker/testing.yaml)). Per la documentazione di Woodpecker, all'avvio manuale si sceglie un solo workflow e parte solo quello; cosa succede se non se ne sceglie nessuno non è documentato (probabilmente partono tutti). Con `DEPLOY_ANY_BRANCH=yes` e nessun workflow scelto, due guardie su due lascerebbero passare lo stesso branch: finirebbe sia in produzione sia in testing.
 
 - Da `main` la pipeline fa tutto: nuova versione, deploy, APK e release GitHub.
 - Da un altro branch si ferma subito, a meno di aggiungere la variabile **`DEPLOY_ANY_BRANCH=yes`** nella finestra di avvio. In quel caso il branch viene distribuito in produzione, ma **senza** nuova versione, APK o release: serve per provare una correzione senza fare merge (decisione Q15).

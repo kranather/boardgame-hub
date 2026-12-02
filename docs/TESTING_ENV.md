@@ -32,7 +32,9 @@ Nomi in LAN: `boardgamehub-test.lan.kranather.eu` (app) e `api-test.lan.kranathe
 
 ## Come si lancia
 
-In Woodpecker: repository → **Manual pipeline** → file `.woodpecker/testing.yaml`, branch **`development`**. Un altro branch si pubblica solo con la variabile `DEPLOY_ANY_BRANCH=yes` impostata al lancio ([`guard-branch.sh`](../cicd/ci/guard-branch.sh)).
+In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`development`** e, nella stessa finestra, il workflow **`testing`**. Un altro branch si pubblica solo con la variabile `DEPLOY_ANY_BRANCH=yes` impostata al lancio ([`guard-branch.sh`](../cicd/ci/guard-branch.sh)).
+
+**Scegli sempre il workflow `testing`.** Anche `production.yaml` accetta l'evento `manual`. Per la documentazione di Woodpecker, all'avvio manuale si sceglie un solo workflow e parte solo quello; se non se ne sceglie nessuno, probabilmente partono tutti e due. Le due guardie sul branch fermano il workflow sbagliato nei casi normali (`development` non è `main`, e viceversa), ma con `DEPLOY_ANY_BRANCH=yes` e nessun workflow scelto passerebbero entrambe: lo stesso branch finirebbe in produzione **e** in testing.
 
 ## Differenze dalla produzione
 
