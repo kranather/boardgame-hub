@@ -91,6 +91,10 @@ class PostgresUserRepository(PostgresRepository, UserRepository):
             # behaviour from the original Mongo implementation
             data = update_data.model_dump(mode="json", exclude_unset=True)
 
+            # mode="json" turned the group id into text; the column is a uuid
+            if data.get("preferred_group_id"):
+                data["preferred_group_id"] = uuid.UUID(data["preferred_group_id"])
+
             for field, value in data.items():
                 setattr(row, field, value)
 

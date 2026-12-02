@@ -36,7 +36,7 @@ class UserUpdateRequest(BaseModel):
     notification_settings: NotificationSettings| None = None
     bgg_username: str| None = None
     preferred_color: str| None = None
-    preferred_group_id: str| None = None
+    preferred_group_id: uuid.UUID | None = None
     google_calendar_name: str| None = None
     google_calendar_integration_enabled: bool| None = None
 
@@ -61,7 +61,7 @@ class UserResponse(BaseModel):
     notification_settings: NotificationSettings
     bgg_username: str| None = None
     preferred_color: str| None = None
-    preferred_group_id: str| None = None
+    preferred_group_id: uuid.UUID | None = None
     calendar_token: str| None = None
     google_calendar_id: str| None = None
     google_calendar_name: str = "BoardGameHub - Sessions"

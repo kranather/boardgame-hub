@@ -43,10 +43,20 @@ async def update_user(
     background_tasks: BackgroundTasks,
     current_user: UserResponse = Depends(get_current_user),
     users_repo: UserRepository = Depends(get_user_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
 ):
 
     current_user_id = current_user.id
     patch = update_data.model_dump(exclude_unset=True)
+    # The favourite group is a real group (the database has a foreign key on
+    # it) and one of the user's own (F4-17): anything else is refused here,
+    # with an answer, instead of at the database.
+    if patch.get("preferred_group_id") is not None:
+        group = await playgroups_repo.get_by_id(patch["preferred_group_id"])
+        if group is None:
+            raise HTTPException(status_code=404, detail="PlayGroup not found")
+        if not any(m.user_id == current_user_id for m in group.members):
+            raise HTTPException(status_code=403, detail="Not a member of this group")
     user_update_db = UserUpdateDb.model_validate(patch)
     if update_data:
         await users_repo.update(user_id=current_user_id, update_data=user_update_db)

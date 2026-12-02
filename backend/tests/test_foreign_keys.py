@@ -227,7 +227,8 @@ async def test_upgrade_adds_the_foreign_keys_when_the_data_is_clean(without_fore
     await _reset_pool()
 
     assert result.returncode == 0, result.stderr
-    assert await _constraints() == set(EXPECTED)
+    # at head there are also the ones of later migrations (users.preferred_group_id, F4-17)
+    assert set(EXPECTED) <= await _constraints()
 
 
 async def test_upgrade_refuses_orphans_and_changes_nothing(without_foreign_keys):

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Index, String, Text, DateTime, func
+from sqlalchemy import Boolean, ForeignKey, Index, String, Text, DateTime, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,7 +33,12 @@ class UserTable(Base):
     created_at:            Mapped[datetime]     = mapped_column(DateTime(timezone=True), nullable=False)
 
     preferred_color:       Mapped[str | None]   = mapped_column(Text, nullable=True)
-    preferred_group_id:    Mapped[str | None]   = mapped_column(Text, nullable=True)
+    preferred_group_id:    Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        # a deleted group stops being anybody's favourite (F4-17)
+        ForeignKey("playgroups.id", ondelete="SET NULL", name="fk_users_preferred_group_id"),
+        nullable=True,
+    )
 
     # Stored as JSONB — list of {"provider": "google", "email": "...", "granted_scopes": [...]}
     oauth_accounts:        Mapped[list]         = mapped_column(JSONB, nullable=False, default=list)

@@ -1,4 +1,6 @@
-from sqlalchemy import String, Text
+from datetime import datetime
+
+from sqlalchemy import DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.orm_models.base import Base
@@ -11,4 +13,4 @@ class EmailVerificationTokenTable(Base):
     # (secrets.token_urlsafe(32)) and is the only field used for lookups
     token:      Mapped[str] = mapped_column(Text, primary_key=True)
     email:      Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    expires_at: Mapped[str] = mapped_column(String, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

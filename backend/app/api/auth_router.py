@@ -71,9 +71,7 @@ async def _send_verification_email(
     POST /auth/resend-verification.
     """
     token = secrets.token_urlsafe(32)  # 43-char URL-safe string
-    expires_at = (
-        datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
-    ).isoformat()
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
     await verification_repo.save_token(
         EmailVerificationTokenDb(token=token, email=email, expires_at=expires_at)
     )
@@ -305,8 +303,7 @@ async def verify_email(
         )
 
     # 2. Check expiry
-    expires_at = datetime.fromisoformat(token_record.expires_at)
-    if datetime.now(timezone.utc) > expires_at:
+    if datetime.now(timezone.utc) > token_record.expires_at:
         # Clean up the stale token before rejecting. Returned, not raised:
         # an exception would roll the deletion back with the rest of the
         # request's unit of work (F4-01).
