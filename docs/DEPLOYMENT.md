@@ -7,7 +7,7 @@ Come gli script di [`cicd/`](../cicd/) installano backend e sito su un server. *
 | Cosa | Stato |
 |---|---|
 | Produzione | CT 170 (`192.168.1.170`), pipeline Woodpecker [`.woodpecker/production.yaml`](../.woodpecker/production.yaml) ([`PRODUCTION.md`](PRODUCTION.md)) |
-| Testing (`-test`) | **da ricreare** da zero, in un CT dedicato con la sua pipeline Woodpecker |
+| Testing (`-test`) | CT 171 (`192.168.1.171`), solo LAN, pipeline Woodpecker [`.woodpecker/testing.yaml`](../.woodpecker/testing.yaml) ([`TESTING_ENV.md`](TESTING_ENV.md)) |
 | VM 104 (`192.168.1.104`, "bgg2") | **spenta** il 2026-11-28, non parte al boot, fuori dal backup notturno; ultimo backup `vzdump-qemu-104-2026_11_28-02_07_59` sul NAS. Da eliminare |
 | Drone (CT 105) | **fermo**: container rimossi; nel repository non resta più nulla. Restano da pulire, a cura dell'utente, `/srv/drone`, le immagini, l'OAuth App e i segreti (F9-05) |
 | Ambiente "coll" (VM 104, porte 8002/3001) | **non esiste più**: spento con la VM 104 |

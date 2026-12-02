@@ -11,7 +11,7 @@ BoardGame Hub: gruppi di gioco, sessioni con votazione di data e gioco, librerie
 - `cicd/` e `.woodpecker/`: script di deploy (systemd, nginx) e pipeline di produzione Woodpecker ([`docs/PRODUCTION.md`](docs/PRODUCTION.md)). Nel YAML di Woodpecker niente `$`: la logica sta in `cicd/ci/*.sh`.
 - `docs/`: documentazione in italiano, derivata dal codice. Indice: [`docs/README.md`](docs/README.md).
 
-**Ambienti** ([`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md)): development (`-dev`, macchina dello sviluppatore), testing (`-test`, container in LAN, ancora da creare), production (**nessuna desinenza**, pubblico via Cloudflare). Un nome senza desinenza è produzione. La produzione è sul CT 170 (`192.168.1.170`) dietro Cloudflare e Nginx Proxy Manager; la vecchia VM `192.168.1.104` è spenta dal 2026-11-28 e il vecchio Drone è dismesso.
+**Ambienti** ([`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md)): development (`-dev`, macchina dello sviluppatore), testing (`-test`, CT 171 in LAN, pipeline `.woodpecker/testing.yaml`, [`docs/TESTING_ENV.md`](docs/TESTING_ENV.md)), production (**nessuna desinenza**, pubblico via Cloudflare). Un nome senza desinenza è produzione. La produzione è sul CT 170 (`192.168.1.170`) dietro Cloudflare e Nginx Proxy Manager; la vecchia VM `192.168.1.104` è spenta dal 2026-11-28 e il vecchio Drone è dismesso.
 
 **La documentazione in `docs/archive/` è obsoleta** (parla di MongoDB e Docker): non usarla come fonte.
 

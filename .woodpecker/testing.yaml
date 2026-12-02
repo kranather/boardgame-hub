@@ -1,0 +1,216 @@
+# Testing pipeline (Woodpecker 3, CT 105): checks, migrations, deploy to
+# CT 171 (192.168.1.171), only in the LAN. docs/TESTING_ENV.md.
+#
+# The same steps and scripts as production.yaml, with the -test names
+# (docs/ENVIRONMENTS.md). Differences: it is published from development;
+# no new version, no tag, no APK, no GitHub release; the secrets end in
+# _TEST; no email key (the testing database has real users' emails).
+#
+# Started only by hand (event manual: no webhook reaches Woodpecker).
+# Another branch only with the variable DEPLOY_ANY_BRANCH=yes set when
+# starting the run (cicd/ci/guard-branch.sh).
+#
+# No dollar sign in this file: Woodpecker substitutes variables in the YAML before
+# running it, and an unknown one silently becomes empty. The logic is in
+# cicd/ci/*.sh, checked by shellcheck and bats.
+#
+# Order: what can fail without touching anything comes first; the database
+# is migrated only once code and builds are good.
+
+when:
+  - event: manual
+
+# Throwaway PostgreSQL for the test-suite (same major version as the
+# servers). The credentials exist only inside this run: not a secret.
+services:
+  - name: postgres-test
+    image: postgres:15
+    environment:
+      POSTGRES_USER: bgh
+      POSTGRES_PASSWORD: bgh-ci-only
+      POSTGRES_DB: boardgame_hub_test
+
+steps:
+  - name: branch
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.171
+      DEPLOY_BRANCH: development
+      ENV_LABEL: testing
+    commands:
+      - sh cicd/ci/guard-branch.sh
+
+  # --- checks: nothing is touched yet ------------------------------------------
+
+  - name: shellcheck
+    image: koalaman/shellcheck-alpine:v0.10.0
+    commands:
+      - shellcheck --version
+      - shellcheck cicd/*.sh cicd/ci/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
+
+  - name: bats
+    image: bats/bats:1.11.0
+    commands:
+      # git: bump_version.bats and release_notes.bats use a throwaway
+      # repository; jq: the body of the GitHub release (release_notes.bats)
+      - apk add --no-cache git jq
+      - bats --version
+      - bats cicd/tests
+
+  - name: backend-checks
+    image: python:3.12.3
+    environment:
+      TEST_DATABASE_URL: postgresql://bgh:bgh-ci-only@postgres-test:5432/boardgame_hub_test
+    commands:
+      - python -m venv /tmp/venv-checks
+      - /tmp/venv-checks/bin/pip install --quiet --upgrade pip
+      - /tmp/venv-checks/bin/pip install --quiet -r backend/requirements-dev.txt
+      - cd backend
+      - /tmp/venv-checks/bin/ruff check .
+      - /tmp/venv-checks/bin/mypy app
+      - /tmp/venv-checks/bin/python ../cicd/ci/wait_for_port.py postgres-test 5432
+      # throwaway database: no fsync, or every commit waits for the disk
+      - /tmp/venv-checks/bin/python ../cicd/ci/fast_test_database.py
+      - /tmp/venv-checks/bin/python -m pytest -q --durations=15
+
+  - name: frontend-build
+    image: node:24.11
+    environment:
+      REACT_APP_BACKEND_URL: https://api-test.lan.kranather.eu
+      REACT_APP_ENV: testing
+      REACT_APP_ENABLE_REGISTRATION: "true"
+      GOOGLE_CLIENT_ID:
+        from_secret: GOOGLE_CLIENT_ID_TEST
+    commands:
+      - node --version
+      - bash cicd/ci/write-frontend-env.sh frontend/.env
+      - cd frontend
+      - yarn install --frozen-lockfile --network-timeout 600000
+      # CI=true: every ESLint warning fails the build (F2-08)
+      - CI=true yarn test --watchAll=false
+      - CI=true yarn build
+
+  # --- database ------------------------------------------------------------------
+
+  # Backup before the migrations (F8-07): pg_dump over the network as the
+  # migrations role, then a copy to CT 171 (last 5 kept). If either step
+  # fails, the pipeline stops here and the database is untouched.
+  - name: db-backup
+    image: postgres:15
+    environment:
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub_testing
+      DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      DB_MIGRATIONS_PASSWORD:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TEST
+    commands:
+      - bash cicd/ci/db-backup.sh
+
+  - name: db-backup-store
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.171
+      DEPLOY_USER: boardgame-test
+      DEPLOY_ROOT: /opt/boardgame-hub-test
+      BACKUP_KEEP: "5"
+      SSH_KEY:
+        from_secret: SSH_KEY_DEPLOY_TEST
+    commands:
+      - apk add --no-cache bash openssh-client rsync
+      - bash cicd/ci/db-backup-store.sh
+
+  - name: migrate
+    image: python:3.12.3
+    environment:
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub_testing
+      DB_APP_USER: boardgame_hub_app_testing
+      DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD_TEST
+      DB_MIGRATIONS_PASSWORD:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TEST
+    commands:
+      - bash cicd/ci/migrate.sh
+
+  - name: db-privileges
+    image: postgres:15
+    environment:
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub_testing
+      DB_APP_USER: boardgame_hub_app_testing
+      DB_MIGRATIONS_USER: boardgame_hub_migrations_testing
+      DB_MIGRATIONS_PASSWORD:
+        from_secret: POSTGRES_DB_MIGRATIONS_PASSWORD_TEST
+    commands:
+      - bash cicd/ci/check-db-privileges.sh
+
+  # --- deploy to CT 171 -------------------------------------------------------------
+
+  - name: deploy-backend
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.171
+      DEPLOY_USER: boardgame-test
+      DEPLOY_ROOT: /opt/boardgame-hub-test
+      SERVICE_NAME: boardgame-test
+      BACKEND_PORT: "8001"
+      # behind nginx on the same machine: not reachable from the LAN
+      BIND_HOST: 127.0.0.1
+      APP_ENVIRONMENT: testing
+      APP_URL: https://boardgamehub-test.lan.kranather.eu
+      API_URL: https://api-test.lan.kranather.eu
+      # the web app only: no APK for testing yet
+      CORS_ORIGINS: https://boardgamehub-test.lan.kranather.eu
+      COOKIE_DOMAIN: .lan.kranather.eu
+      GOOGLE_REDIRECT_URI: https://api-test.lan.kranather.eu/api/auth/google/callback
+      SEQ_URL: http://192.168.1.169:5341
+      DB_HOST: 192.168.1.106
+      DB_PORT: "5432"
+      DB_NAME: boardgame_hub_testing
+      DB_APP_USER: boardgame_hub_app_testing
+      SSH_KEY:
+        from_secret: SSH_KEY_DEPLOY_TEST
+      DB_APP_PASSWORD:
+        from_secret: POSTGRES_DB_APP_PASSWORD_TEST
+      JWT_SECRET:
+        from_secret: JWT_SECRET_TEST
+      TOKEN_ENCRYPTION_KEY:
+        from_secret: TOKEN_ENCRYPTION_KEY_TEST
+      GOOGLE_CLIENT_ID:
+        from_secret: GOOGLE_CLIENT_ID_TEST
+      GOOGLE_CLIENT_SECRET:
+        from_secret: GOOGLE_CLIENT_SECRET_TEST
+      BGG_API_TOKEN:
+        from_secret: BGG_API_TOKEN_TEST
+      # no EMAIL_API_TOKEN: the database has real users' emails, and no
+      # email must reach them from testing (write-backend-env.sh)
+      SEQ_API_KEY:
+        from_secret: SEQ_API_KEY_TEST
+    commands:
+      - apk add --no-cache bash openssh-client rsync
+      - bash cicd/ci/remote-deploy.sh backend
+
+  - name: deploy-frontend
+    image: alpine:3.20
+    environment:
+      DEPLOY_HOST: 192.168.1.171
+      DEPLOY_USER: boardgame-test
+      DEPLOY_ROOT: /opt/boardgame-hub-test
+      SERVICE_NAME: boardgame-test
+      BACKEND_PORT: "8001"
+      NGINX_SITE: boardgame-hub-test
+      APP_HOST: boardgamehub-test.lan.kranather.eu
+      API_HOST: api-test.lan.kranather.eu
+      # Nginx Proxy Manager (CT 168): the only address nginx accepts as the
+      # reverse proxy (F8-13). From the LAN there is no CF-Connecting-IP, so
+      # the backend sees NPM's address for everyone (rate limits are shared)
+      TRUSTED_PROXY: 192.168.1.168
+      SSH_KEY:
+        from_secret: SSH_KEY_DEPLOY_TEST
+    commands:
+      - apk add --no-cache bash openssh-client rsync
+      - bash cicd/ci/remote-deploy.sh frontend

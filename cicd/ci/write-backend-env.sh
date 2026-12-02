@@ -15,9 +15,23 @@ out=$1
 
 # Without these the server would start broken (or not start): fail here,
 # before anything is deployed.
-require APP_ENVIRONMENT APP_URL API_URL CORS_ORIGINS COOKIE_DOMAIN \
-  JWT_SECRET TOKEN_ENCRYPTION_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
-  GOOGLE_REDIRECT_URI EMAIL_API_TOKEN SENDER_EMAIL_FROM BGG_API_TOKEN
+require APP_ENVIRONMENT
+required=(APP_URL API_URL CORS_ORIGINS COOKIE_DOMAIN
+  JWT_SECRET TOKEN_ENCRYPTION_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET
+  GOOGLE_REDIRECT_URI BGG_API_TOKEN)
+if [ "$APP_ENVIRONMENT" = testing ]; then
+  # The testing database has the emails of real users (the old production):
+  # no Resend key there, so a test cannot write to real people. Sending
+  # fails and is logged; registration and invites still work (F9-07).
+  EMAIL_API_TOKEN=${EMAIL_API_TOKEN:-}
+  SENDER_EMAIL_FROM=${SENDER_EMAIL_FROM:-}
+  if [ -z "$EMAIL_API_TOKEN" ]; then
+    echo "ATTENZIONE: testing senza EMAIL_API_TOKEN: nessuna email partirà" >&2
+  fi
+else
+  required+=(EMAIL_API_TOKEN SENDER_EMAIL_FROM)
+fi
+require "${required[@]}"
 # app URL only: no migrations credentials on the server
 # shellcheck disable=SC2119
 build_db_urls
