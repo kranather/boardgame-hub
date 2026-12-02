@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, Palette, UserPlus, LogOut, Trash2, Eye, EyeOff } from 'lucide-react';
 import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
 
-import { mergeMemberProfile } from '../lib/members';
+import { toMember } from '../lib/members';
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
   '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
@@ -51,17 +51,8 @@ export const PlayGroupDetailPage = () => {
       setNewName(groupRes.data.name);
       setSessions(sessionsRes.data);
 
-      // Fetch member details
-      const memberDetails = await Promise.all(
-        groupRes.data.members.map(async (m) => {
-          try {
-            const userRes = await api().get(`/users/${m.user_id}`);
-            return mergeMemberProfile(m, userRes.data);
-          } catch {
-            return { ...m, display_name: 'Unknown', nickname: 'unknown' };
-          }
-        })
-      );
+      // The members come with nickname, avatar and colour (F4-08, F5-06)
+      const memberDetails = groupRes.data.members.map(toMember);
       setMembers(memberDetails);
     } catch (error) {
       toast.error('Failed to load group');

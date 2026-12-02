@@ -10,6 +10,7 @@ import { Calendar } from '../components/ui/calendar';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
+import { toMember } from '../lib/members';
 import { ArrowLeft, Calendar as CalendarIcon, Dice6, Users, CheckCircle2, XCircle, Clock, Ban, Check, X, Trash2, Plus, LogOut, ChevronDown, Pencil, AlertTriangle, Gavel } from 'lucide-react';
 import GameRichItem from '../components/GameRichItem';
 import { format, isSameDay, startOfDay } from 'date-fns';
@@ -68,16 +69,8 @@ export const GameSessionDetailPage = () => {
       const groupRes = await api().get(`/playgroups/${sessionRes.data.play_group_id}`);
       setGroup(groupRes.data);
 
-      const participantDetails = await Promise.all(
-        sessionRes.data.participants.map(async (p) => {
-          try {
-            const userRes = await api().get(`/users/${p.user_id}`);
-            return { ...p, ...userRes.data };
-          } catch {
-            return { ...p, display_name: 'Unknown', nickname: 'unknown' };
-          }
-        })
-      );
+      // The participants come with nickname, avatar and colour (F4-08, F5-06)
+      const participantDetails = sessionRes.data.participants.map(toMember);
       setParticipants(participantDetails);
 
       const gameIds = [];

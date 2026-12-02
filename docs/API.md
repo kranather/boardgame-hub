@@ -42,7 +42,7 @@ Errori comuni: 401 token assente o non valido; 403 permesso mancante; 404 risors
 
 ## Profili nelle risposte
 
-I gruppi e le sessioni portano già il profilo delle persone che contengono (F4-08), letto con **una sola query** per risposta: il frontend non deve chiamare `GET /users/{id}` per ogni membro.
+I gruppi e le sessioni portano già il profilo delle persone che contengono (F4-08), letto con **una sola query** per risposta: il frontend non chiama più `GET /users/{id}` per ogni membro (dal F5-06). L'endpoint resta, per chi serve.
 
 | Dove | Campi aggiunti | Note |
 |---|---|---|

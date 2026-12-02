@@ -1,11 +1,14 @@
-// Group members are rendered from two sources: the member entry of the group
-// ({ user_id, role, joined_at, preferred_color }) and the public profile of
-// the user (GET /users/{id}, with the user's global preferred_color).
+// Members of a group and participants of a session come from the API with
+// their profile already in them (F4-08, used here since F5-06):
+//   { user_id, ..., nickname, avatar_url, color }
+// `color` is the colour chosen for the group, else the user's global one. No
+// GET /users/{id} per person.
 
-// Merges them. The colour chosen for the group wins; the user's global colour
-// is only the fallback (F5-13), as in the backend (`available-games`).
-export const mergeMemberProfile = (member, profile) => ({
-  ...member,
-  ...profile,
-  preferred_color: member?.preferred_color || profile?.preferred_color || null,
+// The shape the pages draw from: `preferred_color` is the colour to draw
+// (the group's, else the global one: F5-13), and a user who no longer exists
+// shows as "unknown".
+export const toMember = (person) => ({
+  ...person,
+  nickname: person?.nickname || 'unknown',
+  preferred_color: person?.color || person?.preferred_color || null,
 });
