@@ -234,7 +234,7 @@ Chiavi = numero di giocatori (stringa), valori = `Best`, `Recommended`, `Not Rec
 ```json
 {"boardgame_id": "uuid", "is_visible": true, "added_at": "..."}
 ```
-`is_visible = false` esclude il gioco dai giochi proposti per le sessioni (`available-games`).
+`is_visible = false` esclude il gioco dai giochi proposti per le sessioni (`available-games`). Si cambia dalla libreria con l'icona a occhio su ogni gioco (F5-14).
 
 ### `users.oauth_accounts[]`
 
