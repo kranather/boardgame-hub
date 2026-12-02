@@ -23,7 +23,7 @@ async def _index_info():
         rows = (await conn.execute(text(
             "SELECT c.relname, t.relname, i.indisvalid, pg_get_indexdef(i.indexrelid) "
             "FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
-            "JOIN pg_class t ON t.oid = i.indrelid WHERE c.relname LIKE 'ix\_%\_gin'"
+            "JOIN pg_class t ON t.oid = i.indrelid WHERE c.relname LIKE 'ix\\_%\\_gin'"
         ))).all()
     return {name: (table, valid, definition) for name, table, valid, definition in rows}
 

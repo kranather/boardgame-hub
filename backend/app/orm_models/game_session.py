@@ -13,6 +13,10 @@ class GameSessionTable(Base):
     __tablename__ = "gamesessions"
     # GIN for the containment search (@>) on the participants (F4-15)
     __table_args__ = (
+        # the sessions of a group; also what the ON DELETE CASCADE of the foreign key uses
+        Index("ix_gamesessions_play_group_id", "play_group_id"),
+        # the deadline scheduler: status = VOTING and deadline passed, oldest first (F4-16)
+        Index("ix_gamesessions_status_deadline", "status", "deadline"),
         Index("ix_gamesessions_participants_gin", "participants", postgresql_using="gin",
               postgresql_ops={"participants": "jsonb_path_ops"}),
     )
