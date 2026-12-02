@@ -1,22 +1,34 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `0a1b2c3d4e5f`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `1c2d3e4f5a6b`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
 Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
 
 ## Diagramma
 
-Le linee sono relazioni **logiche** (id salvati nelle colonne o nel JSONB). L'unica foreign key reale è `oauth_tokens.user_id → users.id`; le altre sono previste in F4-14.
+Le linee tra tabelle sono **foreign key** (dal F4-14, migrazione `1c2d3e4f5a6b`); quelle con `(JSONB)` sono relazioni **logiche**, id dentro un array JSONB, che il database non può vincolare.
+
+| Foreign key | Se si cancella l'elemento a cui punta |
+|---|---|
+| `oauth_tokens.user_id → users` | cancella i token (`CASCADE`) |
+| `notifications.user_id → users` | cancella le notifiche (`CASCADE`) |
+| `user_libraries.user_id → users` | cancella la libreria (`CASCADE`) |
+| `gamesessions.play_group_id → playgroups` | cancella le sessioni del gruppo (`CASCADE`) |
+| `gamesessions.created_by → users` | **rifiuta** (l'utente non si cancella finché ha sessioni create) |
+| `gamesessions.fixed_boardgame_id`, `final_boardgame_id → boardgames` | **rifiuta** |
+| `playgroups.created_by → users` | **rifiuta** |
+
+Il rifiuto non è un problema per la cancellazione dell'account ([`AUTH.md`](AUTH.md#cancellazione-dellaccount)): prima di cancellare l'utente, gruppi e sessioni che ha creato passano a un admin del gruppo.
 
 ```mermaid
 erDiagram
     users ||--o| user_libraries : "user_id (PK)"
     users ||--o{ oauth_tokens : "FK user_id, ON DELETE CASCADE"
-    users ||--o{ notifications : "user_id"
-    users ||--o{ playgroups : "created_by"
-    playgroups ||--o{ gamesessions : "play_group_id"
-    users ||--o{ gamesessions : "created_by"
-    boardgames ||--o{ gamesessions : "fixed_ / final_boardgame_id"
+    users ||--o{ notifications : "FK user_id, ON DELETE CASCADE"
+    users ||--o{ playgroups : "FK created_by"
+    playgroups ||--o{ gamesessions : "FK play_group_id, ON DELETE CASCADE"
+    users ||--o{ gamesessions : "FK created_by"
+    boardgames ||--o{ gamesessions : "FK fixed_ / final_boardgame_id"
     users }o--o{ playgroups : "playgroups.members[] (JSONB)"
     users }o--o{ gamesessions : "gamesessions.participants[] (JSONB)"
     boardgames }o--o{ user_libraries : "user_libraries.games[] (JSONB)"
@@ -106,7 +118,7 @@ erDiagram
 |---|---|---|---|
 | `id` | uuid | no | PK |
 | `name` | text | no | 1-60 caratteri, senza caratteri di controllo (validato dall'API) |
-| `created_by` | uuid | no | Utente creatore (logico) |
+| `created_by` | uuid | no | Utente creatore (FK → `users.id`) |
 | `created_at` | timestamptz | no | |
 | `members` | jsonb array | no | Membri **attuali**; vedi sotto |
 | `invitations` | jsonb array | no | Codici d'invito; vedi sotto |
@@ -116,7 +128,7 @@ erDiagram
 | Colonna | Tipo | Null | Note |
 |---|---|---|---|
 | `id` | uuid | no | PK |
-| `play_group_id` | uuid | no | Gruppo (logico; eliminando il gruppo l'app elimina le sue sessioni) |
+| `play_group_id` | uuid | no | Gruppo (FK → `playgroups.id`, `ON DELETE CASCADE`: eliminando il gruppo si eliminano le sue sessioni) |
 | `created_by` | uuid | no | |
 | `created_at` | timestamptz | no | |
 | `status` | enum `gamesessionstate` | no | `PROPOSED`, `VOTING`, `TIE_BREAK`, `CLOSED`, `CANCELLED` |
@@ -161,7 +173,7 @@ Una riga per utente (`user_id` PK, creata alla registrazione) con l'array JSONB 
 | Colonna | Tipo | Null | Note |
 |---|---|---|---|
 | `id` | uuid | no | PK |
-| `user_id` | uuid | no | Destinatario; indice `ix_notifications_user_id` |
+| `user_id` | uuid | no | Destinatario (FK → `users.id`, `ON DELETE CASCADE`); indice `ix_notifications_user_id` |
 | `notification_type` | enum `notificationtype` | no | `SESSION_INVITE`, `SESSION_CANCELLED`, `SESSION_TIE_BREAK`, `SESSION_CLOSED`, `GROUP_INVITE`, `GROUP_INVITE_RESPONSE` |
 | `title`, `message` | text | no | Testo già pronto (in inglese) |
 | `read` | boolean | no | |

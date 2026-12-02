@@ -59,6 +59,17 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
             row = await session.get(GameSessionTable, gamesession_id)
         return _orm_to_pydantic(row) if row else None
 
+    async def find_created_by(self, user_id: uuid.UUID, limit: int) -> List[GameSessionDb]:
+        async with self._db() as session:
+            result = await session.execute(
+                select(GameSessionTable)
+                .where(GameSessionTable.created_by == user_id)
+                .order_by(GameSessionTable.created_at.desc(), GameSessionTable.id)
+                .limit(limit)
+            )
+            rows = result.scalars().all()
+        return [_orm_to_pydantic(row) for row in rows]
+
     async def get_all(self, limit: int = 1000) -> List[GameSessionDb]:
         async with self._db() as session:
             result = await session.execute(
