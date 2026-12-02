@@ -49,17 +49,15 @@ from app.dependencies import (
     get_user_repository,
 )
 from app.helpers.google_oauth_verifier import verify_google_id_token
-from app.helpers.helper_service import create_token, generate_uuid, hash_password, now_iso
+from app.helpers.google_user import create_google_user
+from app.helpers.helper_service import create_token
 from app.helpers.helper_user_service import AUTH_COOKIE_NAME, get_current_user
 from app.models.auth import GoogleMobileLoginRequest, TokenResponse
 from app.models.user import UserResponse
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
 from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
 from app.repositories.abstractions.user_repository import UserRepository
-from app.repositories.models.user_libraries_repo import UserLibraryDb
 from app.repositories.models.user_repo import (
-    NewUserDb,
-    NotificationSettingsSchemaDb,
     OAuthAccountSchemaDb,
     OAuthProvider,
 )
@@ -236,29 +234,13 @@ async def google_callback(
         await users_repo.upsert_oauth_account(existing_user.id, oauth_account)
         user_id = existing_user.id
     else:
-        raw_nickname = email.split("@")[0].replace(".", "").replace("_", "").replace("-", "")[:20]
-        nickname = raw_nickname
-        if await users_repo.get_by_nickname(nickname):
-            nickname = f"{raw_nickname[:15]}_{secrets.token_hex(2)}"
-
-        user_id = generate_uuid()
-        new_user = NewUserDb(
-            id=user_id,
+        user_id = await create_google_user(
+            users_repo,
+            user_libraries_repo,
             email=email,
-            password_hash=hash_password(secrets.token_hex(32)),
-            nickname=nickname,
             avatar_url=user_info.get("picture"),
-            theme_preference="dark",
-            bgg_username=None,
-            created_at=now_iso(),
-            is_email_verified=True,
-            notification_settings=NotificationSettingsSchemaDb(
-                email_enabled=True, in_app_enabled=True
-            ),
-            oauth_accounts=[oauth_account],
+            oauth_account=oauth_account,
         )
-        await users_repo.create(new_user)
-        await user_libraries_repo.create(UserLibraryDb(user_id=user_id, games=[]))
 
     await _persist_google_tokens(oauth_tokens_repo, user_id, token_data)
 
@@ -406,34 +388,18 @@ async def google_login_mobile(
         user_id = existing_user.id
         user_db = existing_user
     else:
-        raw_nickname = email.split("@")[0].replace(".", "").replace("_", "").replace("-", "")[:20]
-        nickname = raw_nickname
-        if await users_repo.get_by_nickname(nickname):
-            nickname = f"{raw_nickname[:15]}_{secrets.token_hex(2)}"
-
-        user_id = generate_uuid()
         oauth_account = OAuthAccountSchemaDb(
             provider=OAuthProvider.GOOGLE,
             email=email,
             granted_scopes=granted_scopes,
         )
-        new_user = NewUserDb(
-            id=user_id,
+        user_id = await create_google_user(
+            users_repo,
+            user_libraries_repo,
             email=email,
-            password_hash=hash_password(secrets.token_hex(32)),
-            nickname=nickname,
             avatar_url=user_info.get("picture"),
-            theme_preference="dark",
-            bgg_username=None,
-            created_at=now_iso(),
-            is_email_verified=True,
-            notification_settings=NotificationSettingsSchemaDb(
-                email_enabled=True, in_app_enabled=True
-            ),
-            oauth_accounts=[oauth_account],
+            oauth_account=oauth_account,
         )
-        await users_repo.create(new_user)
-        await user_libraries_repo.create(UserLibraryDb(user_id=user_id, games=[]))
         created = await users_repo.get_by_email(email)
         if created is None:
             raise HTTPException(status_code=500, detail="internal error during user creation")
