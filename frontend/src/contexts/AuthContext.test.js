@@ -92,3 +92,49 @@ describe('AuthContext.register', () => {
     expect(result).toEqual({ message: 'Registration successful. Please check your email.' });
   });
 });
+
+describe('AuthContext.resendVerification', () => {
+  let container;
+  let root;
+  let auth;
+  let instance;
+
+  const Probe = () => {
+    auth = useAuth();
+    return null;
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    instance = {
+      get: jest.fn().mockRejectedValue({ response: { status: 401 } }),
+      post: jest.fn().mockResolvedValue({ data: { message: 'Sent.' } }),
+    };
+    axios.create.mockReset().mockReturnValue(instance);
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      );
+    });
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+  });
+
+  it('posts the email and returns the message of the backend', async () => {
+    let message;
+    await act(async () => {
+      message = await auth.resendVerification('ann@example.com');
+    });
+
+    expect(instance.post).toHaveBeenCalledWith('/auth/resend-verification', {
+      email: 'ann@example.com',
+    });
+    expect(message).toBe('Sent.');
+  });
+});
