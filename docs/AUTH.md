@@ -55,7 +55,7 @@ sequenceDiagram
 
 - Lo **state** è un JWT firmato con `JWT_SECRET` (validità 10 minuti) che porta `nonce` e `code_verifier`: nessuno stato lato server.
 - Scope richiesti: `openid`, email, profilo e `calendar.app.created` (l'app può gestire solo i calendari che crea lei).
-- Utente: se esiste già un account con la stessa email (anche creato con password), il login Google **si collega a quell'account**; altrimenti si crea un utente verificato, con nickname derivato dalla parte locale dell'email e password casuale (non utilizzabile). La generazione del nickname non rispetta ancora tutte le regole della registrazione (F4-10).
+- Utente: se esiste già un account con la stessa email (anche creato con password), il login Google **si collega a quell'account**; altrimenti si crea un utente verificato, con password casuale (non utilizzabile) e nickname derivato dalla parte locale dell'email: si tolgono i caratteri non ammessi (`+`, `.`, `_`, `-`...), al massimo 20; se restano meno di 3 caratteri si aggiunge `user` (`ab@…` → `abuser`); se il nickname esiste già si prova `<base>_<4 cifre esadecimali casuali>` finché ne trova uno libero. Web e mobile usano la stessa funzione (`app/helpers/google_user.py`), quindi il risultato è sempre un nickname valido.
 - Il refresh token di Google (per il calendario) viene salvato cifrato in `oauth_tokens`.
 - **Cookie**: HttpOnly; fuori da development `Secure`, `SameSite=None` e `Domain=COOKIE_DOMAIN` (frontend e API su sottodomini dello stesso dominio, es. `.kranather.eu`); in development `SameSite=Lax`, senza `Domain`. Il docstring di `google_auth_router.py` parla di `SameSite=Lax` anche fuori da development: vale il codice.
 - Errore o rifiuto su Google → redirect a `APP_URL/auth?error=google_denied`.
