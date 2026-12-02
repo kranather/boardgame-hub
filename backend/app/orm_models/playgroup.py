@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, Text, DateTime
+from sqlalchemy import ForeignKey, Index, Text, DateTime
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,6 +10,13 @@ from app.orm_models.base import Base
 
 class PlayGroupTable(Base):
     __tablename__ = "playgroups"
+    # GIN for the containment searches (@>) on the JSONB lists (F4-15)
+    __table_args__ = (
+        Index("ix_playgroups_members_gin", "members", postgresql_using="gin",
+              postgresql_ops={"members": "jsonb_path_ops"}),
+        Index("ix_playgroups_invitations_gin", "invitations", postgresql_using="gin",
+              postgresql_ops={"invitations": "jsonb_path_ops"}),
+    )
 
     id:          Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name:        Mapped[str]       = mapped_column(Text, nullable=False)
