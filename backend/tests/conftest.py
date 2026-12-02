@@ -223,6 +223,16 @@ def _reset_verification_cooldown():
     auth_router._last_verification_sent.clear()
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """The rate limits (F4-11) are in-process state: reset them per test."""
+    from app.helpers import rate_limit
+
+    rate_limit.reset_all()
+    yield
+    rate_limit.reset_all()
+
+
 # ---------------------------------------------------------------------------
 # HTTP client
 # ---------------------------------------------------------------------------
@@ -284,6 +294,11 @@ def make_user(client, sent_emails):
         # Stored and returned lowercased by the app (F1-09).
         email = (email or f"{nickname}@{EMAIL_DOMAIN}").lower()
 
+        # Test setup, not the behaviour under test: a test may need many users
+        # from the one address, more than the registration limit allows.
+        from app.helpers import rate_limit
+
+        rate_limit.REGISTER_IP.clear()
         response = await client.post(
             "/api/auth/register",
             json={"email": email, "password": password, "nickname": nickname},

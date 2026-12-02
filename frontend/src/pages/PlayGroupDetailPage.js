@@ -138,7 +138,12 @@ export const PlayGroupDetailPage = () => {
       setDirectInviteIdentifier('');
       toast.success('Invite sent!');
     } catch (error) {
-      toast.error('Failed to send invite');
+      // 429: the backend says how long to wait (rate limit, F4-11)
+      toast.error(
+        error.response?.status === 429
+          ? error.response.data.detail
+          : 'Failed to send invite'
+      );
     } finally {
       setDirectInviteSending(false);
     }
