@@ -79,7 +79,7 @@ async def _send_verification_email(
     )
     _last_verification_sent[email] = time.monotonic()
     try:
-        email_service.send_welcome_email(
+        await email_service.send_welcome_email(
             to=email,
             nickname=nickname,
             verification_url=f"{API_URL}{VERIFY_PATH}?token={token}",

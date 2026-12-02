@@ -54,7 +54,7 @@ Richiede `EMAIL_API_TOKEN` e `SENDER_EMAIL_FROM` (dominio verificato su Resend).
 | Invito a un gruppo | invito diretto (`direct-invite`) | Solo se il destinatario ha le notifiche email attive. |
 | Risposta a un invito | quando l'invitato accetta o rifiuta | All'admin che ha invitato (a tutti gli admin se non è più nel gruppo), se ha le email attive. |
 
-L'invio è sincrono dentro la richiesta (F4-07). Un errore di invio non fa fallire la registrazione né l'invito (viene registrato nel log o ignorato).
+L'invio avviene in un thread (`asyncio.to_thread`, F4-07): la richiesta aspetta l'esito, ma le altre richieste non si fermano. Un errore di invio non fa fallire la registrazione né l'invito: viene registrato nel log.
 
 ## Link "aggiungi a Google Calendar"
 

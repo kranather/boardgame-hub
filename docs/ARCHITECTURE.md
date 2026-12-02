@@ -110,7 +110,7 @@ sequenceDiagram
 | `BackgroundTasks` di FastAPI | Dopo ogni modifica di una sessione, aggiorna o rimuove gli eventi Google Calendar dei partecipanti, dopo aver risposto al client. Usano repository senza sessione: quella della richiesta è già chiusa. | Nessun retry; errori solo nel log. |
 | APScheduler (`app/services/deadline_scheduler.py`) | Ogni `DEADLINE_SCHEDULER_INTERVAL_SECONDS` chiude le sessioni in `voting` con scadenza passata e sincronizza il calendario. Disattivabile con `DEADLINE_SCHEDULER_DISABLED=1`. | Presuppone **un solo worker** (F4-12). Come ripiego, la chiusura avviene anche alla lettura della sessione. |
 | `asyncio.create_task` (`bgg_router.py`) | Import asincrono della collezione BGG; stato del job in un dizionario in memoria (`_import_jobs`) interrogato dal frontend in polling. | Lo stato si perde al riavvio e non è condiviso tra worker (F4-06). |
-| Chiamate sincrone | Le email (Resend) partono dentro la richiesta. | Bloccano l'event loop durante l'invio (F4-07). |
+| `asyncio.to_thread` (`email_services.py`) | Le email (Resend, client sincrono) si inviano in un thread: la richiesta aspetta l'esito ma l'event loop resta libero (F4-07). | Il client Resend non ha un timeout impostato da noi: un Resend lento tiene occupata solo la richiesta che sta inviando. |
 
 ### CORS
 

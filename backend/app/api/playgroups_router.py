@@ -463,7 +463,7 @@ async def direct_invite(
     # Send email if the target has email notifications enabled
     if target.notification_settings and target.notification_settings.email_enabled:
         try:
-            EmailService().send_group_invite_email(
+            await EmailService().send_group_invite_email(
                 to=target.email,
                 group_name=playgroup.name,
                 invited_by=current_user.nickname,
@@ -546,7 +546,7 @@ async def invite_response(
         admin_user = await users_repo.get_by_id(recipient.user_id)
         if admin_user and admin_user.notification_settings and admin_user.notification_settings.email_enabled:
             try:
-                EmailService().send_group_invite_response_email(
+                await EmailService().send_group_invite_response_email(
                     to=admin_user.email,
                     invitee_nickname=current_user.nickname,
                     group_name=playgroup.name,
