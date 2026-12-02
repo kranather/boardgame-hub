@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from app.helpers import rate_limit
+from app.helpers.member_profiles import group_response, group_responses
 from app.helpers.helper_user_service import get_current_user
 from app.helpers.helper_service import GROUP_NAME_MAX_LENGTH, clean_group_name, generate_uuid, now_iso
 from app.models.playgroup import (
@@ -68,6 +69,7 @@ async def create_playgroup(
     data: PlayGroupCreateRequest,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     name = _validated_group_name(data.name)
     playgroup_id = generate_uuid()
@@ -96,17 +98,18 @@ async def create_playgroup(
         # todo: pay attention here because it could be very problematic. Log and raise another exception maybe?
         raise HTTPException(404, "PlayGroup not found")
 
-    return PlayGroupResponse.model_validate(playgroup)
+    return await group_response(playgroup, users_repo)
 
 
 @playgroups_router.get("/", response_model=List[PlayGroupResponse])
 async def get_playgroups(
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     playgroups = await playgroups_repo.get_user_playgroups(current_user.id, 100)
 
-    return [PlayGroupResponse.model_validate(playgroup) for playgroup in playgroups]
+    return await group_responses(playgroups, users_repo)
 
 
 @playgroups_router.get("/{group_id}", response_model=PlayGroupResponse)
@@ -114,6 +117,7 @@ async def get_playgroup(
     group_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     current_user_id = current_user.id
     group_id_uuid = group_id
@@ -123,7 +127,7 @@ async def get_playgroup(
         raise HTTPException(status_code=404, detail="PlayGroup not found")
     if not any(member.user_id == current_user_id for member in playgroup.members):
         raise HTTPException(status_code=403, detail="Not a member of this group")
-    return PlayGroupResponse.model_validate(playgroup)
+    return await group_response(playgroup, users_repo)
 
 
 @playgroups_router.patch("/{playgroup_id}", response_model=PlayGroupResponse)
@@ -132,6 +136,7 @@ async def update_playgroup(
     data: PlayGroupUpdate,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     current_user_id = current_user.id
 
@@ -152,7 +157,7 @@ async def update_playgroup(
         await playgroups_repo.update(playgroup_id, update_data_db)
 
     updated_playgroup = await playgroups_repo.get_by_id(playgroup_id)
-    return PlayGroupResponse.model_validate(updated_playgroup)
+    return await group_response(updated_playgroup, users_repo)
 
 
 @playgroups_router.post(
@@ -198,6 +203,7 @@ async def join_playgroup(
     invite_code: str,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     current_user_id = current_user.id
 
@@ -222,7 +228,7 @@ async def join_playgroup(
 
     updated = await playgroups_repo.get_by_id(playgroup.id)
 
-    return PlayGroupResponse.model_validate(updated)
+    return await group_response(updated, users_repo)
 
 
 async def _withdraw_from_sessions(
@@ -360,6 +366,7 @@ async def update_my_color(
     data: PlayGroupMemberColorUpdate,
     current_user: UserResponse = Depends(get_current_user),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     current_user_id = current_user.id
 
@@ -372,7 +379,7 @@ async def update_my_color(
     await playgroups_repo.update_member_color(group_id, current_user_id, data.preferred_color)
 
     updated = await playgroups_repo.get_by_id(group_id)
-    return PlayGroupResponse.model_validate(updated)
+    return await group_response(updated, users_repo)
 
 
 @playgroups_router.patch("/{group_id}/members/{user_id}/promote")

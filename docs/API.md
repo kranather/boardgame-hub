@@ -40,6 +40,17 @@ Errori comuni: 401 token assente o non valido; 403 permesso mancante; 404 risors
 | DELETE | `/users/me` | utente | Cancella l'account e tutti i suoi dati (F6-06). Body `{confirm_nickname, delete_google_calendar?}`: il nickname deve essere quello dell'utente, altrimenti `400`. Vedi [AUTH.md](AUTH.md#cancellazione-dellaccount) |
 | GET | `/users/{user_id}` | utente che condivide un gruppo | Profilo pubblico (id, nickname, avatar, colore); 404 per estranei |
 
+## Profili nelle risposte
+
+I gruppi e le sessioni portano già il profilo delle persone che contengono (F4-08), letto con **una sola query** per risposta: il frontend non deve chiamare `GET /users/{id}` per ogni membro.
+
+| Dove | Campi aggiunti | Note |
+|---|---|---|
+| `members[]` di ogni risposta di gruppo | `nickname`, `avatar_url`, `color` | `color` = colore scelto per il gruppo, altrimenti quello globale dell'utente. `preferred_color` resta il colore del gruppo (è quello che l'utente modifica) |
+| `participants[]` di ogni risposta di sessione | `nickname`, `avatar_url`, `color` | `color` come sopra, per il gruppo della sessione |
+
+I campi sono `null` solo se l'utente non esiste più. Sono additivi: nessun campo esistente è cambiato.
+
 ## Gruppi — `/playgroups`
 
 | Metodo | Percorso | Chi | Note |

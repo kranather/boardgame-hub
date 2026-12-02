@@ -37,6 +37,7 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.repositories.abstractions.user_repository import UserRepository
+from app.helpers.member_profiles import session_response, session_responses
 from app.models.user import UserResponse
 from app.services.game_session_service import (
     build_summary,
@@ -294,7 +295,8 @@ async def create_gamesession(
         gamesessions_repo, playgroups_repo, boardgames_repo,
     )
 
-    return GameSessionResponse.model_validate(gamesession.model_dump())
+    created = await gamesessions_repo.get_by_id(session_id)
+    return await session_response(created, users_repo, playgroups_repo)
 
 
 @gamesessions_router.get("/", response_model=List[GameSessionResponse])
@@ -305,6 +307,7 @@ async def get_gamesessions(
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
@@ -337,7 +340,7 @@ async def get_gamesessions(
 
     sessions = [s for s in sessions if s.play_group_id in visible_groups]
 
-    return [GameSessionResponse.model_validate(item) for item in sessions]
+    return await session_responses(sessions, users_repo, playgroups_repo)
 
 
 @gamesessions_router.get("/{session_id}", response_model=GameSessionResponse)
@@ -347,6 +350,7 @@ async def get_gamesession(
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
 ):
     session = await gamesessions_repo.get_by_id(session_id)
@@ -358,7 +362,7 @@ async def get_gamesession(
     refreshed = await reconcile_if_deadline_expired(
         session, gamesessions_repo, boardgames_repo, playgroups_repo, notifications_repo,
     )
-    return GameSessionResponse.model_validate(refreshed or session)
+    return await session_response(refreshed or session, users_repo, playgroups_repo)
 
 
 @gamesessions_router.post("/{session_id}/respond")
@@ -613,7 +617,7 @@ async def add_date_poll_option(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
     )
-    return GameSessionResponse.model_validate(updated)
+    return await session_response(updated, users_repo, playgroups_repo)
 
 
 @gamesessions_router.delete("/{session_id}/poll/date/options/{option_id}", response_model=GameSessionResponse)
@@ -638,7 +642,7 @@ async def remove_date_poll_option(
         session_id, background_tasks,
         gamesessions_repo, playgroups_repo, boardgames_repo,
     )
-    return GameSessionResponse.model_validate(updated)
+    return await session_response(updated, users_repo, playgroups_repo)
 
 
 @gamesessions_router.post("/{session_id}/poll/game/options", response_model=GameSessionResponse)
@@ -648,12 +652,13 @@ async def add_game_poll_option(
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     await _require_group_admin(session_id, current_user.id, gamesessions_repo, playgroups_repo)
     new_option = GameOptionDb(id=generate_uuid(), boardgame_id=body.boardgame_id, expansion_ids=body.expansion_ids)
     await gamesessions_repo.add_game_poll_option(session_id, new_option)
     updated = await gamesessions_repo.get_by_id(session_id)
-    return GameSessionResponse.model_validate(updated)
+    return await session_response(updated, users_repo, playgroups_repo)
 
 
 @gamesessions_router.delete("/{session_id}/poll/game/options/{option_id}", response_model=GameSessionResponse)
@@ -663,6 +668,7 @@ async def remove_game_poll_option(
     current_user: UserResponse = Depends(get_current_user),
     gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
     playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     await _require_group_admin(session_id, current_user.id, gamesessions_repo, playgroups_repo)
     try:
@@ -670,7 +676,7 @@ async def remove_game_poll_option(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     updated = await gamesessions_repo.get_by_id(session_id)
-    return GameSessionResponse.model_validate(updated)
+    return await session_response(updated, users_repo, playgroups_repo)
 
 
 @gamesessions_router.post("/{session_id}/force-close", response_model=GameSessionResponse)
@@ -747,7 +753,7 @@ async def force_close_session(
     )
 
     updated = await gamesessions_repo.get_by_id(session_id)
-    return GameSessionResponse.model_validate(updated)
+    return await session_response(updated, users_repo, playgroups_repo)
 
 
 # ==================== AVAILABLE GAMES FOR SESSION ====================
@@ -794,8 +800,9 @@ async def get_available_games(
 
     # Build user_id -> {nickname, preferred_color} — group color, fallback to user global color
     member_color_map: dict[uuid.UUID, dict] = {}
+    users = await users_repo.get_by_ids({m.user_id for m in playgroup.members})
     for member in playgroup.members:
-        user = await users_repo.get_by_id(member.user_id)
+        user = users.get(member.user_id)
         member_color_map[member.user_id] = {
             "nickname": user.nickname if user else "?",
             "preferred_color": member.preferred_color
