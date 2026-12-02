@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Text, DateTime
+from sqlalchemy import ForeignKey, Text, DateTime
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -13,7 +13,7 @@ class PlayGroupTable(Base):
 
     id:          Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name:        Mapped[str]       = mapped_column(Text, nullable=False)
-    created_by:  Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    created_by:  Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", name="fk_playgroups_created_by"), nullable=False)
     created_at:  Mapped[datetime]  = mapped_column(DateTime(timezone=True), nullable=False)
 
     # List of {"user_id": "...", "role": "...", "joined_at": "..."}

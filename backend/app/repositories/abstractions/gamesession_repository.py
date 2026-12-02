@@ -127,3 +127,10 @@ class GameSessionsRepository(ABC):
         the session to `new_creator_id` if they created it (F6-06). Unlike
         `withdraw_participant`, no entry is left behind."""
         pass
+
+    @abstractmethod
+    async def find_created_by(self, user_id: uuid.UUID, limit: int) -> List[GameSessionDb]:
+        """The sessions created by `user_id`, whether or not they are still among
+        the participants (account deletion: the foreign key on `created_by`
+        refuses to delete a user who still created a session, F4-14)."""
+        pass

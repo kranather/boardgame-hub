@@ -96,6 +96,13 @@ async def delete_account(
     sessions = await gamesessions_repo.find_all(
         GameSessionFilter(user_id=user_id, include_closed=True), limit=_LIMIT
     )
+    # The creator is always among the participants, but the foreign key on
+    # `created_by` would refuse the deletion of the user if one were not (F4-14):
+    # those sessions are handed over too.
+    already = {s.id for s in sessions}
+    sessions += [
+        s for s in await gamesessions_repo.find_created_by(user_id, _LIMIT) if s.id not in already
+    ]
     for session in sessions:
         current = await playgroups_repo.get_by_id(session.play_group_id)
         if current is None or not current.members:
