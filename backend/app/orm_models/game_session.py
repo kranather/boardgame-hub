@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, Text
+from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, Index, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,6 +11,11 @@ from app.repositories.models.game_session_repo import GameSessionSelectionType, 
 
 class GameSessionTable(Base):
     __tablename__ = "gamesessions"
+    # GIN for the containment search (@>) on the participants (F4-15)
+    __table_args__ = (
+        Index("ix_gamesessions_participants_gin", "participants", postgresql_using="gin",
+              postgresql_ops={"participants": "jsonb_path_ops"}),
+    )
 
     id:                  Mapped[uuid.UUID]              = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     play_group_id:       Mapped[uuid.UUID]              = mapped_column(UUID(as_uuid=True), ForeignKey("playgroups.id", ondelete="CASCADE", name="fk_gamesessions_play_group_id"), nullable=False)
