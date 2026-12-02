@@ -14,8 +14,16 @@
 # is migrated only once code and builds are good; the version is pushed and
 # the release created only after a successful deploy (F8-09).
 
+# Which workflow starts (production.yaml and testing.yaml both take the
+# manual event, and a manual run starts every workflow whose `when` matches):
+# - on main: this one only; on development: the testing one only;
+# - another branch: nothing, unless the run sets DEPLOY_TARGET=production (or
+#   testing) AND DEPLOY_ANY_BRANCH=yes, which the guard of the first step asks
+#   for. With the variable invisible to this expression, main still starts
+#   production only: the failure is on the safe side.
 when:
   - event: manual
+    evaluate: 'DEPLOY_TARGET == "production" || (DEPLOY_TARGET != "testing" && CI_COMMIT_BRANCH == "main")'
 
 # Throwaway PostgreSQL for the test-suite (same major version as the
 # servers). The credentials exist only inside this run: not a secret.
