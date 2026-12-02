@@ -1,6 +1,6 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `2d3e4f5a6b7c`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `3e4f5a6b7c8d`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
 Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
 
@@ -173,7 +173,7 @@ Una riga per utente (`user_id` PK, creata alla registrazione) con l'array JSONB 
 | Colonna | Tipo | Null | Note |
 |---|---|---|---|
 | `id` | uuid | no | PK |
-| `user_id` | uuid | no | Destinatario (FK → `users.id`, `ON DELETE CASCADE`); indice `ix_notifications_user_id` |
+| `user_id` | uuid | no | Destinatario (FK → `users.id`, `ON DELETE CASCADE`); indice `ix_notifications_user_id_created_at` |
 | `notification_type` | enum `notificationtype` | no | `SESSION_INVITE`, `SESSION_CANCELLED`, `SESSION_TIE_BREAK`, `SESSION_CLOSED`, `GROUP_INVITE`, `GROUP_INVITE_RESPONSE` |
 | `title`, `message` | text | no | Testo già pronto (in inglese) |
 | `read` | boolean | no | |
@@ -258,4 +258,4 @@ Chiavi = numero di giocatori (stringa), valori = `Best`, `Recommended`, `Not Rec
 
 - **Enum nel DB vs nel JSON**: le colonne enum PostgreSQL salvano il **nome** in maiuscolo (`status = 'VOTING'`, `notification_type = 'GROUP_INVITE'`), mentre dentro il JSONB e nell'API si usano i valori minuscoli (`"status": "accepted"`, `"status": "voting"`). Nelle query a mano: `WHERE status = 'VOTING' AND p->>'status' = 'accepted'`.
 - **Query su JSONB**: gli elenchi per utente usano il contenimento, es. `participants @> '[{"user_id": "<uuid>"}]'`; tre indici GIN (`jsonb_path_ops`, F4-15) li rendono veloci: `ix_playgroups_members_gin`, `ix_playgroups_invitations_gin`, `ix_gamesessions_participants_gin`. Una ricerca con `->>` o con `jsonb_array_elements` **non** li usa: va scritta con `@>`.
-- **Indici mancanti** sulle query frequenti: `gamesessions(play_group_id)`, `gamesessions(status, deadline)` per lo scheduler, `notifications(user_id, created_at)` (F4-16).
+- **Indici sulle query frequenti** (F4-16): `ix_gamesessions_play_group_id` (le sessioni di un gruppo, e la cascata della foreign key), `ix_gamesessions_status_deadline` (lo scheduler delle scadenze), `ix_notifications_user_id_created_at` (le notifiche di un utente, dalla più recente; sostituisce `ix_notifications_user_id`, di cui `user_id` è la prima colonna).
