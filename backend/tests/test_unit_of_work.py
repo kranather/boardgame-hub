@@ -150,7 +150,7 @@ async def test_expired_verification_token_is_still_deleted(client, sent_emails):
         await db.execute(
             update(EmailVerificationTokenTable)
             .where(EmailVerificationTokenTable.token == token)
-            .values(expires_at=_day(-1))
+            .values(expires_at=datetime.fromisoformat(_day(-1)))
         )
 
     response = await client.get("/api/auth/verify-email", params={"token": token})

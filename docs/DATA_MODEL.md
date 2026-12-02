@@ -1,6 +1,6 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `3e4f5a6b7c8d`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `4f5a6b7c8d9e`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
 Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
 
@@ -16,6 +16,7 @@ Le linee tra tabelle sono **foreign key** (dal F4-14, migrazione `1c2d3e4f5a6b`)
 | `gamesessions.play_group_id → playgroups` | cancella le sessioni del gruppo (`CASCADE`) |
 | `gamesessions.created_by → users` | **rifiuta** (l'utente non si cancella finché ha sessioni create) |
 | `gamesessions.fixed_boardgame_id`, `final_boardgame_id → boardgames` | **rifiuta** |
+| `users.preferred_group_id → playgroups` | mette `NULL` (`SET NULL`) |
 | `playgroups.created_by → users` | **rifiuta** |
 
 Il rifiuto non è un problema per la cancellazione dell'account ([`AUTH.md`](AUTH.md#cancellazione-dellaccount)): prima di cancellare l'utente, gruppi e sessioni che ha creato passano a un admin del gruppo.
@@ -85,7 +86,7 @@ erDiagram
     email_verification_tokens {
         text token PK
         text email "unico"
-        varchar expires_at
+        timestamptz expires_at
     }
 ```
 
@@ -104,7 +105,7 @@ erDiagram
 | `is_email_verified` | boolean | no | |
 | `created_at` | timestamptz | no | |
 | `preferred_color` | text | sì | Colore globale (ogni gruppo può averne uno proprio, vedi `members`) |
-| `preferred_group_id` | **text** | sì | Id di un gruppo salvato come testo, senza FK (F4-17) |
+| `preferred_group_id` | uuid | sì | Gruppo preferito: FK → `playgroups.id`, `ON DELETE SET NULL` (un gruppo cancellato smette di essere preferito da solo). `PATCH /users/me` lo accetta solo se il gruppo esiste (404) e l'utente ne è membro (403) |
 | `oauth_accounts` | jsonb array | no | vedi sotto |
 | `notification_settings` | jsonb object | sì | `{"email_enabled": bool, "in_app_enabled": bool}` |
 | `calendar_token` | text | sì | Token del feed ICS personale; indice unico `ix_users_calendar_token` |
@@ -186,7 +187,7 @@ PK (`user_id`, `provider`); FK `user_id → users.id ON DELETE CASCADE`. `refres
 
 ### `email_verification_tokens`
 
-`token` (PK), `email` (unico: un solo token attivo per email, un nuovo invio lo sostituisce), `expires_at` salvato come **varchar** ISO (conversione a `timestamptz` in F4-17).
+`token` (PK), `email` (unico: un solo token attivo per email, un nuovo invio lo sostituisce), `expires_at` è un `timestamptz` (dal F4-17; prima era un testo ISO).
 
 ### `alembic_version`
 

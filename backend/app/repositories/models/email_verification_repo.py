@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, EmailStr
 
 
@@ -8,9 +10,9 @@ class EmailVerificationTokenDb(BaseModel):
     Fields:
         token:      The secure random token (URL-safe, 43 chars).
         email:      The email address of the user to verify.
-        expires_at: ISO-8601 timestamp after which the token is no longer valid.
+        expires_at: moment after which the token is no longer valid (timezone-aware).
     """
 
     token: str
     email: EmailStr
-    expires_at: str
+    expires_at: datetime

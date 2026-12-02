@@ -47,7 +47,7 @@ class UserDb(BaseModel):
     theme_preference: str
     bgg_username: str| None
     preferred_color: str| None = None
-    preferred_group_id: str| None = None
+    preferred_group_id: uuid.UUID | None = None
     calendar_token: str| None = None
     google_calendar_id: str| None = None
     google_calendar_name: str = "BoardGameHub - Sessions"
@@ -70,7 +70,7 @@ class NewUserDb(BaseModel):
     theme_preference: str| None  = None
     bgg_username: str| None  = None
     preferred_color: str| None  = None
-    preferred_group_id: str| None  = None
+    preferred_group_id: uuid.UUID | None  = None
     is_email_verified: bool| None  = None
     notification_settings: NotificationSettingsSchemaDb| None
     oauth_accounts: list[OAuthAccountSchemaDb]
@@ -93,7 +93,7 @@ class UserUpdateDb(BaseModel):
     theme_preference: str| None  = None
     bgg_username: str| None  = None
     preferred_color: str| None  = None
-    preferred_group_id: str| None  = None
+    preferred_group_id: uuid.UUID | None  = None
     is_email_verified: bool| None  = None
     google_calendar_id: str| None  = None
     google_calendar_name: str| None  = None
