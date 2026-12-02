@@ -47,7 +47,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 | `BGG_API_TOKEN` | sì, per BoardGameGeek | vuoto | Token della BGG XML API2. Senza token ricerca e import BGG rispondono con errore "token not configured" (vedi [`BGG_API_SETUP.md`](BGG_API_SETUP.md)). |
 | `GOOGLE_CLIENT_ID` | sì, per Google | vuoto | Client OAuth di Google (login web e mobile, Calendar). |
 | `GOOGLE_CLIENT_SECRET` | sì, per Google | vuoto | Secret dello stesso client. |
-| `GOOGLE_REDIRECT_URI` | sì, per Google | `http://localhost:8000/api/auth/google/callback` | Callback registrata in Google Cloud Console. Attenzione: il default usa la porta 8000, il backend gira sulla 8001 (pulizia prevista in F4-13). |
+| `GOOGLE_REDIRECT_URI` | sì, per Google | `http://localhost:8001/api/auth/google/callback` | Callback registrata in Google Cloud Console (il default è la porta 8001 del backend in locale). |
 
 ### Scheduler delle scadenze
 

@@ -95,7 +95,9 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
                 )
             )
 
-        query = query.limit(limit)
+        # newest first, so that `limit` keeps the most recent sessions and the
+        # answer does not depend on the order PostgreSQL happens to read (F4-13)
+        query = query.order_by(GameSessionTable.created_at.desc(), GameSessionTable.id).limit(limit)
 
         async with self._db() as session:
             result = await session.execute(query)

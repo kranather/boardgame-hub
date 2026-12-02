@@ -1,12 +1,9 @@
 import os
-import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, APIRouter
 from app.models.common import ApiInfoResponse, HealthResponse
-from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
 
-#from app.db import db
 from app.api.auth_router import auth_router
 from app.api.google_auth_router import google_auth_router
 from app.api.users_router import users_router
@@ -64,14 +61,10 @@ api_router.include_router(bgg_router)
 #Calendar feeds
 api_router.include_router(calendar_router)
 
-# Security
-security = HTTPBearer(auto_error=False)
-
 # Logging
 # Console, plus Seq when SEQ_URL is set; every record is redacted (F7-01,
 # F7-04, docs/LOGGING.md)
 configure_logging()
-logger = logging.getLogger(__name__)
 
 # ==================== ROOT ====================
 
@@ -109,7 +102,3 @@ app.add_middleware(
     # readable by the frontend, to quote it when reporting an error
     expose_headers=["X-Request-ID"],
 )
-
-# @app.on_event("shutdown")
-# async def shutdown_db_client():
-#     db.client.close()

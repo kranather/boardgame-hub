@@ -32,6 +32,16 @@ def _orm_to_pydantic(row: BoardGameTable) -> BoardGameDb:
     return BoardGameDb.model_validate(row, from_attributes=True)
 
 
+def _escape_like(text: str) -> str:
+    """Escape the characters LIKE treats as wildcards, and the escape itself."""
+    backslash = chr(92)
+    return (
+        text.replace(backslash, backslash * 2)
+        .replace("%", backslash + "%")
+        .replace("_", backslash + "_")
+    )
+
+
 class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
 
     # ------------------------------------------------------------------
@@ -154,7 +164,9 @@ class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
         if filter.game_ids:
             query = query.where(BoardGameTable.id.in_(filter.game_ids))
         if filter.canonical_name:
-            query = query.where(BoardGameTable.canonical_name.ilike(f"%{filter.canonical_name}%"))
+            # "%" and "_" typed by the user are letters, not wildcards (F4-13)
+            pattern = f"%{_escape_like(filter.canonical_name)}%"
+            query = query.where(BoardGameTable.canonical_name.ilike(pattern, escape="\\"))
         if filter.min_players is not None:
             query = query.where(BoardGameTable.min_players <= filter.min_players)
         if filter.max_players is not None:
