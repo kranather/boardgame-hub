@@ -14,10 +14,10 @@ EVIL = '<a href="https://evil.example">Claim prize</a>'
 # Email rendering
 # ---------------------------------------------------------------------------
 
-def test_welcome_email_escapes_nickname(sent_emails):
+async def test_welcome_email_escapes_nickname(sent_emails):
     from app.services.email_services import EmailService
 
-    EmailService().send_welcome_email(
+    await EmailService().send_welcome_email(
         to="x@example.com", nickname=EVIL, verification_url="https://api.test/v?token=a&b=1"
     )
 
@@ -27,12 +27,12 @@ def test_welcome_email_escapes_nickname(sent_emails):
     assert 'href="https://api.test/v?token=a&amp;b=1"' in mail.html
 
 
-def test_invite_emails_escape_names_and_keep_subjects_on_one_line(sent_emails):
+async def test_invite_emails_escape_names_and_keep_subjects_on_one_line(sent_emails):
     from app.services.email_services import EmailService
 
     service = EmailService()
-    service.send_group_invite_email(to="x@example.com", group_name=f"{EVIL}\r\nBcc: a@b.c", invited_by=EVIL)
-    service.send_group_invite_response_email(
+    await service.send_group_invite_email(to="x@example.com", group_name=f"{EVIL}\r\nBcc: a@b.c", invited_by=EVIL)
+    await service.send_group_invite_response_email(
         to="x@example.com", invitee_nickname=f"{EVIL}\n", group_name=EVIL, accepted=True
     )
 
