@@ -114,7 +114,7 @@ sequenceDiagram
 
 ### CORS
 
-`server.py` ammette solo le origini di `CORS_ORIGINS`, con credenziali (necessarie per il cookie). Non c'è protezione CSRF dedicata per le richieste autenticate via cookie (F4-04).
+`server.py` ammette solo le origini di `CORS_ORIGINS`, con credenziali (necessarie per il cookie). Le richieste che modificano dati e sono autenticate **solo dal cookie** devono avere l'header `X-Requested-With: BoardGameHub` (`get_current_user`, F4-04; vedi [AUTH.md](AUTH.md#csrf)); il frontend lo aggiunge a ogni chiamata.
 
 Dentro il CORS c'è `RequestLoggingMiddleware`: una riga di log per richiesta, `X-Request-ID` su ogni risposta e il 500 generico per le eccezioni non gestite ([`LOGGING.md`](LOGGING.md)).
 

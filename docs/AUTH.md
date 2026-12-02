@@ -76,6 +76,15 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 
 `AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Ogni pagina usa `api()`, un'istanza axios con il Bearer e `withCredentials: true`.
 
+## CSRF
+
+Il cookie `auth_token` (`SameSite=None`, dominio condiviso) il browser lo allega a qualsiasi richiesta all'API, anche se parte da un altro sito. Per questo (F4-04), in `get_current_user`, una richiesta **che modifica dati** (`POST`, `PUT`, `PATCH`, `DELETE`) e autenticata **solo dal cookie** deve avere l'header `X-Requested-With: BoardGameHub`, altrimenti risponde `403 "Missing CSRF header"`. Una pagina di un altro sito non può aggiungere un header personalizzato senza una richiesta preliminare CORS, e l'API la accetta solo dalle origini di `CORS_ORIGINS`.
+
+- Non serve con l'header `Authorization: Bearer` (il browser non lo allega da solo): login con password, app Android.
+- Non serve per le letture (`GET`, `HEAD`, `OPTIONS`), che non modificano nulla.
+- Il frontend aggiunge l'header a ogni chiamata fatta con `api()` (`AuthContext.js`). Un nuovo client che usa il cookie per scrivere deve fare lo stesso.
+- Le richieste senza alcun token restano `401`.
+
 ## Cancellazione dell'account
 
 `DELETE /users/me` (F6-06), dalle Impostazioni → "Delete account". Il nickname va riscritto per confermare; con un calendario Google dell'app si può spuntare anche "elimina il calendario". Tutto avviene in una transazione (`app/services/account_deletion.py`): se qualcosa fallisce non si cancella niente. Prima, con il meglio possibile, si chiama Google: si revoca il token (`oauth2.googleapis.com/revoke`) e, se richiesto, si elimina il calendario; un errore di Google non ferma la cancellazione.
@@ -113,5 +122,4 @@ Il limite per identificativo rallenta chi prova molte password su un account da 
 | Tema | Stato | Task |
 |---|---|---|
 | Due meccanismi (localStorage + cookie) | da unificare | F5-10 (Q3) |
-| Nessuna protezione CSRF dedicata per le chiamate con cookie | CORS restrittivo come unica difesa | F4-04 |
 | Nessuna revoca dei JWT emessi | logout lato client | — |
