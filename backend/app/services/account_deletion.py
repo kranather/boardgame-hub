@@ -20,10 +20,10 @@ import logging
 
 from fastapi import BackgroundTasks
 
-from app.api.gamesessions_router import (
-    _notify_session_participants,
-    _schedule_session_reconcile,
+from app.services.game_session_service import (
     check_and_close_session,
+    notify_session_participants,
+    schedule_session_reconcile,
 )
 from app.helpers import google_calendar_service
 from app.models.user import UserResponse
@@ -106,7 +106,7 @@ async def delete_account(
         cancel = session.created_by == user_id and session.status in _OPEN_STATES
         if cancel:
             await gamesessions_repo.cancel_session(session.id)
-            await _notify_session_participants(
+            await notify_session_participants(
                 session,
                 notifications_repo,
                 NotificationType.SESSION_CANCELLED,
@@ -121,7 +121,7 @@ async def delete_account(
                 session.id, gamesessions_repo, boardgames_repo, current.name,
                 playgroups_repo=playgroups_repo, notifications_repo=notifications_repo,
             )
-        await _schedule_session_reconcile(
+        await schedule_session_reconcile(
             session.id, background_tasks,
             gamesessions_repo, playgroups_repo, boardgames_repo,
         )

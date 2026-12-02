@@ -58,7 +58,7 @@ flowchart TD
 | `app/repositories/models/` | DTO del livello DB, inclusa la forma delle colonne JSONB. |
 | `app/orm_models/` | Tabelle SQLAlchemy 2 (`Mapped[...]`), fonte per `alembic check`. |
 | `app/helpers/` | Autenticazione (`helper_user_service.get_current_user`), hash password e JWT (`helper_service`), deduplica giochi, Google OAuth e Calendar, cifratura token. |
-| `app/services/` | Invio email (Resend) e scheduler delle scadenze. |
+| `app/services/` | Invio email (Resend), scheduler delle scadenze, `game_session_service.py` (regole delle sessioni: conteggio dei voti, chiusura, spareggio, notifiche, sincronizzazione del calendario; lo usano router, scheduler, uscita da un gruppo e cancellazione dell'account) e `account_deletion.py`. |
 | `alembic/versions/` | Migrazioni; lo schema si crea solo da qui. |
 
 ### Sessioni del database
@@ -96,7 +96,7 @@ sequenceDiagram
     R->>GS: get_by_id
     R->>R: partecipante accettato? membro del gruppo? sessione in voting?
     R->>GS: replace_session_date_votes (FOR UPDATE)
-    R->>R: check_and_close_session (può chiudere / tie_break / annullare)
+    R->>R: game_session_service.check_and_close_session (può chiudere / tie_break / annullare)
     R->>BT: riconciliazione Google Calendar dei partecipanti
     R->>R: commit della transazione della richiesta (rollback se qualcosa è fallito)
     R-->>FE: 200 {"message": "Vote recorded"}

@@ -23,7 +23,7 @@ from app.dependencies import (
     get_user_repository,
     get_notifications_repository,
 )
-from app.api.gamesessions_router import withdraw_from_group_sessions
+from app.services.game_session_service import withdraw_from_group_sessions
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository

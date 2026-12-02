@@ -24,6 +24,7 @@ from app.repositories.postgresqldb.postgres_oauth_token_repository import Postgr
 from app.repositories.postgresqldb.postgres_playgroups_repository import PostgresPlaygroupRepository
 from app.repositories.postgresqldb.postgres_user_repository import PostgresUserRepository
 from app.helpers import google_calendar_service
+from app.services import game_session_service
 from app.repositories.models.game_session_repo import (
     GameSessionParticipantState,
     GameSessionState,
@@ -77,11 +78,6 @@ async def reconcile_expired_sessions() -> None:
     """Single tick of the scheduler. Idempotent — safe to run concurrently
     with the lazy read-path check because `check_and_close_session` re-reads
     status and short-circuits on anything other than VOTING."""
-    # Import locally to break the circular dependency:
-    # gamesessions_router -> (nothing that pulls this module)
-    # this module -> gamesessions_router.check_and_close_session
-    from app.api import gamesessions_router
-
     try:
         expired = await PostgresGameSessionsRepository().find_expired_voting_sessions()
     except Exception:
@@ -107,7 +103,7 @@ async def reconcile_expired_sessions() -> None:
                 group_name = group.name if group else ""
                 previous_status = session.status
 
-                await gamesessions_router.check_and_close_session(
+                await game_session_service.check_and_close_session(
                     session.id, gs_repo, PostgresBoardGameRepository(db), group_name,
                     playgroups_repo=pg_repo,
                     notifications_repo=PostgresNotificationsRepository(db),
