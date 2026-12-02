@@ -2,6 +2,7 @@ import secrets
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from app.models.common import DeletedResponse, MessageResponse
 from pydantic import BaseModel
 from app.models.user import PublicUserResponse, UserResponse, UserUpdateRequest
 
@@ -86,7 +87,7 @@ async def generate_calendar_token(
     return UserResponse.model_validate(updated.model_dump())
 
 
-@users_router.post("/me/google-calendar/delete-past-events")
+@users_router.post("/me/google-calendar/delete-past-events", response_model=DeletedResponse)
 async def delete_google_calendar_past_events(
     current_user: UserResponse = Depends(get_current_user),
     users_repo: UserRepository = Depends(get_user_repository),
@@ -101,7 +102,7 @@ async def delete_google_calendar_past_events(
     return {"deleted": deleted}
 
 
-@users_router.delete("/me/google-calendar")
+@users_router.delete("/me/google-calendar", response_model=UserResponse)
 async def delete_google_calendar(
     current_user: UserResponse = Depends(get_current_user),
     users_repo: UserRepository = Depends(get_user_repository),
@@ -125,7 +126,7 @@ class DeleteAccountRequest(BaseModel):
     delete_google_calendar: bool = False
 
 
-@users_router.delete("/me")
+@users_router.delete("/me", response_model=MessageResponse)
 async def delete_account(
     body: DeleteAccountRequest,
     response: Response,

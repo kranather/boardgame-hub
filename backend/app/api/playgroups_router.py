@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from app.helpers import rate_limit
 from app.helpers.member_profiles import group_response, group_responses
+from app.models.common import MessageResponse
 from app.helpers.helper_user_service import get_current_user
 from app.helpers.helper_service import GROUP_NAME_MAX_LENGTH, clean_group_name, generate_uuid, now_iso
 from app.models.playgroup import (
@@ -198,7 +199,7 @@ async def create_invitation(
     return PlayGroupInvitationResponse.model_validate(invitation_db)
 
 
-@playgroups_router.post("/join/{invite_code}")
+@playgroups_router.post("/join/{invite_code}", response_model=PlayGroupResponse)
 async def join_playgroup(
     invite_code: str,
     current_user: UserResponse = Depends(get_current_user),
@@ -244,7 +245,7 @@ async def _withdraw_from_sessions(
     )
 
 
-@playgroups_router.delete("/{group_id}/members/{user_id}")
+@playgroups_router.delete("/{group_id}/members/{user_id}", response_model=MessageResponse)
 async def remove_member(
     group_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -286,7 +287,7 @@ async def remove_member(
     return {"message": "Member removed"}
 
 
-@playgroups_router.delete("/{group_id}")
+@playgroups_router.delete("/{group_id}", response_model=MessageResponse)
 async def delete_playgroup(
     group_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
@@ -313,7 +314,7 @@ async def delete_playgroup(
     return {"message": "PlayGroup deleted"}
 
 
-@playgroups_router.post("/{group_id}/leave")
+@playgroups_router.post("/{group_id}/leave", response_model=MessageResponse)
 async def leave_playgroup(
     group_id: uuid.UUID,
     background_tasks: BackgroundTasks,
@@ -382,7 +383,7 @@ async def update_my_color(
     return await group_response(updated, users_repo)
 
 
-@playgroups_router.patch("/{group_id}/members/{user_id}/promote")
+@playgroups_router.patch("/{group_id}/members/{user_id}/promote", response_model=MessageResponse)
 async def promote_member(
     group_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -422,7 +423,7 @@ class InviteResponseRequest(BaseModel):
     accepted: bool
 
 
-@playgroups_router.post("/{group_id}/direct-invite")
+@playgroups_router.post("/{group_id}/direct-invite", response_model=MessageResponse)
 async def direct_invite(
     group_id: uuid.UUID,
     body: DirectInviteRequest,
@@ -485,7 +486,7 @@ async def direct_invite(
     return {"message": "Invite sent!"}
 
 
-@playgroups_router.post("/{group_id}/invite-response")
+@playgroups_router.post("/{group_id}/invite-response", response_model=MessageResponse)
 async def invite_response(
     group_id: uuid.UUID,
     body: InviteResponseRequest,

@@ -38,6 +38,7 @@ from app.repositories.abstractions.notifications_repository import (
 )
 from app.repositories.abstractions.user_repository import UserRepository
 from app.helpers.member_profiles import session_response, session_responses
+from app.models.common import MessageResponse
 from app.models.user import UserResponse
 from app.services.game_session_service import (
     build_summary,
@@ -365,7 +366,7 @@ async def get_gamesession(
     return await session_response(refreshed or session, users_repo, playgroups_repo)
 
 
-@gamesessions_router.post("/{session_id}/respond")
+@gamesessions_router.post("/{session_id}/respond", response_model=MessageResponse)
 async def respond_to_session(
     session_id: uuid.UUID,
     response: ParticipantResponse,
@@ -429,7 +430,7 @@ async def respond_to_session(
     return {"message": "Response recorded"}
 
 
-@gamesessions_router.post("/{session_id}/vote/date")
+@gamesessions_router.post("/{session_id}/vote/date", response_model=MessageResponse)
 async def vote_date(
     session_id: uuid.UUID,
     vote: VoteRequest,
@@ -469,7 +470,7 @@ async def vote_date(
     return {"message": "Vote recorded"}
 
 
-@gamesessions_router.post("/{session_id}/vote/game")
+@gamesessions_router.post("/{session_id}/vote/game", response_model=MessageResponse)
 async def vote_game(
     session_id: uuid.UUID,
     vote: VoteRequest,
@@ -511,7 +512,7 @@ async def vote_game(
     return {"message": "Vote recorded"}
 
 
-@gamesessions_router.patch("/{session_id}/cancel")
+@gamesessions_router.patch("/{session_id}/cancel", response_model=MessageResponse)
 async def cancel_session(
     session_id: uuid.UUID,
     background_tasks: BackgroundTasks,

@@ -608,7 +608,7 @@ async def get_import_status(
     return ImportJobResponse(**job)
 
 
-@bgg_router.post("/import-collection/acknowledge")
+@bgg_router.post("/import-collection/acknowledge", response_model=ImportJobResponse)
 async def acknowledge_import(
     current_user: UserResponse = Depends(get_current_user),
 ):

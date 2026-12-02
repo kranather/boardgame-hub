@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.models.common import MessageResponse
 from app.helpers.helper_user_service import get_current_user
 
 from app.models.boardgame import BoardGameResponse, LibraryGameResponse, UserLibraryResponse
@@ -59,7 +60,7 @@ async def get_my_library(
     )
 
 
-@library_router.post("/{game_id}")
+@library_router.post("/{game_id}", response_model=MessageResponse)
 async def add_to_library(
     game_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
@@ -84,7 +85,7 @@ async def add_to_library(
     return {"message": "Game added to library"}
 
 
-@library_router.delete("/{game_id}")
+@library_router.delete("/{game_id}", response_model=MessageResponse)
 async def remove_from_library(
     game_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
@@ -100,7 +101,7 @@ async def remove_from_library(
     return {"message": "Game removed from library"}
 
 
-@library_router.patch("/{game_id}/visibility")
+@library_router.patch("/{game_id}/visibility", response_model=MessageResponse)
 async def toggle_visibility(
     game_id: uuid.UUID,
     visible: bool = Query(...),
