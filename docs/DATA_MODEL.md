@@ -141,7 +141,7 @@ Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SE
 | `canonical_name` | text | no | |
 | `min_players`, `max_players`, `playing_time`, `year_released` | integer | sì | |
 | `player_count` | jsonb object | sì | Raccomandazione per numero di giocatori, vedi sotto |
-| `genres`, `categories` | text[] | sì | Meccaniche e categorie BGG; l'ORM scrive `[]` ma il DB non ha default (F4-13) |
+| `genres`, `categories` | text[] | sì | Meccaniche e categorie BGG; l'ORM scrive `[]` ma il DB non ha default: una riga con NULL si legge come lista vuota (validator di `BoardGameDb`, F4-13) |
 | `weight`, `average_rating` | float | sì | Peso e voto medio BGG |
 | `image_url`, `description` | text | sì | |
 | `metadata_sources` | jsonb array | no | Da dove arrivano i dati, vedi sotto |

@@ -47,6 +47,13 @@ class BoardGameDb(BaseModel):
     parent_bgg_id: str | None = None
     created_at: datetime
 
+    @field_validator("genres", "categories", mode="before")
+    @classmethod
+    def null_list_is_empty(cls, v):
+        """The columns are nullable and have no default in the database: a
+        row with NULL must not make the whole game unreadable (F4-13)."""
+        return [] if v is None else v
+
     @field_validator("player_count", mode="before")
     @classmethod
     def coerce_player_count(cls, v):

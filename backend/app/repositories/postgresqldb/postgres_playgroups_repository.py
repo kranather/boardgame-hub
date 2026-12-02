@@ -60,13 +60,18 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         # that has not been used yet
         async with self._db() as session:
             result = await session.execute(
-                select(PlayGroupTable).where(
+                select(PlayGroupTable)
+                .where(
                     PlayGroupTable.invitations.contains(
                         [{"code": invite_code, "used": False}]
                     )
                 )
+                # two groups with the same code (8 random characters: rare, but
+                # nothing forbids it): the oldest one, instead of a 500 (F4-13)
+                .order_by(PlayGroupTable.created_at, PlayGroupTable.id)
+                .limit(1)
             )
-            row = result.scalar_one_or_none()
+            row = result.scalars().first()
         return _orm_to_pydantic(row) if row else None
 
     async def get_user_playgroups(self, user_id: uuid.UUID, limit: int) -> List[PlayGroupDb]:
