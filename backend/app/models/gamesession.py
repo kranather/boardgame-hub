@@ -51,6 +51,11 @@ class SessionParticipant(BaseModel):
     user_id: uuid.UUID
     status: GameSessionParticipantState
     responded_at: datetime | None = None
+    # Profile of the user, filled by the API (F4-08)
+    nickname: str | None = None
+    avatar_url: str | None = None
+    # colour in the session's group, else the user's global colour
+    color: str | None = None
 
 
 class GameSessionCreateRequest(BaseModel):

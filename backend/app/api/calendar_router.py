@@ -36,6 +36,7 @@ from app.repositories.abstractions.boardgame_repository import BoardgamesReposit
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.repositories.abstractions.user_repository import UserRepository
+from app.repositories.models.boardgame_repo import BoardGameFilter
 from app.repositories.models.game_session_repo import (
     GameSessionFilter,
     GameSessionParticipantState,
@@ -151,6 +152,27 @@ async def get_user_calendar(
         )
         sessions = await gamesessions_repo.find_all(filters, limit=500)
 
+        # the names of the games of this group's sessions, in one query
+        # instead of one for each session (F4-08)
+        wanted = {
+            gid
+            for s in sessions
+            for gid in (s.final_boardgame_id or s.fixed_boardgame_id,)
+            if gid and gid not in game_name_cache
+        }
+        if wanted:
+            try:
+                games = await boardgames_repo.find_all(
+                    BoardGameFilter(game_ids=list(wanted)), len(wanted)
+                )
+                for game in games:
+                    game_name_cache[game.id] = game.canonical_name
+            except Exception:
+                # the events are still listed, without the game names
+                logger.exception("ICS feed: games not loaded")
+            for gid in wanted:
+                game_name_cache.setdefault(gid, None)
+
         for s in sessions:
             if s.id in seen_session_ids:
                 continue
@@ -186,22 +208,8 @@ async def get_user_calendar(
             if event_dt.tzinfo is None:
                 event_dt = event_dt.replace(tzinfo=timezone.utc)
 
-            game_name: str | None = None
             game_id = s.final_boardgame_id or s.fixed_boardgame_id
-            if game_id:
-                if game_id in game_name_cache:
-                    game_name = game_name_cache[game_id]
-                else:
-                    try:
-                        game = await boardgames_repo.get_by_id(game_id)
-                        game_name = game.canonical_name if game else None
-                    except Exception:
-                        # the event is still listed, without the game name
-                        logger.exception(
-                            "ICS feed: game %(BoardgameId)s not loaded", {"BoardgameId": str(game_id)}
-                        )
-                        game_name = None
-                    game_name_cache[game_id] = game_name
+            game_name = game_name_cache.get(game_id) if game_id else None
 
             summary_text = group.name
             if game_name:

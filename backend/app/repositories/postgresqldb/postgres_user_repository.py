@@ -1,3 +1,4 @@
+from typing import Iterable
 import uuid
 
 from sqlalchemy import delete as sa_delete, func, select
@@ -24,6 +25,15 @@ class PostgresUserRepository(PostgresRepository, UserRepository):
         async with self._db() as session:
             row = await session.get(UserTable, user_id)
         return _orm_to_pydantic(row) if row else None
+
+    async def get_by_ids(self, user_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, UserDb]:
+        ids = set(user_ids)
+        if not ids:
+            return {}
+        async with self._db() as session:
+            result = await session.execute(select(UserTable).where(UserTable.id.in_(ids)))
+            rows = result.scalars().all()
+        return {row.id: _orm_to_pydantic(row) for row in rows}
 
     async def get_by_email(self, user_email: str) -> UserDb | None:
         async with self._db() as session:
