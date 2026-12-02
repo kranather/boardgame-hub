@@ -11,6 +11,7 @@ import { Dice6, Mail, Lock, User, AtSign, CalendarDays } from 'lucide-react';
 import { AppFooter } from '../components/AppFooter';
 import { PRIVACY_POLICY_URL } from '../lib/legal';
 import { isNativeApp, signInWithGoogleNative } from '../helpers/googleAuth';
+import { ResendVerification } from '../components/ResendVerification';
 
 const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
 const ENABLE_REGISTRATION = process.env.REACT_APP_ENABLE_REGISTRATION === 'true';
@@ -198,17 +199,21 @@ const LoginForm = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  // 403 on login: the password is right but the email is not verified yet
+  const [notVerified, setNotVerified] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setNotVerified(false);
     try {
       await login(identifier, password);
       toast.success('Welcome back!');
       navigate('/dashboard');
     } catch (error) {
+      setNotVerified(error.response?.status === 403);
       toast.error(error.response?.data?.detail || 'Login failed');
     } finally {
       setLoading(false);
@@ -258,6 +263,9 @@ const LoginForm = () => {
       >
         {loading ? 'Signing in...' : 'Sign In'}
       </Button>
+      {notVerified && (
+        <ResendVerification email={identifier.includes('@') ? identifier.trim() : ''} />
+      )}
       <GoogleDivider />
       <GoogleButton label="Continue with Google" />
     </form>
@@ -301,8 +309,9 @@ const RegisterForm = () => {
           Click the link in the email to activate your account.
         </p>
         <p className="text-xs text-muted-foreground">
-          Didn't receive it? Check your spam folder.
+          Didn't receive it? Check your spam folder, or ask for a new one.
         </p>
+        <ResendVerification email={email} />
       </div>
     );
   }

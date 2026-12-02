@@ -68,7 +68,6 @@ Ogni voce rimanda al task o alla decisione aperta del [piano](plans/IMPROVEMENT_
 | Inserimento manuale dei giochi disattivato nella UI | l'unica fonte di giochi è BoardGameGeek, che richiede il token BGG | Q7 |
 | UI solo in inglese | — | Q5, F6-04 |
 | Nascondere un gioco dalle proposte | l'API esiste, la UI no | F5-14 |
-| Reinvio dell'email di verifica | l'API esiste, la UI no | F5-16 |
 | Edizioni dello stesso gioco | compaiono come giochi distinti nella scelta | F5-15 |
 | Import BGG in memoria | un riavvio del backend perde lo stato dell'import in corso | F4-06 |
 | Login via cookie | nessuna protezione CSRF dedicata; nessun rate limit su login e registrazione | F4-04, F4-11 |
@@ -88,6 +87,6 @@ Già pianificati, senza decisioni aperte:
 
 - **Log strutturati con Seq** per capire cosa è andato storto in produzione (F7).
 - **Refactor del backend** (sessione DB per richiesta, service delle sessioni, foreign key e indici) e **del frontend** (client API unico, cache delle richieste, pagine più piccole): fasi F4 e F5.
-- **Funzionalità minori** elencate nei limiti noti: F5-12…F5-16.
+- **Funzionalità minori** elencate nei limiti noti: F5-12…F5-15.
 
 Decisioni aperte che cambiano il prodotto: autenticazione web solo via cookie (Q3), lingua (Q5), registrazione su invito (Q6), inserimento manuale dei giochi (Q7).

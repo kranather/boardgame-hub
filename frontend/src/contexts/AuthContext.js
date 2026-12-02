@@ -68,6 +68,13 @@ export const AuthProvider = ({ children }) => {
     return response.data;
   };
 
+  // Always answers with the same message (the backend does not reveal whether
+  // the account exists); the caller shows it.
+  const resendVerification = async (email) => {
+    const response = await api().post('/auth/resend-verification', { email });
+    return response.data.message;
+  };
+
   // Used by the native Android flow (Capacitor Google Sign-In). The native
   // plugin returned an id_token (identity) and optionally a serverAuthCode
   // (that the backend will exchange for a refresh_token to enable Google
@@ -122,7 +129,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, logout, updateUser, api }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, resendVerification, logout, updateUser, api }}>
       {children}
     </AuthContext.Provider>
   );
