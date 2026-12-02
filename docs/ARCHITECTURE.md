@@ -112,6 +112,18 @@ sequenceDiagram
 | `asyncio.create_task` (`bgg_router.py`) | Import asincrono della collezione BGG; stato del job in un dizionario in memoria (`_import_jobs`) interrogato dal frontend in polling. | Lo stato si perde al riavvio e non è condiviso tra worker (F4-06). |
 | `asyncio.to_thread` (`email_services.py`) | Le email (Resend, client sincrono) si inviano in un thread: la richiesta aspetta l'esito ma l'event loop resta libero (F4-07). | Il client Resend non ha un timeout impostato da noi: un Resend lento tiene occupata solo la richiesta che sta inviando. |
 
+### Un solo worker
+
+Il backend deve girare con **un solo worker** uvicorn: `backend.service` non passa `--workers` e non va aggiunto (F4-12). Con più worker si rompono tre cose, perché vivono nella memoria del processo:
+
+| Cosa | Dove | Cosa succederebbe con più worker |
+|---|---|---|
+| Scheduler delle scadenze | `deadline_scheduler.py` (APScheduler) | ogni worker avrebbe il suo: lo stesso tick girerebbe più volte insieme, con sessioni chiuse due volte e notifiche doppie |
+| Limiti di frequenza (login, registrazione, inviti) | `rate_limit.py`, `_last_verification_sent` | ogni worker conta per conto suo: il limite effettivo diventa N volte più alto |
+| Import della collezione BGG | `_import_jobs` in `bgg_router.py` | il polling dello stato può arrivare a un worker che non conosce il job |
+
+Gli altri read-modify-write sono già sicuri: i `FOR UPDATE` sui JSONB (F4-02) sono nel database e valgono per tutti i worker. Finché c'è un solo utente non serve altro. Se un giorno servissero più worker: per lo scheduler si userebbe un advisory lock Postgres (`pg_try_advisory_lock`) all'inizio del tick, per i limiti e per l'import una tabella o una cache condivisa.
+
 ### CORS
 
 `server.py` ammette solo le origini di `CORS_ORIGINS`, con credenziali (necessarie per il cookie). Le richieste che modificano dati e sono autenticate **solo dal cookie** devono avere l'header `X-Requested-With: BoardGameHub` (`get_current_user`, F4-04; vedi [AUTH.md](AUTH.md#csrf)); il frontend lo aggiunge a ogni chiamata.
