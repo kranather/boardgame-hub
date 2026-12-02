@@ -1,27 +1,27 @@
-import { mergeMemberProfile } from './members';
+import { toMember } from './members';
 
-const member = { user_id: 'u1', role: 'member', preferred_color: '#111111' };
+const person = { user_id: 'u1', role: 'member', nickname: 'ann', avatar_url: 'https://img/a.png' };
 
-describe('mergeMemberProfile', () => {
-  it('keeps the colour chosen for the group over the global one', () => {
-    const merged = mergeMemberProfile(member, { nickname: 'ann', preferred_color: '#999999' });
-    expect(merged.preferred_color).toBe('#111111');
+describe('toMember', () => {
+  it('draws with the colour the API resolved for the group', () => {
+    expect(toMember({ ...person, color: '#222222', preferred_color: '#111111' }).preferred_color).toBe('#222222');
   });
 
-  it('falls back to the global colour when the group has none', () => {
-    const merged = mergeMemberProfile(
-      { ...member, preferred_color: null },
-      { nickname: 'ann', preferred_color: '#999999' }
-    );
-    expect(merged.preferred_color).toBe('#999999');
+  it('falls back to the colour of the group entry when the API sent no resolved one', () => {
+    expect(toMember({ ...person, preferred_color: '#111111' }).preferred_color).toBe('#111111');
   });
 
-  it('is null when neither has a colour', () => {
-    expect(mergeMemberProfile({ ...member, preferred_color: undefined }, { nickname: 'ann' }).preferred_color).toBeNull();
+  it('is null when there is no colour at all', () => {
+    expect(toMember(person).preferred_color).toBeNull();
   });
 
-  it('keeps the fields of both sources', () => {
-    const merged = mergeMemberProfile(member, { nickname: 'ann', display_name: 'Ann' });
-    expect(merged).toMatchObject({ user_id: 'u1', role: 'member', nickname: 'ann', display_name: 'Ann' });
+  it('keeps every field of the person', () => {
+    expect(toMember({ ...person, color: '#222222' })).toMatchObject({
+      user_id: 'u1', role: 'member', nickname: 'ann', avatar_url: 'https://img/a.png',
+    });
+  });
+
+  it('shows a user that no longer exists as "unknown"', () => {
+    expect(toMember({ user_id: 'u2', nickname: null }).nickname).toBe('unknown');
   });
 });
