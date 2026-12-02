@@ -2,6 +2,7 @@ import os
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, APIRouter
+from app.models.common import ApiInfoResponse, HealthResponse
 from fastapi.security import HTTPBearer
 from starlette.middleware.cors import CORSMiddleware
 
@@ -74,11 +75,11 @@ logger = logging.getLogger(__name__)
 
 # ==================== ROOT ====================
 
-@api_router.get("/")
+@api_router.get("/", response_model=ApiInfoResponse)
 async def root():
     return {"message": "Board Game Organizer API", "version": "1.0.0"}
 
-@api_router.get("/health")
+@api_router.get("/health", response_model=HealthResponse)
 async def health():
     return {"status": "healthy"}
 

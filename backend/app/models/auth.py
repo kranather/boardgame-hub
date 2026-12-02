@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr, field_validator
 
 from app.helpers.helper_service import normalize_email
+from app.models.common import MessageResponse
 from app.models.user import UserResponse
 
 
@@ -29,8 +30,8 @@ class GoogleMobileLoginRequest(BaseModel):
     server_auth_code: str | None = None
 
 
-class BaseResponse(BaseModel):
-    message: str
+# Same answer as MessageResponse (app/models/common.py), under its old name
+BaseResponse = MessageResponse
 
 
 class ResendVerificationRequest(BaseModel):

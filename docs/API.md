@@ -4,6 +4,8 @@ Tutti gli endpoint sono sotto `/api`. La documentazione interattiva con schemi d
 
 Legenda: **pubblico** = senza autenticazione; **utente** = qualsiasi utente autenticato (JWT Bearer o cookie, vedi [`AUTH.md`](AUTH.md)); **membro** / **admin** = del gruppo coinvolto; **partecipante** = invitato alla sessione e ancora membro del gruppo.
 
+Risposte: ogni endpoint JSON dichiara il suo modello (`response_model`), quindi `/docs` mostra lo schema di tutte; le conferme (uscire da un gruppo, votare, annullare…) rispondono `{"message": "…"}` e la cancellazione degli eventi passati `{"deleted": n}`. Fanno eccezione i reindirizzamenti (verifica email, login Google) e il feed ICS; un test controlla che non se ne aggiungano altri senza modello.
+
 Errori comuni: 401 token assente o non valido; 403 permesso mancante; 404 risorsa inesistente (o non visibile); 409 stato incompatibile; 422 parametri non validi (es. id non UUID). Il campo `detail` contiene il messaggio.
 
 ## Servizio

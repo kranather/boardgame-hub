@@ -172,7 +172,7 @@ async def get_boardgame(
     return BoardGameResponse.model_validate(game)
 
 
-@boardgames_router.get("/{game_id}/sources")
+@boardgames_router.get("/{game_id}/sources", response_model=BoardGameMetadataResponse)
 async def get_boardgame_sources(
     game_id: uuid.UUID,
     current_user: dict = Depends(get_current_user),

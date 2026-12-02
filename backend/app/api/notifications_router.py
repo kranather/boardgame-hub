@@ -2,6 +2,7 @@ from typing import List
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.models.common import MessageResponse
 from app.helpers.helper_user_service import get_current_user
 
 from app.models.notification import NotificationResponse
@@ -36,7 +37,7 @@ async def get_notifications(
     return [NotificationResponse.model_validate(item) for item in notifications]
 
 
-@notifications_router.patch("/{notification_id}/read")
+@notifications_router.patch("/{notification_id}/read", response_model=MessageResponse)
 async def mark_notification_read(
     notification_id: uuid.UUID,
     current_user: UserResponse = Depends(get_current_user),
@@ -53,7 +54,7 @@ async def mark_notification_read(
     return {"message": "Marked as read"}
 
 
-@notifications_router.patch("/read-all")
+@notifications_router.patch("/read-all", response_model=MessageResponse)
 async def mark_all_read(
     current_user: UserResponse = Depends(get_current_user),
     notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
