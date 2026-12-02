@@ -13,6 +13,10 @@ Note per chi mantiene l'app. Il testo per gli utenti è [`PRIVACY_POLICY.md`](PR
 - Dati inseriti dagli utenti: gruppi, membri e inviti, sessioni, voti, librerie, notifiche (colonne JSONB, [`DATA_MODEL.md`](../DATA_MODEL.md)).
 - Log: Seq (14 giorni, [`infra/SEQ_SETUP.md`](../infra/SEQ_SETUP.md)) e journald e nginx sul CT 170 e NPM sul CT 168, tutti a circa 14 giorni ([`PRODUCTION.md`](../PRODUCTION.md#durata-dei-log)). Token ed email sono tolti automaticamente ([`LOGGING.md`](../LOGGING.md)). L'IP degli utenti oggi non arriva al backend: nginx vede quello di NPM ([`PRODUCTION.md`](../PRODUCTION.md#traffico-in-ingresso)).
 
+## Cancellazione dell'account
+
+L'utente può cancellare l'account da solo (Impostazioni → Delete account, F6-06; cosa succede a gruppi e sessioni: [`AUTH.md`](../AUTH.md#cancellazione-dellaccount)). Restano il testo di notifiche già arrivate ad altri che contiene il suo nickname e le ultime 5 copie del database fatte prima delle migrazioni (`/opt/boardgame-hub/backups/` sul CT 170): l'informativa lo dice. A chi scrive a `support@kranather.eu` per cancellarsi si indica la procedura nelle Impostazioni; se non può usarla, la cancellazione va fatta a mano sul database (non c'è un comando pronto) entro 30 giorni.
+
 ## Cookie e storage del browser
 
 | Nome | Tipo | Chi lo imposta | Scopo |

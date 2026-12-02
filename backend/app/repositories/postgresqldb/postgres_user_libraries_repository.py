@@ -1,7 +1,7 @@
 import uuid
 from typing import List
 
-from sqlalchemy import select
+from sqlalchemy import delete as sa_delete, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.repositories.postgresqldb.base import PostgresRepository
@@ -119,3 +119,9 @@ class PostgresUserLibrariesRepository(PostgresRepository, UserLibrariesRepositor
                     return True
 
             return False
+
+    async def delete(self, user_id: uuid.UUID) -> None:
+        async with self._db() as session:
+            await session.execute(
+                sa_delete(UserLibraryTable).where(UserLibraryTable.user_id == user_id)
+            )

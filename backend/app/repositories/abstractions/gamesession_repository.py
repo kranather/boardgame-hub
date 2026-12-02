@@ -118,3 +118,12 @@ class GameSessionsRepository(ABC):
     @abstractmethod
     async def delete_by_group(self, group_id: uuid.UUID) -> None:
         pass
+
+    @abstractmethod
+    async def erase_user(
+        self, gamesession_id: uuid.UUID, user_id: uuid.UUID, new_creator_id: uuid.UUID
+    ) -> None:
+        """Remove `user_id` from the participants and from every vote, and give
+        the session to `new_creator_id` if they created it (F6-06). Unlike
+        `withdraw_participant`, no entry is left behind."""
+        pass

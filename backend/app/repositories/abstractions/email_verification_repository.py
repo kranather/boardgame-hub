@@ -18,3 +18,8 @@ class EmailVerificationRepository(ABC):
     async def delete_token(self, token: str) -> None:
         """Remove a token after it has been consumed (one-time use)."""
         pass
+
+    @abstractmethod
+    async def delete_by_email(self, email: str) -> None:
+        """Delete the pending verification token of `email`, if any (F6-06)."""
+        pass

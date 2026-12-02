@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import delete as sa_delete, func, select
 
 from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.helper_service import normalize_email
@@ -119,3 +119,7 @@ class PostgresUserRepository(PostgresRepository, UserRepository):
             if not row:
                 raise ValueError(f"User {user_id} not found")
             row.calendar_token = token
+
+    async def delete(self, user_id: uuid.UUID) -> None:
+        async with self._db() as session:
+            await session.execute(sa_delete(UserTable).where(UserTable.id == user_id))

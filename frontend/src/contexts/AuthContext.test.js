@@ -138,3 +138,62 @@ describe('AuthContext.resendVerification', () => {
     expect(message).toBe('Sent.');
   });
 });
+
+describe('AuthContext.deleteAccount', () => {
+  let container;
+  let root;
+  let auth;
+  let instance;
+
+  const Probe = () => {
+    auth = useAuth();
+    return null;
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    localStorage.setItem('token', 'abc');
+    instance = {
+      get: jest.fn().mockRejectedValue({ response: { status: 401 } }),
+      post: jest.fn(),
+      delete: jest.fn().mockResolvedValue({ data: { message: 'Account deleted' } }),
+    };
+    axios.create.mockReset().mockReturnValue(instance);
+    axios.post.mockReset().mockResolvedValue({});
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      );
+    });
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+  });
+
+  it('sends the nickname and the calendar choice, then clears the local session', async () => {
+    await act(async () => {
+      await auth.deleteAccount('Ann', true);
+    });
+
+    expect(instance.delete).toHaveBeenCalledWith('/users/me', {
+      data: { confirm_nickname: 'Ann', delete_google_calendar: true },
+    });
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(axios.post).toHaveBeenCalledWith(expect.stringContaining('/auth/logout'), {}, expect.anything());
+  });
+
+  it('does not log out when the backend refuses', async () => {
+    instance.delete.mockRejectedValue({ response: { status: 400 } });
+
+    await act(async () => {
+      await expect(auth.deleteAccount('Wrong', false)).rejects.toBeDefined();
+    });
+
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+});
