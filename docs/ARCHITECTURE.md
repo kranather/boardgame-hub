@@ -149,7 +149,7 @@ Ogni pagina chiama l'API direttamente con `api()`; non c'è cache condivisa né 
 |---|---|---|
 | Locale | PC dello sviluppatore | [`LOCAL_SETUP.md`](LOCAL_SETUP.md); `ENVIRONMENT=development`. |
 | Produzione | CT 170 + DB `boardgame_hub` | Pipeline Woodpecker su `main`, `ENVIRONMENT=production`. |
-| Testing | da ricreare | [`ENVIRONMENTS.md`](ENVIRONMENTS.md). |
+| Testing | CT 171, solo LAN | [`TESTING_ENV.md`](TESTING_ENV.md). |
 | Dev | DB `dev` | Usato da PC per prove e migrazioni manuali. |
 
 La pipeline Woodpecker ([`.woodpecker/production.yaml`](../.woodpecker/production.yaml)) esegue i controlli (ruff, mypy, pytest contro un PostgreSQL usa-e-getta, test Jest, ESLint durante la build del frontend), applica le migrazioni al DB `boardgame_hub`, distribuisce il codice e riavvia il servizio systemd; per il frontend fa bump di versione, build, deploy dei file statici su nginx, APK firmato e release GitHub. Dettagli in [`PRODUCTION.md`](PRODUCTION.md), [`DEPLOYMENT.md`](DEPLOYMENT.md) e [`RELEASE.md`](RELEASE.md).

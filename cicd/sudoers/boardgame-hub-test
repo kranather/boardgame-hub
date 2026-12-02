@@ -1,0 +1,30 @@
+# /etc/sudoers.d/boardgame-hub-test — testing, CT 171 (F9-07)
+#
+# Gli unici comandi che i deploy di testing (utente boardgame-test) eseguono
+# come root: backend (deploy-backend.sh) e sito nginx (deploy-nginx.sh).
+# È il file di produzione (boardgame-hub) con i nomi -test: stessa forma,
+# stessi comandi. I test bats (cicd/tests) controllano che corrispondano
+# esattamente ai comandi sudo degli script: se cambi uno script, aggiorna
+# anche questo file e reinstallalo sul server (docs/DEPLOYMENT.md, sezione
+# sudoers).
+#
+# Installazione: sempre con visudo -cf prima di copiarlo in /etc/sudoers.d.
+#
+# Nota: chi può installare una unit systemd o una configurazione di nginx
+# può far girare codice come root. Questa regola limita gli errori e rende
+# espliciti i comandi, ma l'utente di deploy resta un utente di fiducia.
+
+Cmnd_Alias BGHT_BACKEND = \
+    /usr/bin/systemctl daemon-reload, \
+    /usr/bin/systemctl stop boardgame-test, \
+    /usr/bin/systemctl enable boardgame-test, \
+    /usr/bin/systemctl restart boardgame-test, \
+    /usr/bin/install -m 644 /opt/boardgame-hub-test/deploy/backend/boardgame-test.service /etc/systemd/system/boardgame-test.service
+
+Cmnd_Alias BGHT_NGINX = \
+    /usr/bin/install -m 644 /opt/boardgame-hub-test/deploy/nginx/boardgame-hub-test.conf /etc/nginx/sites-enabled/boardgame-hub-test.conf, \
+    /usr/bin/install -m 644 /opt/boardgame-hub-test/deploy/nginx/boardgame-hub-test.conf.previous /etc/nginx/sites-enabled/boardgame-hub-test.conf, \
+    /usr/sbin/nginx -t, \
+    /usr/bin/systemctl reload nginx
+
+boardgame-test ALL=(root) NOPASSWD: BGHT_BACKEND, BGHT_NGINX

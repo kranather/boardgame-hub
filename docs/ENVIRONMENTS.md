@@ -7,7 +7,7 @@ Regola decisa dall'utente il 2026-11-26. Vale per tutto ciò che ha un nome lega
 | Ambiente | Dove vive | Desinenza | Esempi |
 |---|---|---|---|
 | **development** | sulla macchina dello sviluppatore, con un database apposito | `-dev` | `ENVIRONMENT=development`, DB `boardgame_hub_dev` |
-| **testing** | un container (CT) suo, con una pipeline sua; per ora visibile **solo in LAN**. **Non esiste ancora** | `-test` | servizio `boardgame-test`, utente `boardgame-test`, `/opt/boardgame-hub-test` |
+| **testing** | un container (CT) suo, con una pipeline sua; visibile **solo in LAN**: CT 171, dal 2026-12-02 ([`TESTING_ENV.md`](TESTING_ENV.md)) | `-test` | servizio `boardgame-test`, utente `boardgame-test`, `/opt/boardgame-hub-test` |
 | **production** | esposto al pubblico tramite Cloudflare | **nessuna** | servizio `boardgame`, utente `boardgame`, `/opt/boardgame-hub` |
 
 **Un nome senza desinenza è sempre produzione.**
@@ -42,7 +42,7 @@ Fino al 2026-11-25 l'ambiente servito dall'utente `boardgame` sulla VM 104 (`192
 | Ambiente | Applicazione | Database (`192.168.1.106`) |
 |---|---|---|
 | production | CT 170 (`192.168.1.170`), Ubuntu 24.04, nginx; pipeline [`.woodpecker/production.yaml`](../.woodpecker/production.yaml) ([`PRODUCTION.md`](PRODUCTION.md)) | `boardgame_hub`, ruoli `boardgame_hub_migrations` e `boardgame_hub_app` (creato il 2026-11-26, vuoto) |
-| testing | **da ricreare**: un CT dedicato, solo LAN, con la sua pipeline Woodpecker | `boardgame_hub_testing` (il DB della vecchia produzione sulla VM 104) |
+| testing | CT 171 (`192.168.1.171`), solo LAN, nginx; pipeline [`.woodpecker/testing.yaml`](../.woodpecker/testing.yaml) ([`TESTING_ENV.md`](TESTING_ENV.md)) | `boardgame_hub_testing` (il DB della vecchia produzione sulla VM 104) |
 | development | macchina dello sviluppatore | `boardgame_hub_dev`, ruoli `boardgame_hub_migrations_dev` e `boardgame_hub_app_dev` |
 
 CI: Woodpecker su CT 105; Drone, sullo stesso CT, è fermo e fuori dal repository (resta da pulire il CT, F9-05). Traffico pubblico: Cloudflare → `cloudflared` e Nginx Proxy Manager sul CT 168 → CT 170 ([`PRODUCTION.md`](PRODUCTION.md#traffico-in-ingresso)). Dettagli sui database: [`database/README.md`](database/README.md).
@@ -52,7 +52,7 @@ CI: Woodpecker su CT 105; Drone, sullo stesso CT, è fermo e fuori dal repositor
 | Ambiente | Branch git | Come parte |
 |---|---|---|
 | production | `main` | avvio manuale della pipeline di produzione sul branch `main` |
-| testing | `development` | quando l'ambiente testing esisterà |
+| testing | `development` | avvio manuale della pipeline di testing |
 | qualsiasi | un altro branch | **avvio manuale** con variabili impostate al lancio del build (per esempio l'ambiente di destinazione), che sostituiscono la scelta automatica. Serve a pubblicare un branch di prova senza fare merge |
 
 In produzione, da un altro branch: `DEPLOY_ANY_BRANCH=yes` ([`PRODUCTION.md`](PRODUCTION.md#come-si-lancia)).

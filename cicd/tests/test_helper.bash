@@ -14,6 +14,10 @@ REPO_DIR="$(cd "$CICD_DIR/.." && pwd)"
 # component, service, folder, port, user.
 ENV_BACKEND="backend boardgame /opt/boardgame-hub/backend 8001 boardgame"
 
+# The same, in testing (CT 171, F9-07): names with the -test ending.
+ENV_BACKEND_TEST="backend boardgame-test /opt/boardgame-hub-test/backend 8001 boardgame-test"
+NGINX_TESTING="boardgame-hub-test /opt/boardgame-hub-test/frontend 8001 boardgamehub-test.lan.kranather.eu api-test.lan.kranather.eu 192.168.1.168"
+
 # deploy-nginx.sh in production (CT 170): site, frontend folder, backend
 # port, app host, API host, reverse proxy (NPM).
 NGINX_PRODUCTION="boardgame-hub /opt/boardgame-hub/frontend 8001 boardgamehub.kranather.eu api.kranather.eu 192.168.1.168"
@@ -159,7 +163,7 @@ setup() { common_setup; }
 run_nginx() {
   local site frontend port app api proxy
   read -r site frontend port app api proxy <<< "$1"
-  NGINX_TOOLS="$ROOT/opt/boardgame-hub/deploy/nginx"
+  NGINX_TOOLS="$ROOT$(dirname "$frontend")/deploy/nginx"
   NGINX_FILE="$ROOT/etc/nginx/sites-enabled/$site.conf"
   FRONTEND_DIR="$ROOT$frontend"
   mkdir -p "$NGINX_TOOLS" "$FRONTEND_DIR" "$(dirname "$NGINX_FILE")"

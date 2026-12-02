@@ -13,3 +13,7 @@
 
 # CT 170, production (read on the server with cat /etc/ssh/ssh_host_ed25519_key.pub, 2026-11-27)
 192.168.1.170 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDHdGSRCO35bn9kf/6EKlKLGFUOqUUMIBHyHkHcspvBb
+
+# CT 171, testing (read on the CT console with cat /etc/ssh/ssh_host_ed25519_key.pub, 2026-12-02)
+# impronta SHA256:ZdNCSs2mscikQlkDzXPbs5fQ2oZuy1Rq4iAIHYM31m4
+192.168.1.171 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE1cM73rtg5ZS+nM7rxHtdbkmjOC8PxschmLvRedblo1

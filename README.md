@@ -64,6 +64,7 @@ docs/       documentazione (indice in docs/README.md)
 - [`docs/API.md`](docs/API.md) — endpoint e permessi
 - [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md) — setup locale
 - [`docs/PRODUCTION.md`](docs/PRODUCTION.md) — produzione: pipeline Woodpecker, CT 170, traffico, segreti
+- [`docs/TESTING_ENV.md`](docs/TESTING_ENV.md) — testing: pipeline Woodpecker, CT 171 in LAN, segreti `_TEST`
 - [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — script di deploy sul server
 - [`docs/ANDROID.md`](docs/ANDROID.md) — app Android (Capacitor, firma, App Link)
 - [`docs/RELEASE.md`](docs/RELEASE.md) — versioni e release
