@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import axios from 'axios';
 import { signOutGoogleNative } from '../helpers/googleAuth';
 
+// Value the backend expects in X-Requested-With (helper_user_service.py)
+export const CSRF_HEADER_VALUE = 'BoardGameHub';
 const API_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const AuthContext = createContext(null);
@@ -23,7 +25,11 @@ export const AuthProvider = ({ children }) => {
     const instance = axios.create({
       baseURL: API_URL,
       withCredentials: true,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: {
+        // CSRF (F4-04): the backend requires it on writes authenticated by the cookie
+        'X-Requested-With': CSRF_HEADER_VALUE,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     });
     return instance;
   }, [token]);

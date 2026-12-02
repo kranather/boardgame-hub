@@ -71,7 +71,6 @@ Ogni voce rimanda al task o alla decisione aperta del [piano](plans/IMPROVEMENT_
 | Nascondere un gioco dalle proposte | l'API esiste, la UI no | F5-14 |
 | Edizioni dello stesso gioco | compaiono come giochi distinti nella scelta | F5-15 |
 | Import BGG in memoria | un riavvio del backend perde lo stato dell'import in corso | F4-06 |
-| Login via cookie | nessuna protezione CSRF dedicata; nessun rate limit su login e registrazione | F4-04, F4-11 |
 | Notifiche | aggiornate con polling periodico, non in tempo reale | F5-02 |
 | Un solo processo backend | lo scheduler delle scadenze non sopporta più worker | F4-12 |
 | Solo ambiente testing e solo Android | non c'è una pipeline di produzione né una build iOS | [`DEPLOYMENT.md`](DEPLOYMENT.md) |

@@ -73,7 +73,7 @@ describe('AuthContext.register', () => {
     });
 
     for (const [config] of axios.create.mock.calls) {
-      expect(config.headers).toEqual({});
+      expect(config.headers.Authorization).toBeUndefined();
     }
     expect(axios.create).toHaveBeenCalled();
   });
@@ -195,5 +195,61 @@ describe('AuthContext.deleteAccount', () => {
     });
 
     expect(axios.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthContext api client', () => {
+  let container;
+  let root;
+  let auth;
+
+  const Probe = () => {
+    auth = useAuth();
+    return null;
+  };
+
+  const mount = async (meResult = Promise.reject({ response: { status: 401 } })) => {
+    axios.create.mockReset().mockReturnValue({
+      get: jest.fn().mockReturnValue(meResult),
+      post: jest.fn(),
+    });
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      );
+    });
+  };
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    localStorage.clear();
+  });
+
+  it('always sends the CSRF header, also without a token (cookie login)', async () => {
+    localStorage.clear();
+    await mount();
+
+    auth.api();
+
+    const config = axios.create.mock.calls.at(-1)[0];
+    expect(config.withCredentials).toBe(true);
+    expect(config.headers['X-Requested-With']).toBe('BoardGameHub');
+    expect(config.headers.Authorization).toBeUndefined();
+  });
+
+  it('adds the Bearer token when there is one', async () => {
+    localStorage.setItem('token', 'abc');
+    // the token is valid: /auth/me answers, so it is not cleared
+    await mount(Promise.resolve({ data: { id: 'u1', nickname: 'ann' } }));
+
+    auth.api();
+
+    const config = axios.create.mock.calls.at(-1)[0];
+    expect(config.headers['X-Requested-With']).toBe('BoardGameHub');
+    expect(config.headers.Authorization).toBe('Bearer abc');
   });
 });
