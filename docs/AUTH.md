@@ -76,11 +76,25 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 
 `AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Ogni pagina usa `api()`, un'istanza axios con il Bearer e `withCredentials: true`.
 
+## Rate limit
+
+Finestre scorrevoli in memoria del processo (`app/helpers/rate_limit.py`): con un solo worker non serve un archivio condiviso, e dopo un riavvio i contatori ripartono da zero. L'indirizzo è quello reale del client (`request.client.host`, vedi [PRODUCTION.md](PRODUCTION.md)). Oltre il limite la risposta è `429` con `Retry-After` (secondi) e un messaggio "Too many attempts. Please wait N minutes and try again.", che il frontend mostra in un toast.
+
+| Endpoint | Chiave | Limite | Finestra | Cosa conta |
+|---|---|---|---|---|
+| `POST /auth/login` | indirizzo | 10 | 10 min | solo i tentativi falliti |
+| `POST /auth/login` | identificativo (email o nickname, minuscolo) | 10 | 10 min | solo i tentativi falliti; un login riuscito azzera questo contatore |
+| `POST /auth/register` | indirizzo | 5 | 1 ora | ogni richiesta |
+| `POST /auth/resend-verification` | indirizzo | 5 | 1 ora | ogni richiesta |
+| `POST /auth/resend-verification` | email | 1 | 60 s | silenzioso: la risposta resta identica |
+| `POST /playgroups/{id}/direct-invite` | utente | 20 | 10 min | ogni richiesta di un admin |
+
+Il limite per identificativo rallenta chi prova molte password su un account da indirizzi diversi, ma permette anche a chi conosce un nickname di bloccarne il login per 10 minuti. Nei log (Seq) compare solo il nome della regola, mai l'indirizzo né l'identificativo (l'informativa privacy non elenca gli IP nei log tecnici).
+
 ## Limiti noti
 
 | Tema | Stato | Task |
 |---|---|---|
 | Due meccanismi (localStorage + cookie) | da unificare | F5-10 (Q3) |
 | Nessuna protezione CSRF dedicata per le chiamate con cookie | CORS restrittivo come unica difesa | F4-04 |
-| Nessun rate limit su login, register, direct-invite (solo cooldown in memoria sul reinvio) | — | F4-11 |
 | Nessuna revoca dei JWT emessi | logout lato client | — |

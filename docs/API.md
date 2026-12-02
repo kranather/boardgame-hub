@@ -50,7 +50,7 @@ Errori comuni: 401 token assente o non valido; 403 permesso mancante; 404 risors
 | DELETE | `/playgroups/{group_id}` | admin | Elimina il gruppo **e le sue sessioni** |
 | POST | `/playgroups/{group_id}/invitations` | admin | Nuovo codice d'invito |
 | POST | `/playgroups/join/{invite_code}` | utente | Entra con un codice; 400 se già membro |
-| POST | `/playgroups/{group_id}/direct-invite` | admin | Invito per nickname o email (notifica + email); risposta sempre "Invite sent!" |
+| POST | `/playgroups/{group_id}/direct-invite` | admin | Invito per nickname o email (notifica + email); risposta sempre "Invite sent!"; 20 richieste ogni 10 min per utente, poi `429` |
 | POST | `/playgroups/{group_id}/invite-response` | destinatario dell'invito | Accetta o rifiuta una notifica `group_invite`; 404 senza invito, 409 se già risposto |
 | POST | `/playgroups/{group_id}/leave` | membro | 400 per l'ultimo admin se restano altri membri |
 | DELETE | `/playgroups/{group_id}/members/{user_id}` | admin | Rimuove un altro membro (non sé stessi: si usa `leave`) |

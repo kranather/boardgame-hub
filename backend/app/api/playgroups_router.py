@@ -4,6 +4,7 @@ import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
+from app.helpers import rate_limit
 from app.helpers.helper_user_service import get_current_user
 from app.helpers.helper_service import GROUP_NAME_MAX_LENGTH, clean_group_name, generate_uuid, now_iso
 from app.models.playgroup import (
@@ -431,6 +432,10 @@ async def direct_invite(
     current_member = next((m for m in playgroup.members if m.user_id == current_user.id), None)
     if not current_member or current_member.role != PlayGroupMemberRole.ROLE_ADMIN:
         raise HTTPException(status_code=403, detail="Only admins can invite members")
+
+    # The lookup answers the same for unknown users, so it must not be usable
+    # to scan nicknames and emails at speed (F4-11).
+    rate_limit.limit_and_count(rate_limit.DIRECT_INVITE_USER, str(current_user.id))
 
     # Lookup target user — silent fail if not found
     identifier = body.identifier.strip()

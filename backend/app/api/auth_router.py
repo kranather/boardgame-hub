@@ -3,9 +3,10 @@ import logging
 import secrets
 import time
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from app.config import COOKIE_DOMAIN
+from app.helpers import rate_limit
 from app.helpers.helper_user_service import AUTH_COOKIE_NAME
 from app.dependencies import (
     get_email_services,
@@ -45,7 +46,8 @@ VERIFY_PATH = "/api/auth/verify-email"
 REDIRECT_URL = f"{APP_URL}/auth"
 
 # Minimum delay between two verification emails to the same address.
-# In-process only (single worker); a shared rate limiter is planned in F4-11.
+# In-process only (single worker). The limits per address are in
+# app/helpers/rate_limit.py (F4-11).
 RESEND_COOLDOWN_SECONDS = 60
 _last_verification_sent: dict[str, float] = {}
 _DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
@@ -89,6 +91,7 @@ async def _send_verification_email(
 
 @auth_router.post("/register", response_model=BaseResponse)
 async def register(
+    request: Request,
     user_data: UserCreate,
     users_repo: UserRepository = Depends(get_user_repository),
     user_libraries_repo: UserLibrariesRepository = Depends(
@@ -99,6 +102,7 @@ async def register(
         get_email_verification_repository
     ),
 ):
+    rate_limit.limit_and_count(rate_limit.REGISTER_IP, rate_limit.client_ip(request))
     # Check if email already exists
     existing = await users_repo.get_by_email(user_email=user_data.email)
     if existing:
@@ -176,6 +180,7 @@ async def register(
 
 @auth_router.post("/resend-verification", response_model=BaseResponse)
 async def resend_verification(
+    request: Request,
     body: ResendVerificationRequest,
     users_repo: UserRepository = Depends(get_user_repository),
     email_service: EmailService = Depends(get_email_services),
@@ -189,6 +194,7 @@ async def resend_verification(
     verified or is rate-limited, so the endpoint cannot be used to discover
     which emails are registered.
     """
+    rate_limit.limit_and_count(rate_limit.RESEND_IP, rate_limit.client_ip(request))
     user = await users_repo.get_by_email(body.email)
     if user and not user.is_email_verified:
         last_sent = _last_verification_sent.get(user.email)
@@ -209,9 +215,18 @@ def _log_failed_login(reason: str, user_id: uuid.UUID | None) -> None:
 
 @auth_router.post("/login", response_model=TokenResponse)
 async def login(
-    credentials: UserLogin, users_repo: UserRepository = Depends(get_user_repository)
+    request: Request,
+    credentials: UserLogin,
+    users_repo: UserRepository = Depends(get_user_repository),
 ):
     identifier = credentials.identifier.strip()
+    # Only failed attempts count (below): one mistake costs nothing. Two keys:
+    # the address (many accounts from one place) and the account (many
+    # addresses against one account).
+    ip = rate_limit.client_ip(request)
+    identifier_key = identifier.lower()
+    rate_limit.enforce(rate_limit.LOGIN_IP, ip)
+    rate_limit.enforce(rate_limit.LOGIN_IDENTIFIER, identifier_key)
     # Determine lookup strategy: if it contains '@' treat as email, else as nickname
     if "@" in identifier:
         user_dto = await users_repo.get_by_email(user_email=identifier)
@@ -224,12 +239,18 @@ async def login(
     password_hash = user_dto.password_hash if user_dto else _DUMMY_PASSWORD_HASH
     password_ok = verify_password(credentials.password, password_hash)
     if not user_dto or not password_ok:
+        rate_limit.LOGIN_IP.record(ip)
+        rate_limit.LOGIN_IDENTIFIER.record(identifier_key)
         # never the identifier typed in: it may be an email (docs/LOGGING.md)
         if user_dto:
             _log_failed_login("wrong password", user_dto.id)
         else:
             _log_failed_login("unknown user", None)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    # The password was right: the account's counter starts again. The
+    # address's does not, or one own account would reset it at will.
+    rate_limit.LOGIN_IDENTIFIER.reset(identifier_key)
 
     # Only revealed to someone who knows the password.
     if not user_dto.is_email_verified:
