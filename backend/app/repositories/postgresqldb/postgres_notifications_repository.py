@@ -2,7 +2,7 @@ import logging
 import uuid
 from typing import List
 
-from sqlalchemy import cast, func, select, update
+from sqlalchemy import cast, delete as sa_delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.repositories.postgresqldb.base import PostgresRepository
@@ -120,3 +120,15 @@ class PostgresNotificationsRepository(PostgresRepository, NotificationsRepositor
                 ),
             )
             session.add(row)
+
+    async def delete_for_user(self, user_id: uuid.UUID) -> None:
+        user_id_str = str(user_id)
+        async with self._db() as session:
+            await session.execute(
+                sa_delete(NotificationTable).where(
+                    or_(
+                        NotificationTable.user_id == user_id,
+                        NotificationTable.data["invited_by_user_id"].astext == user_id_str,
+                    )
+                )
+            )

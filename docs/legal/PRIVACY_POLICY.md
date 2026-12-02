@@ -62,7 +62,7 @@ Niente cookie di profilazione, niente statistiche o strumenti di tracciamento di
 
 ### Per quanto tempo
 
-I dati dell'account restano finché l'account esiste. Se chiedi la cancellazione, l'account e i dati collegati vengono eliminati entro 30 giorni. I log tecnici si cancellano da soli dopo circa 14 giorni.
+I dati dell'account restano finché l'account esiste. Puoi cancellarlo da solo in qualsiasi momento da **Impostazioni → Delete account**: profilo, libreria, notifiche e collegamento a Google vengono eliminati subito, e i tuoi voti e la tua presenza nelle sessioni vengono tolti. I gruppi di cui sei l'unico membro vengono cancellati con le loro sessioni; negli altri il gruppo continua (se eri l'unico amministratore lo diventa il membro presente da più tempo) e le sessioni ancora aperte che hai creato vengono annullate. Restano soltanto: il testo di alcune notifiche già arrivate ad altri membri, che può contenere il tuo nickname, e le copie di sicurezza del database fatte prima degli aggiornamenti (se ne tengono al massimo 5, le più vecchie vengono sostituite). Se non riesci a farlo da solo, scrivi a support@kranather.eu: cancelliamo entro 30 giorni. I log tecnici si cancellano da soli dopo circa 14 giorni.
 
 ### I tuoi diritti
 
@@ -138,7 +138,7 @@ No profiling cookies, no analytics, no third-party tracking tools.
 
 ### How long
 
-Account data is kept for as long as the account exists. If you ask for deletion, the account and its data are deleted within 30 days. Technical logs delete themselves after about 14 days.
+Account data is kept for as long as the account exists. You can delete it yourself at any time from **Settings → Delete account**: your profile, library, notifications and Google connection are deleted at once, and your votes and your place in sessions are removed. Groups where you are the only member are deleted with their sessions; in the others the group goes on (if you were the only admin, the member who has been there longest becomes admin) and the sessions you created that are still open are cancelled. Only two things remain: the text of some notifications already delivered to other members, which may contain your nickname, and the database backups made before updates (at most 5 are kept; older ones are replaced). If you cannot do it yourself, write to support@kranather.eu: we delete within 30 days. Technical logs delete themselves after about 14 days.
 
 ### Your rights
 

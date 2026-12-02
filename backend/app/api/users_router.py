@@ -1,12 +1,19 @@
 import secrets
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from pydantic import BaseModel
 from app.models.user import PublicUserResponse, UserResponse, UserUpdateRequest
 
+from app.config import COOKIE_DOMAIN, ENVIRONMENT
 from app.dependencies import (
+    get_boardgames_repository,
+    get_email_verification_repository,
+    get_gamesessions_repository,
+    get_notifications_repository,
     get_oauth_token_repository,
     get_playgroups_repository,
+    get_user_libraries_repository,
     get_user_repository,
     standalone_oauth_token_repository,
     standalone_user_repository,
@@ -16,7 +23,15 @@ from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepos
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.repositories.abstractions.user_repository import UserRepository
 from app.repositories.models.user_repo import UserUpdateDb
-from app.helpers.helper_user_service import get_current_user
+from app.helpers.helper_user_service import AUTH_COOKIE_NAME, get_current_user
+from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
+from app.repositories.abstractions.email_verification_repository import (
+    EmailVerificationRepository,
+)
+from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
+from app.repositories.abstractions.notifications_repository import NotificationsRepository
+from app.repositories.abstractions.user_libraries_repository import UserLibrariesRepository
+from app.services import account_deletion
 
 users_router = APIRouter(prefix="/users", tags=["users"])
 
@@ -102,6 +117,57 @@ async def delete_google_calendar(
     if not updated:
         raise HTTPException(404, "User not found")
     return UserResponse.model_validate(updated.model_dump())
+
+
+class DeleteAccountRequest(BaseModel):
+    confirm_nickname: str
+    # also delete the calendar the app created in the user's Google Calendar
+    delete_google_calendar: bool = False
+
+
+@users_router.delete("/me")
+async def delete_account(
+    body: DeleteAccountRequest,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    current_user: UserResponse = Depends(get_current_user),
+    users_repo: UserRepository = Depends(get_user_repository),
+    user_libraries_repo: UserLibrariesRepository = Depends(get_user_libraries_repository),
+    playgroups_repo: PlaygroupRepository = Depends(get_playgroups_repository),
+    gamesessions_repo: GameSessionsRepository = Depends(get_gamesessions_repository),
+    boardgames_repo: BoardgamesRepository = Depends(get_boardgames_repository),
+    notifications_repo: NotificationsRepository = Depends(get_notifications_repository),
+    oauth_tokens_repo: OAuthTokenRepository = Depends(get_oauth_token_repository),
+    email_verification_repo: EmailVerificationRepository = Depends(
+        get_email_verification_repository
+    ),
+):
+    """Delete the account and all the data of the user (F6-06).
+
+    The body must carry the user's nickname, typed by them. What happens to
+    groups and sessions they leave behind: app/services/account_deletion.py.
+    """
+    if not account_deletion.is_confirmation_valid(current_user, body.confirm_nickname):
+        raise HTTPException(status_code=400, detail="The nickname does not match")
+
+    await account_deletion.delete_account(
+        current_user,
+        delete_google_calendar=body.delete_google_calendar,
+        background_tasks=background_tasks,
+        users_repo=users_repo,
+        user_libraries_repo=user_libraries_repo,
+        playgroups_repo=playgroups_repo,
+        gamesessions_repo=gamesessions_repo,
+        boardgames_repo=boardgames_repo,
+        notifications_repo=notifications_repo,
+        oauth_tokens_repo=oauth_tokens_repo,
+        email_verification_repo=email_verification_repo,
+    )
+
+    # same cookie attributes as POST /auth/logout
+    cookie_domain = None if ENVIRONMENT == "development" else COOKIE_DOMAIN
+    response.delete_cookie(key=AUTH_COOKIE_NAME, path="/", domain=cookie_domain)
+    return {"message": "Account deleted"}
 
 
 @users_router.get("/{user_id}", response_model=PublicUserResponse)

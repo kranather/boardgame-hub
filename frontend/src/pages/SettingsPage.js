@@ -19,6 +19,7 @@ import {
   AlertDialogTrigger,
 } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
+import { DeleteAccountCard } from '../components/DeleteAccountCard';
 import {
   Bell,
   CalendarDays,
@@ -594,6 +595,8 @@ export const SettingsPage = () => {
           {saving ? 'Saving...' : 'Save Changes'}
         </Button>
       </div>
+
+      <DeleteAccountCard />
     </div>
   );
 };

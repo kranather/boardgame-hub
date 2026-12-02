@@ -1,7 +1,7 @@
 import uuid
 from typing import List
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.repositories.postgresqldb.base import PostgresRepository
@@ -208,3 +208,64 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
             )
             if row is not None:
                 await session.delete(row)
+
+    async def erase_user(self, group_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID | None:
+        async with self._db() as session:
+            row = await _get_or_404(session, group_id, for_update=True)
+            user_id_str = str(user_id)
+
+            row.members = [m for m in row.members if m["user_id"] != user_id_str]
+            row.invitations = [
+                {**i, "used_by": None} if i.get("used_by") == user_id_str else i
+                for i in row.invitations
+                if i.get("created_by") != user_id_str
+            ]
+            flag_modified(row, "members")
+            flag_modified(row, "invitations")
+
+            if not row.members:
+                return None
+            admins = [m for m in row.members if m["role"] == PlayGroupMemberRole.ROLE_ADMIN.value]
+            if not admins:
+                # the longest-standing member takes over (joined_at is ISO text)
+                oldest = min(row.members, key=lambda m: m["joined_at"])
+                oldest["role"] = PlayGroupMemberRole.ROLE_ADMIN.value
+                admins = [oldest]
+            owner = uuid.UUID(admins[0]["user_id"])
+            if row.created_by == user_id:
+                row.created_by = owner
+            return owner
+
+    async def scrub_user_traces(self, user_id: uuid.UUID) -> List[uuid.UUID]:
+        user_id_str = str(user_id)
+        async with self._db() as session:
+            result = await session.execute(
+                select(PlayGroupTable.id).where(
+                    or_(
+                        PlayGroupTable.created_by == user_id,
+                        PlayGroupTable.invitations.contains([{"created_by": user_id_str}]),
+                        PlayGroupTable.invitations.contains([{"used_by": user_id_str}]),
+                    )
+                )
+            )
+            group_ids = list(result.scalars().all())
+
+        empty: List[uuid.UUID] = []
+        for group_id in group_ids:
+            async with self._db() as session:
+                row = await _get_or_404(session, group_id, for_update=True)
+                row.invitations = [
+                    {**i, "used_by": None} if i.get("used_by") == user_id_str else i
+                    for i in row.invitations
+                    if i.get("created_by") != user_id_str
+                ]
+                flag_modified(row, "invitations")
+                if not row.members:
+                    empty.append(group_id)
+                elif row.created_by == user_id:
+                    admins = [
+                        m for m in row.members
+                        if m["role"] == PlayGroupMemberRole.ROLE_ADMIN.value
+                    ]
+                    row.created_by = uuid.UUID((admins or row.members)[0]["user_id"])
+        return empty

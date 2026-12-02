@@ -37,6 +37,7 @@ Errori comuni: 401 token assente o non valido; 403 permesso mancante; 404 risors
 | POST | `/users/me/calendar-token` | utente | Genera/rigenera il token del feed ICS |
 | POST | `/users/me/google-calendar/delete-past-events` | utente | Cancella dal calendario Google dell'app gli eventi passati |
 | DELETE | `/users/me/google-calendar` | utente | Elimina il calendario Google dell'app |
+| DELETE | `/users/me` | utente | Cancella l'account e tutti i suoi dati (F6-06). Body `{confirm_nickname, delete_google_calendar?}`: il nickname deve essere quello dell'utente, altrimenti `400`. Vedi [AUTH.md](AUTH.md#cancellazione-dellaccount) |
 | GET | `/users/{user_id}` | utente che condivide un gruppo | Profilo pubblico (id, nickname, avatar, colore); 404 per estranei |
 
 ## Gruppi — `/playgroups`

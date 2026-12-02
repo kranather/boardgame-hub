@@ -21,6 +21,7 @@ Un gruppo di amici che gioca da tavolo deve potersi organizzare senza chat infin
 - Registrazione con email e password, con verifica dell'email e reinvio del link; login con email **o** nickname. Nickname ed email non distinguono maiuscole e minuscole.
 - Login con Google sul web (OAuth con PKCE) e nell'app Android (Google Sign-In nativo).
 - Profilo: avatar, colore, tema chiaro o scuro, impostazioni delle notifiche, username BoardGameGeek, gruppo preferito.
+- Cancellazione dell'account dalle impostazioni, con conferma scrivendo il nickname: elimina i dati dell'utente e sistema gruppi e sessioni che lascia.
 - Dettagli: [`AUTH.md`](AUTH.md).
 
 ### Gruppi

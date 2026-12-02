@@ -40,3 +40,8 @@ class UserLibrariesRepository(ABC):
         """Set the visibility of a game in the user's library.
         Returns False if the game is not in that library."""
         pass
+
+    @abstractmethod
+    async def delete(self, user_id: uuid.UUID) -> None:
+        """Delete the user's library (account deletion, F6-06)."""
+        pass

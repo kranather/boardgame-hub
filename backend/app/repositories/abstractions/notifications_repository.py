@@ -50,3 +50,10 @@ class NotificationsRepository(ABC):
     @abstractmethod
     async def create_new_notification(self, notification: NewNotificationDb) -> None:
         pass
+
+    @abstractmethod
+    async def delete_for_user(self, user_id: uuid.UUID) -> None:
+        """Delete the notifications received by `user_id` and those, received
+        by others, that were caused by them (group invites sent by them):
+        account deletion, F6-06."""
+        pass

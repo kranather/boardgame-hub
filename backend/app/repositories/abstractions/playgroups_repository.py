@@ -83,3 +83,21 @@ class PlaygroupRepository(ABC):
     @abstractmethod
     async def delete(self, group_id: uuid.UUID) -> None:
         pass
+
+    @abstractmethod
+    async def erase_user(self, group_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID | None:
+        """Remove every trace of `user_id` from the group (account deletion,
+        F6-06): membership, the invitations they created, their id as the one
+        who used an invitation. If no admin is left, the longest-standing
+        member becomes admin; `created_by` moves to an admin if it was them.
+        Returns the admin that took over what they owned, or None if the group
+        has no members left."""
+        pass
+
+    @abstractmethod
+    async def scrub_user_traces(self, user_id: uuid.UUID) -> List[uuid.UUID]:
+        """After `erase_user`, for every group, also those the user had left
+        earlier: drop the invitations they created, clear them as the user of
+        an invitation, move `created_by` to an admin. Returns the groups that
+        have no members at all (to be deleted by the caller). F6-06."""
+        pass

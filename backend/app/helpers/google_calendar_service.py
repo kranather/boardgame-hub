@@ -49,6 +49,7 @@ _logger = logging.getLogger(__name__)
 
 
 _TOKEN_URL = "https://oauth2.googleapis.com/token"
+_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 _CAL_BASE = "https://www.googleapis.com/calendar/v3"
 _DEFAULT_TIMEZONE = "UTC"
 _EVENT_DURATION = timedelta(hours=3)
@@ -345,6 +346,30 @@ async def delete_calendar(
 
     if resp is not None and resp.status_code == 401:
         await _invalidate_credentials(user, users_repo, oauth_tokens_repo)
+
+
+async def revoke_google_access(
+    user_id: uuid.UUID,
+    oauth_tokens_repo: OAuthTokenRepository,
+) -> None:
+    """Tell Google the app's access is no longer wanted (account deletion,
+    F6-06). Best effort: any failure is logged and the deletion goes on. The
+    stored token is deleted by the caller."""
+    stored = await oauth_tokens_repo.get(user_id, OAuthProvider.GOOGLE.value)
+    if stored is None:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(_REVOKE_URL, data={"token": stored.refresh_token})
+    except httpx.HTTPError as exc:
+        _logger.warning(
+            "Google token revoke failed: %(Error)s", {"Error": type(exc).__name__}
+        )
+        return
+    if resp.status_code != 200:
+        _logger.warning(
+            "Google token revoke answered HTTP %(StatusCode)d", {"StatusCode": resp.status_code}
+        )
 
 
 # ---------------------------------------------------------------------------

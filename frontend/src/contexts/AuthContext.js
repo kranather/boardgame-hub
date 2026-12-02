@@ -124,12 +124,21 @@ export const AuthProvider = ({ children }) => {
     await signOutGoogleNative();
   };
 
+  // DELETE /users/me (F6-06): the backend deletes everything and clears the
+  // cookie; here the local session goes too.
+  const deleteAccount = async (confirmNickname, deleteGoogleCalendar) => {
+    await api().delete('/users/me', {
+      data: { confirm_nickname: confirmNickname, delete_google_calendar: deleteGoogleCalendar },
+    });
+    await logout();
+  };
+
   const updateUser = (userData) => {
     setUser(userData);
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, resendVerification, logout, updateUser, api }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, resendVerification, deleteAccount, logout, updateUser, api }}>
       {children}
     </AuthContext.Provider>
   );

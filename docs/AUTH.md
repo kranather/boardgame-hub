@@ -76,6 +76,23 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 
 `AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Ogni pagina usa `api()`, un'istanza axios con il Bearer e `withCredentials: true`.
 
+## Cancellazione dell'account
+
+`DELETE /users/me` (F6-06), dalle Impostazioni → "Delete account". Il nickname va riscritto per confermare; con un calendario Google dell'app si può spuntare anche "elimina il calendario". Tutto avviene in una transazione (`app/services/account_deletion.py`): se qualcosa fallisce non si cancella niente. Prima, con il meglio possibile, si chiama Google: si revoca il token (`oauth2.googleapis.com/revoke`) e, se richiesto, si elimina il calendario; un errore di Google non ferma la cancellazione.
+
+| Cosa | Che fine fa |
+|---|---|
+| riga `users`, libreria, token Google, token di verifica email | cancellati |
+| notifiche ricevute, e inviti di gruppo inviati da lui nelle caselle degli altri | cancellate |
+| gruppo di cui è l'unico membro | cancellato con le sue sessioni |
+| gruppo con altri membri | esce; se era l'unico admin, il membro con `joined_at` più vecchio diventa admin; `created_by` del gruppo e delle sessioni passa a un admin |
+| inviti creati da lui, e il suo id come "usato da" | tolti dai gruppi, anche da quelli che aveva lasciato |
+| sessioni **aperte** (proposta, votazione, spareggio) create da lui | annullate, con notifica ai partecipanti |
+| sessioni chiuse o annullate | restano come storico, senza di lui |
+| sessioni aperte create da altri | lui è tolto dai partecipanti e dai voti; una sessione che aspettava solo lui viene rivalutata (può chiudersi) |
+
+Restano due cose, dette nell'informativa: il testo di notifiche già arrivate ad altri che contiene il suo nickname, e le ultime 5 copie del database fatte prima delle migrazioni ([PRODUCTION.md](PRODUCTION.md)). Nei log solo i conteggi, mai id, email o nickname. Non serve la password: basta la sessione e il nickname (anche gli account Google non ne hanno una).
+
 ## Rate limit
 
 Finestre scorrevoli in memoria del processo (`app/helpers/rate_limit.py`): con un solo worker non serve un archivio condiviso, e dopo un riavvio i contatori ripartono da zero. L'indirizzo è quello reale del client (`request.client.host`, vedi [PRODUCTION.md](PRODUCTION.md)). Oltre il limite la risposta è `429` con `Retry-After` (secondi) e un messaggio "Too many attempts. Please wait N minutes and try again.", che il frontend mostra in un toast.

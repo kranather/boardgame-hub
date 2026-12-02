@@ -44,3 +44,8 @@ class UserRepository(ABC):
     @abstractmethod
     async def set_calendar_token(self, user_id: uuid.UUID, token: str) -> None:
         pass
+
+    @abstractmethod
+    async def delete(self, user_id: uuid.UUID) -> None:
+        """Delete the user row (account deletion, F6-06)."""
+        pass

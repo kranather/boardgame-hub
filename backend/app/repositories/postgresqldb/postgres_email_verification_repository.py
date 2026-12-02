@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import delete as sa_delete, select
 
 from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.helper_service import normalize_email
@@ -46,3 +46,11 @@ class PostgresEmailVerificationRepository(PostgresRepository, EmailVerificationR
             row = await session.get(EmailVerificationTokenTable, token)
             if row:
                 await session.delete(row)
+
+    async def delete_by_email(self, email: str) -> None:
+        async with self._db() as session:
+            await session.execute(
+                sa_delete(EmailVerificationTokenTable).where(
+                    EmailVerificationTokenTable.email == normalize_email(email)
+                )
+            )
