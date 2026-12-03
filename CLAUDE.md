@@ -75,7 +75,7 @@ Dettagli: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATA_MODEL.md`]
 - Conventional Commits in inglese, imposti da `.githooks/commit-msg`. Il prefisso di branch `ci/` non funziona (esiste un branch `ci`): usa `build/`.
 - Ogni correzione di bug ha un test che fallisce sul codice vecchio (`git stash push -- app/` per verificarlo).
 - Se cambi un modello ORM serve una migrazione: `tests/test_schema_drift.py` esegue `alembic check`.
-- Testi dell'interfaccia: mai scritti nei componenti, ma in `frontend/src/i18n/locales/en.json` (lingua di riferimento) e `it.json`; i test girano sempre in inglese ([`docs/I18N.md`](docs/I18N.md)).
+- Testi dell'interfaccia: mai scritti nei componenti, ma in `frontend/src/i18n/locales/en.json` (lingua di riferimento) e `it.json`; i test girano sempre in inglese (`pnpm i18n:untranslated` elenca i testi rimasti nel codice) ([`docs/I18N.md`](docs/I18N.md)).
 - Documentazione in italiano; quando cambi un comportamento, aggiorna il documento di `docs/` che lo descrive.
 
 ## Dati sensibili

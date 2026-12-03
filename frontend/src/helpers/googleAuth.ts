@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { Capacitor } from '@capacitor/core';
 
 // The plugin is dynamically imported so it only loads on native platforms.
@@ -69,7 +70,7 @@ export const signInWithGoogleNative = async (): Promise<{ idToken: string; serve
   const result = await GoogleAuth.signIn();
   const idToken = result?.authentication?.idToken;
   if (!idToken) {
-    throw new Error('Google Sign-In did not return an id_token');
+    throw new Error(t('auth.googleNoToken'));
   }
   return {
     idToken,

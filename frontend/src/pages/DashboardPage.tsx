@@ -1,3 +1,5 @@
+import { t } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect, type ReactNode } from 'react';
 import type { AppNotification, GameSession, PlayGroup } from '../lib/types';
 import { Link } from 'react-router-dom';
@@ -6,10 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Calendar, Users, Dice6, Plus, ArrowRight, Clock, CheckCircle2, XCircle } from 'lucide-react';
-import { statusClass } from '../lib/sessionStatus';
+import { statusClass, statusLabel } from '../lib/sessionStatus';
 import { formatDate } from '@/i18n/dates';
 
 export const DashboardPage = () => {
+  useTranslation(); // draws again when the language changes
+  useTranslation(); // draws again when the language changes
   const { user, api } = useAuth();
   const [sessions, setSessions] = useState<GameSession[]>([]);
   const [groups, setGroups] = useState<PlayGroup[]>([]);
@@ -50,15 +54,15 @@ export const DashboardPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground">
-            Welcome back, {user?.display_name || user?.nickname}
+            {t('dashboard.welcome', { name: user?.display_name || user?.nickname })}
           </h1>
           <p className="text-muted-foreground mt-1">
-            Here's what's happening with your game nights
+            {t('dashboard.subtitle')}
           </p>
         </div>
         <Link to="/sessions/create">
           <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="create-session-btn">
-            <Plus className="h-4 w-4" /> New Session
+            <Plus className="h-4 w-4" /> {t('groupDetail.newSession')}
           </Button>
         </Link>
       </div>
@@ -67,21 +71,21 @@ export const DashboardPage = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <StatCard 
           icon={<Users className="h-5 w-5" />}
-          title="Play Groups"
+          title={t('groups.title')}
           value={groups.length}
-          description="Groups you're part of"
+          description={t('dashboard.statGroups')}
           linkTo="/groups"
         />
         <StatCard 
           icon={<Calendar className="h-5 w-5" />}
-          title="Active Sessions"
+          title={t('dashboard.activeSessions')}
           value={sessions.filter(s => s.status !== 'closed' && s.status !== 'cancelled').length}
-          description="Upcoming game nights"
+          description={t('dashboard.statSessions')}
           linkTo="/sessions"
         />
         <StatCard 
           icon={<Dice6 className="h-5 w-5" />}
-          title="Notifications"
+          title={t('notifications.title')}
           value={notifications.length}
           description="Unread messages"
           linkTo="/notifications"
@@ -95,12 +99,12 @@ export const DashboardPage = () => {
           <Card className="bg-card border-border card-hover">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-xl">Upcoming Sessions</CardTitle>
-                <CardDescription>Your next game nights</CardDescription>
+                <CardTitle className="text-xl">{t('dashboard.upcoming')}</CardTitle>
+                <CardDescription>{t('dashboard.upcomingHint')}</CardDescription>
               </div>
               <Link to="/sessions">
                 <Button variant="ghost" size="sm" className="gap-1">
-                  View All <ArrowRight className="h-4 w-4" />
+                  {t('dashboard.viewAll')} <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
             </CardHeader>
@@ -108,10 +112,10 @@ export const DashboardPage = () => {
               {sessions.length === 0 ? (
                 <div className="text-center py-8">
                   <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
-                  <p className="text-muted-foreground">No upcoming sessions</p>
+                  <p className="text-muted-foreground">{t('dashboard.noUpcoming')}</p>
                   <Link to="/sessions/create">
                     <Button className="mt-4 rounded-full" variant="outline" data-testid="empty-create-session-btn">
-                      Create Your First Session
+                      {t('dashboard.createFirst')}
                     </Button>
                   </Link>
                 </div>
@@ -132,8 +136,8 @@ export const DashboardPage = () => {
           <Card className="bg-card border-border card-hover">
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-lg">Your Groups</CardTitle>
-                <CardDescription>Play groups you belong to</CardDescription>
+                <CardTitle className="text-lg">{t('dashboard.yourGroups')}</CardTitle>
+                <CardDescription>{t('dashboard.yourGroupsHint')}</CardDescription>
               </div>
               <Link to="/groups">
                 <Button variant="ghost" size="sm">
@@ -145,10 +149,10 @@ export const DashboardPage = () => {
               {groups.length === 0 ? (
                 <div className="text-center py-6">
                   <Users className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm text-muted-foreground">No groups yet</p>
+                  <p className="text-sm text-muted-foreground">{t('dashboard.noGroups')}</p>
                   <Link to="/groups">
                     <Button className="mt-3 rounded-full" variant="outline" size="sm" data-testid="create-group-btn">
-                      Create Group
+                      {t('groups.create')}
                     </Button>
                   </Link>
                 </div>
@@ -166,7 +170,7 @@ export const DashboardPage = () => {
                         </div>
                         <div>
                           <p className="font-medium text-foreground">{group.name}</p>
-                          <p className="text-xs text-muted-foreground">{group.members.length} members</p>
+                          <p className="text-xs text-muted-foreground">{t('groups.memberCount', { count: group.members.length })}</p>
                         </div>
                       </div>
                     </Link>
@@ -179,22 +183,22 @@ export const DashboardPage = () => {
           {/* Quick Actions */}
           <Card className="bg-card border-border card-hover">
             <CardHeader>
-              <CardTitle className="text-lg">Quick Actions</CardTitle>
+              <CardTitle className="text-lg">{t('dashboard.quick')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <Link to="/sessions/create" className="block">
                 <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-new-session-btn">
-                  <Calendar className="h-4 w-4" /> New Game Session
+                  <Calendar className="h-4 w-4" /> {t('dashboard.quickSession')}
                 </Button>
               </Link>
               <Link to="/groups" className="block">
                 <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-new-group-btn">
-                  <Users className="h-4 w-4" /> Create Play Group
+                  <Users className="h-4 w-4" /> {t('dashboard.quickGroup')}
                 </Button>
               </Link>
               <Link to="/library" className="block">
                 <Button variant="outline" className="w-full justify-start gap-2" data-testid="quick-library-btn">
-                  <Dice6 className="h-4 w-4" /> Manage Library
+                  <Dice6 className="h-4 w-4" /> {t('dashboard.quickLibrary')}
                 </Button>
               </Link>
             </CardContent>
@@ -235,10 +239,10 @@ const SessionCard = ({ session, groups }: { session: GameSession; groups: PlayGr
       <div className="p-4 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors">
         <div className="flex items-start justify-between mb-2">
           <div>
-            <p className="font-medium text-foreground">{group?.name || 'Unknown Group'}</p>
+            <p className="font-medium text-foreground">{group?.name || t('dashboard.unknownGroup')}</p>
             <div className="flex items-center gap-2 mt-1">
               <Badge variant="outline" className={`${statusClass(session.status)} border`}>
-                {session.status}
+                {statusLabel(session.status)}
               </Badge>
               {session.final_date && (
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -252,12 +256,12 @@ const SessionCard = ({ session, groups }: { session: GameSession; groups: PlayGr
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           <span className="flex items-center gap-1">
             <CheckCircle2 className="h-4 w-4 text-green-500" />
-            {acceptedCount} accepted
+            {t('dashboard.accepted', { count: acceptedCount })}
           </span>
           {pendingCount > 0 && (
             <span className="flex items-center gap-1">
               <XCircle className="h-4 w-4 text-yellow-500" />
-              {pendingCount} pending
+              {t('dashboard.pending', { count: pendingCount })}
             </span>
           )}
         </div>

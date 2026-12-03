@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { t } from 'i18next';
 import axios, { type AxiosInstance } from 'axios';
 import { toast } from 'sonner';
 import { signOutGoogleNative } from '../helpers/googleAuth';
@@ -66,7 +67,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         queryClient.clear(); // nobody else must see the data of this session
         setToken(null);
         setUser(null);
-        toast.info('Your session has ended. Please sign in again.');
+        toast.info(t('auth.sessionEnded'));
       },
     });
   }

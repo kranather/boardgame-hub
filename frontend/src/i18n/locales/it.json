@@ -23,7 +23,18 @@
     "answerDeclined": "Rifiutato",
     "errorGone": "Questo invito non è più valido.",
     "errorAlreadyAnswered": "Hai già risposto a questo invito.",
-    "errorGeneric": "Non è stato possibile inviare la risposta. Riprova."
+    "errorGeneric": "Non è stato possibile inviare la risposta. Riprova.",
+    "historyHint": "Tutto lo storico delle tue notifiche, dalle più recenti.",
+    "historyNone": "Ancora nessuna notifica",
+    "historyNoneHint": "Quando riceverai inviti, aggiornamenti sulle sessioni o altre attività, compariranno qui.",
+    "types": {
+      "session_invite": "Invito a una sessione",
+      "session_cancelled": "Sessione annullata",
+      "session_tie_break": "Sessione in parità",
+      "session_closed": "Sessione fissata",
+      "group_invite": "Invito a un gruppo",
+      "group_invite_response": "Risposta a un invito di gruppo"
+    }
   },
   "language": {
     "label": "Lingua",
@@ -81,7 +92,10 @@
     "yourEmail": "Il tuo indirizzo email",
     "resendWait": "Reinvia l'email ({{seconds}}s)",
     "sending": "Invio...",
-    "resend": "Reinvia l'email di verifica"
+    "resend": "Reinvia l'email di verifica",
+    "sessionEnded": "La tua sessione è terminata. Accedi di nuovo.",
+    "googleNoToken": "L'accesso con Google non ha restituito un id_token",
+    "heroAlt": "Giochi da tavolo"
   },
   "settings": {
     "subtitle": "Gestisci le preferenze del tuo account",
@@ -578,5 +592,57 @@
       "added": "Gioco aggiunto!",
       "addFailed": "Non è stato possibile aggiungere il gioco"
     }
+  },
+  "errors": {
+    "invalidValue": "valore non valido",
+    "unreachable": "Il server non è raggiungibile. Controlla la connessione e riprova."
+  },
+  "dashboard": {
+    "welcome": "Bentornato, {{name}}",
+    "subtitle": "Ecco cosa succede nelle tue serate di gioco",
+    "activeSessions": "Sessioni attive",
+    "statGroups": "I gruppi di cui fai parte",
+    "statSessions": "Prossime serate di gioco",
+    "upcoming": "Prossime sessioni",
+    "upcomingHint": "Le tue prossime serate di gioco",
+    "viewAll": "Vedi tutte",
+    "noUpcoming": "Nessuna sessione in programma",
+    "createFirst": "Crea la tua prima sessione",
+    "yourGroups": "I tuoi gruppi",
+    "yourGroupsHint": "I gruppi di cui fai parte",
+    "noGroups": "Ancora nessun gruppo",
+    "unknownGroup": "Gruppo sconosciuto",
+    "quick": "Azioni rapide",
+    "quickSession": "Nuova sessione di gioco",
+    "quickGroup": "Crea un gruppo",
+    "quickLibrary": "Gestisci la libreria",
+    "accepted": "{{count}} accettati",
+    "pending": "{{count}} in attesa"
+  },
+  "googleCallback": {
+    "redirecting": "Reindirizzamento all'accesso...",
+    "back": "Torna all'accesso",
+    "signingIn": "Accesso con Google...",
+    "cancelled": "L'accesso con Google è stato annullato.",
+    "failed": "Accesso con Google non riuscito. Riprova."
+  },
+  "landing": {
+    "getStarted": "Inizia",
+    "heroLine1": "Organizza le tue",
+    "heroLine2": "serate di gioco",
+    "heroLine3": "senza fatica",
+    "heroText": "Crea gruppi, pianifica sessioni, vota date e giochi e gestisci la tua collezione di giochi da tavolo, tutto in un unico posto.",
+    "start": "Inizia a organizzare",
+    "heroAlt": "Collezione di giochi da tavolo",
+    "everything": "Tutto quello che ti serve",
+    "everythingText": "Dall'organizzazione dei gruppi alla gestione della collezione, c'è tutto.",
+    "featureGroups": "Crea e gestisci gruppi con i tuoi amici. Invita i membri con link condivisibili e organizza le serate di gioco insieme.",
+    "sessionPlanning": "Pianificazione delle sessioni",
+    "featureSessions": "Pianifica le sessioni con sondaggi su date e giochi. Tutti votano e vince l'opzione migliore.",
+    "gameLibrary": "Libreria dei giochi",
+    "featureLibrary": "Costruisci la tua collezione a mano o importala da BoardGameGeek. Filtra per giocatori, peso e durata.",
+    "ready": "Pronto a tirare i dadi?",
+    "readyText": "Unisciti a migliaia di appassionati di giochi da tavolo che organizzano serate migliori.",
+    "createFree": "Crea un account gratuito"
   }
 }

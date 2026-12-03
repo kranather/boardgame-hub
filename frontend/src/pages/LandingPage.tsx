@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
+import { t } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Users, Calendar, Dice6, ArrowRight } from 'lucide-react';
 import { AppFooter } from '../components/AppFooter';
 
 export const LandingPage = () => {
+  useTranslation(); // draws again when the language changes
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
       {/* Hero gradient background */}
@@ -22,12 +25,12 @@ export const LandingPage = () => {
             <div className="flex items-center gap-4">
               <Link to="/auth">
                 <Button variant="ghost" className="text-foreground hover:text-primary" data-testid="login-nav-btn">
-                  Login
+                  {t('auth.login')}
                 </Button>
               </Link>
               <Link to="/auth?mode=register">
                 <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover" data-testid="signup-nav-btn">
-                  Get Started
+                  {t('landing.getStarted')}
                 </Button>
               </Link>
             </div>
@@ -41,23 +44,22 @@ export const LandingPage = () => {
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-8 animate-fade-in">
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-foreground leading-tight">
-                Organize Your
-                <span className="text-primary block">Game Nights</span>
-                Effortlessly
+                {t('landing.heroLine1')}
+                <span className="text-primary block">{t('landing.heroLine2')}</span>
+                {t('landing.heroLine3')}
               </h1>
               <p className="text-lg text-muted-foreground max-w-xl">
-                Create play groups, schedule sessions, vote on dates and games, 
-                and manage your board game collection — all in one place.
+                {t('landing.heroText')}
               </p>
               <div className="flex flex-wrap gap-4">
                 <Link to="/auth?mode=register">
                   <Button size="lg" className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="hero-cta-btn">
-                    Start Organizing <ArrowRight className="h-5 w-5" />
+                    {t('landing.start')} <ArrowRight className="h-5 w-5" />
                   </Button>
                 </Link>
                 <Link to="/auth">
                   <Button size="lg" variant="outline" className="rounded-full border-border hover:bg-accent" data-testid="hero-login-btn">
-                    Sign In
+                    {t('auth.signIn')}
                   </Button>
                 </Link>
               </div>
@@ -67,7 +69,7 @@ export const LandingPage = () => {
               <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-border shadow-2xl">
                 <img 
                   src="https://images.unsplash.com/photo-1769288361254-abb4783a6070?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwxfHxib2FyZCUyMGdhbWUlMjBjb2xsZWN0aW9uJTIwc2hlbGYlMjBtb2Rlcm58ZW58MHx8fHwxNzY5MzQxMDEyfDA&ixlib=rb-4.1.0&q=85"
-                  alt="Board game collection"
+                  alt={t('landing.heroAlt')}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -81,30 +83,30 @@ export const LandingPage = () => {
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16 animate-fade-in">
             <h2 className="text-3xl sm:text-4xl font-bold text-foreground mb-4">
-              Everything You Need
+              {t('landing.everything')}
             </h2>
             <p className="text-muted-foreground max-w-2xl mx-auto">
-              From organizing groups to tracking your collection, we've got you covered.
+              {t('landing.everythingText')}
             </p>
           </div>
           
           <div className="grid md:grid-cols-3 gap-8 stagger-children">
             <FeatureCard 
               icon={<Users className="h-6 w-6" />}
-              title="Play Groups"
-              description="Create and manage groups with your friends. Invite members via shareable links and organize game nights together."
+              title={t('groups.title')}
+              description={t('landing.featureGroups')}
               image="https://images.pexels.com/photos/8111328/pexels-photo-8111328.jpeg"
             />
             <FeatureCard 
               icon={<Calendar className="h-6 w-6" />}
-              title="Session Planning"
-              description="Schedule game sessions with polls for dates and games. Everyone votes, and the best option wins."
+              title={t('landing.sessionPlanning')}
+              description={t('landing.featureSessions')}
               image="https://images.pexels.com/photos/8111324/pexels-photo-8111324.jpeg"
             />
             <FeatureCard 
               icon={<Dice6 className="h-6 w-6" />}
-              title="Game Library"
-              description="Build your collection manually or import from BoardGameGeek. Filter by players, weight, and time."
+              title={t('landing.gameLibrary')}
+              description={t('landing.featureLibrary')}
               image="https://images.unsplash.com/photo-1698226929469-89f978943470?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwyfHxib2FyZCUyMGdhbWUlMjBjb2xsZWN0aW9uJTIwc2hlbGYlMjBtb2Rlcm58ZW58MHx8fHwxNzY5MzQxMDEyfDA&ixlib=rb-4.1.0&q=85"
             />
           </div>
@@ -115,14 +117,14 @@ export const LandingPage = () => {
       <section className="relative z-10 py-24 px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto text-center animate-fade-in">
           <h2 className="text-3xl sm:text-4xl font-bold text-foreground mb-6">
-            Ready to Roll the Dice?
+            {t('landing.ready')}
           </h2>
           <p className="text-lg text-muted-foreground mb-8">
-            Join thousands of board game enthusiasts organizing better game nights.
+            {t('landing.readyText')}
           </p>
           <Link to="/auth?mode=register">
             <Button size="lg" className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="cta-signup-btn">
-              Create Free Account <ArrowRight className="h-5 w-5" />
+              {t('landing.createFree')} <ArrowRight className="h-5 w-5" />
             </Button>
           </Link>
         </div>

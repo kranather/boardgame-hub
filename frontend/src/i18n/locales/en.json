@@ -23,7 +23,18 @@
     "answerDeclined": "Declined",
     "errorGone": "This invitation is no longer valid.",
     "errorAlreadyAnswered": "You have already answered this invitation.",
-    "errorGeneric": "Could not send your answer. Please try again."
+    "errorGeneric": "Could not send your answer. Please try again.",
+    "historyHint": "Your full notification history, newest first.",
+    "historyNone": "No notifications yet",
+    "historyNoneHint": "When you receive invites, session updates, or other activity, they'll appear here.",
+    "types": {
+      "session_invite": "Session invite",
+      "session_cancelled": "Session cancelled",
+      "session_tie_break": "Session tie-break",
+      "session_closed": "Session scheduled",
+      "group_invite": "Group invite",
+      "group_invite_response": "Group invite response"
+    }
   },
   "language": {
     "label": "Language",
@@ -81,7 +92,10 @@
     "yourEmail": "Your email address",
     "resendWait": "Resend email ({{seconds}}s)",
     "sending": "Sending...",
-    "resend": "Resend verification email"
+    "resend": "Resend verification email",
+    "sessionEnded": "Your session has ended. Please sign in again.",
+    "googleNoToken": "Google Sign-In did not return an id_token",
+    "heroAlt": "Board games"
   },
   "settings": {
     "subtitle": "Manage your account preferences",
@@ -578,5 +592,57 @@
       "added": "Game added!",
       "addFailed": "Failed to add game"
     }
+  },
+  "errors": {
+    "invalidValue": "invalid value",
+    "unreachable": "The server cannot be reached. Check your connection and try again."
+  },
+  "dashboard": {
+    "welcome": "Welcome back, {{name}}",
+    "subtitle": "Here's what's happening with your game nights",
+    "activeSessions": "Active Sessions",
+    "statGroups": "Groups you're part of",
+    "statSessions": "Upcoming game nights",
+    "upcoming": "Upcoming Sessions",
+    "upcomingHint": "Your next game nights",
+    "viewAll": "View All",
+    "noUpcoming": "No upcoming sessions",
+    "createFirst": "Create Your First Session",
+    "yourGroups": "Your Groups",
+    "yourGroupsHint": "Play groups you belong to",
+    "noGroups": "No groups yet",
+    "unknownGroup": "Unknown Group",
+    "quick": "Quick Actions",
+    "quickSession": "New Game Session",
+    "quickGroup": "Create Play Group",
+    "quickLibrary": "Manage Library",
+    "accepted": "{{count}} accepted",
+    "pending": "{{count}} pending"
+  },
+  "googleCallback": {
+    "redirecting": "Redirecting to login...",
+    "back": "Back to login",
+    "signingIn": "Signing in with Google...",
+    "cancelled": "Google sign-in was cancelled.",
+    "failed": "Google sign-in failed. Please try again."
+  },
+  "landing": {
+    "getStarted": "Get Started",
+    "heroLine1": "Organize Your",
+    "heroLine2": "Game Nights",
+    "heroLine3": "Effortlessly",
+    "heroText": "Create play groups, schedule sessions, vote on dates and games, and manage your board game collection — all in one place.",
+    "start": "Start Organizing",
+    "heroAlt": "Board game collection",
+    "everything": "Everything You Need",
+    "everythingText": "From organizing groups to tracking your collection, we've got you covered.",
+    "featureGroups": "Create and manage groups with your friends. Invite members via shareable links and organize game nights together.",
+    "sessionPlanning": "Session Planning",
+    "featureSessions": "Schedule game sessions with polls for dates and games. Everyone votes, and the best option wins.",
+    "gameLibrary": "Game Library",
+    "featureLibrary": "Build your collection manually or import from BoardGameGeek. Filter by players, weight, and time.",
+    "ready": "Ready to Roll the Dice?",
+    "readyText": "Join thousands of board game enthusiasts organizing better game nights.",
+    "createFree": "Create Free Account"
   }
 }

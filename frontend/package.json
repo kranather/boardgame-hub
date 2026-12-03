@@ -49,7 +49,8 @@
     "android:dev": "pnpm android:sync && cd android && ./gradlew assembleDebug",
     "android:release": "pnpm android:sync && cd android && ./gradlew assembleRelease",
     "android:local": "bash ./scripts/build-apk-local.sh",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "i18n:untranslated": "node scripts/untranslated.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

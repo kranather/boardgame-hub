@@ -1,3 +1,5 @@
+import { t } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow } from 'date-fns';
@@ -17,13 +19,17 @@ import {
 import type { AppNotification } from '../lib/types';
 import { formatDate } from '@/i18n/dates';
 
-const TYPE_LABELS: Record<string, string> = {
-  session_invite: 'Session invite',
-  session_cancelled: 'Session cancelled',
-  session_tie_break: 'Session tie-break',
-  session_closed: 'Session scheduled',
-  group_invite: 'Group invite',
-  group_invite_response: 'Group invite response',
+// the label of a type of notification; an unknown type shows as it came
+const typeLabel = (type: string): string => {
+  switch (type) {
+    case 'session_invite': return t('notifications.types.session_invite');
+    case 'session_cancelled': return t('notifications.types.session_cancelled');
+    case 'session_tie_break': return t('notifications.types.session_tie_break');
+    case 'session_closed': return t('notifications.types.session_closed');
+    case 'group_invite': return t('notifications.types.group_invite');
+    case 'group_invite_response': return t('notifications.types.group_invite_response');
+    default: return type;
+  }
 };
 
 const targetPath = notificationTargetPath;
@@ -32,6 +38,8 @@ const targetPath = notificationTargetPath;
 type HistoryNotification = AppNotification & { created_at: string; notification_type: string };
 
 export const NotificationsHistoryPage = () => {
+  useTranslation(); // draws again when the language changes
+  useTranslation(); // draws again when the language changes
   const { api } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -49,7 +57,7 @@ export const NotificationsHistoryPage = () => {
         notification_id: notif.id,
         accepted,
       });
-      toast.success(accepted ? 'Invitation accepted' : 'Invitation declined');
+      toast.success(accepted ? t('notifications.invitationAccepted') : t('notifications.invitationDeclined'));
     } catch (error) {
       toast.error(inviteResponseErrorMessage(error));
     }
@@ -84,17 +92,17 @@ export const NotificationsHistoryPage = () => {
   return (
     <div className="space-y-6 animate-fade-in" data-testid="notifications-history-page">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Notifications</h1>
-        <p className="text-muted-foreground mt-1">Your full notification history, newest first.</p>
+        <h1 className="text-3xl font-bold text-foreground">{t('notifications.title')}</h1>
+        <p className="text-muted-foreground mt-1">{t('notifications.historyHint')}</p>
       </div>
 
       {notifications.length === 0 ? (
         <Card className="bg-card border-border">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Bell className="h-16 w-16 text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold text-foreground mb-2">No notifications yet</h3>
+            <h3 className="text-xl font-semibold text-foreground mb-2">{t('notifications.historyNone')}</h3>
             <p className="text-muted-foreground text-center max-w-md">
-              When you receive invites, session updates, or other activity, they'll appear here.
+              {t('notifications.historyNoneHint')}
             </p>
           </CardContent>
         </Card>
@@ -125,7 +133,7 @@ export const NotificationsHistoryPage = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Badge variant="outline" className="text-xs">
-                          {TYPE_LABELS[notif.notification_type] || notif.notification_type}
+                          {typeLabel(notif.notification_type)}
                         </Badge>
                         {inviteAnswerLabel(notif) && (
                           <Badge className="text-xs" data-testid={`invite-answer-${notif.id}`}>
@@ -147,7 +155,7 @@ export const NotificationsHistoryPage = () => {
                             onClick={() => respondToInvite(notif, true)}
                             data-testid={`accept-invite-${notif.id}`}
                           >
-                            Accept
+                            {t('notifications.accept')}
                           </Button>
                           <Button
                             size="sm"
@@ -156,7 +164,7 @@ export const NotificationsHistoryPage = () => {
                             onClick={() => respondToInvite(notif, false)}
                             data-testid={`decline-invite-${notif.id}`}
                           >
-                            Decline
+                            {t('notifications.decline')}
                           </Button>
                         </div>
                       )}
