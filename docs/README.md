@@ -19,6 +19,7 @@ Indice dei documenti attuali, scritti dal codice durante la fase F3 di [`plans/I
 | [`ANDROID.md`](ANDROID.md) | Capacitor, Google Sign-In nativo, App Link, firma, build in CI e in locale | aggiornato (D4) |
 | [`RELEASE.md`](RELEASE.md) | Calcolo della versione, tag, release GitHub con APK | aggiornato (D4) |
 | [`LOCAL_SETUP.md`](LOCAL_SETUP.md) | Avvio di backend, database e frontend in locale; test; problemi comuni | aggiornato (D1) |
+| [`I18N.md`](I18N.md) | Lingue dell'interfaccia: inglese di riferimento, italiano secondario, test sempre in inglese | nuovo (F6-04) |
 | [`ENVIRONMENT_VARIABLES.md`](ENVIRONMENT_VARIABLES.md) | Tutte le variabili d'ambiente di backend, frontend e test | aggiornato (D1) |
 | [`plans/IMPROVEMENT_PLAN.md`](plans/IMPROVEMENT_PLAN.md) | Piano di miglioramento, protocollo di lavoro, registro avanzamento | aggiornato |
 | [`BGG_API_SETUP.md`](BGG_API_SETUP.md) | Token e configurazione della BoardGameGeek XML API | valido |

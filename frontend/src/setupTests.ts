@@ -18,3 +18,12 @@ if (!Element.prototype.hasPointerCapture) {
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.releasePointerCapture = () => {};
 }
+
+// The tests run in English, whatever the language of the machine: English is
+// the reference language of the app (F6-04). A test that changes the language
+// starts the next one in English again.
+import i18n from '@/i18n';
+
+beforeEach(async () => {
+  await i18n.changeLanguage('en');
+});

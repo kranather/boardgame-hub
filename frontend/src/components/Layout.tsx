@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
@@ -35,6 +36,7 @@ const EnvChip = () => {
 };
 
 export const Layout = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation();
   const { user, api, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -65,7 +67,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
         notification_id: notifId,
         accepted,
       });
-      toast.success(accepted ? 'Invitation accepted' : 'Invitation declined');
+      toast.success(accepted ? t('notifications.invitationAccepted') : t('notifications.invitationDeclined'));
     } catch (error) {
       toast.error(inviteResponseErrorMessage(error));
     }
@@ -98,10 +100,10 @@ export const Layout = ({ children }: { children: ReactNode }) => {
   };
 
   const navItems = [
-    { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/groups', label: 'Groups', icon: Users },
-    { path: '/sessions', label: 'Sessions', icon: Calendar },
-    { path: '/library', label: 'Library', icon: BookOpen },
+    { path: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
+    { path: '/groups', label: t('nav.groups'), icon: Users },
+    { path: '/sessions', label: t('nav.sessions'), icon: Calendar },
+    { path: '/library', label: t('nav.library'), icon: BookOpen },
   ];
 
   return (
@@ -122,8 +124,8 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-72 p-0">
-                <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-                <SheetDescription className="sr-only">Pages of the app and your account</SheetDescription>
+                <SheetTitle className="sr-only">{t('nav.menuTitle')}</SheetTitle>
+                <SheetDescription className="sr-only">{t('nav.menuDescription')}</SheetDescription>
                 <div className="flex items-center gap-2 p-5 border-b border-border">
                   <Dice6 className="h-8 w-8 text-primary" />
                   <span className="text-xl font-bold text-foreground">BoardGame Hub</span>
@@ -153,7 +155,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                   })}
                   <Link to="/settings" onClick={() => setMobileMenuOpen(false)}>
                     <Button variant="ghost" className="w-full justify-start gap-3 h-14 text-base">
-                      <Settings className="h-6 w-6" /> Settings
+                      <Settings className="h-6 w-6" /> {t('nav.settings')}
                     </Button>
                   </Link>
                 </nav>
@@ -206,10 +208,10 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-[22rem] sm:w-96">
                   <div className="flex items-center justify-between px-3 py-2">
-                    <p className="font-semibold">Notifications</p>
+                    <p className="font-semibold">{t('notifications.title')}</p>
                     {visible.some((n) => !n.read) && (
                       <Button variant="ghost" size="sm" onClick={handleMarkAllRead}>
-                        Mark all read
+                        {t('notifications.markAllRead')}
                       </Button>
                     )}
                   </div>
@@ -220,7 +222,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                   >
                     {visible.length === 0 ? (
                       <p className="text-sm text-muted-foreground text-center py-4">
-                        No new notifications
+                        {t('notifications.none')}
                       </p>
                     ) : (
                       visible.slice(0, 10).map((notif) => {
@@ -235,7 +237,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                                   className="flex-1 h-7 text-xs"
                                   onClick={() => handleInviteResponse(notif.id, notif.data?.group_id as string, true)}
                                 >
-                                  Accept
+                                  {t('notifications.accept')}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -243,7 +245,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                                   className="flex-1 h-7 text-xs"
                                   onClick={() => handleInviteResponse(notif.id, notif.data?.group_id as string, false)}
                                 >
-                                  Decline
+                                  {t('notifications.decline')}
                                 </Button>
                               </div>
                             </DropdownMenuItem>
@@ -265,7 +267,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                   </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild className="cursor-pointer justify-center text-sm text-primary focus:text-primary">
-                    <Link to="/notifications" data-testid="view-all-notifications">View all notifications</Link>
+                    <Link to="/notifications" data-testid="view-all-notifications">{t('notifications.viewAll')}</Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -303,11 +305,11 @@ export const Layout = ({ children }: { children: ReactNode }) => {
                   </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => navigate('/settings')}>
-                    <Settings className="h-4 w-4 mr-2" /> Settings
+                    <Settings className="h-4 w-4 mr-2" /> {t('nav.settings')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout} className="text-destructive">
-                    <LogOut className="h-4 w-4 mr-2" /> Logout
+                    <LogOut className="h-4 w-4 mr-2" /> {t('nav.logout')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -339,7 +341,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
           <EnvChip />
           <p className="text-xs text-muted-foreground">
             © 2025 BoardGame Hub. All rights reserved. ·{' '}
-            <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">Privacy</a>
+            <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">{t('nav.privacy')}</a>
           </p>
         </div>
       </footer>

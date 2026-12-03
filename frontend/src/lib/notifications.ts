@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import type { AppNotification, HttpError } from './types';
 
 // Shared notification helpers for the header dropdown (Layout.js) and the
@@ -27,8 +28,8 @@ export const dropdownNotifications = (notifications: AppNotification[]) =>
 // Label for an answered group invite; null for anything else.
 export const inviteAnswerLabel = (notif: AppNotification | null | undefined) => {
   if (notif?.notification_type !== 'group_invite') return null;
-  if (notif.data?.invite_response === 'accepted') return 'Accepted';
-  if (notif.data?.invite_response === 'declined') return 'Declined';
+  if (notif.data?.invite_response === 'accepted') return i18n.t('notifications.answerAccepted');
+  if (notif.data?.invite_response === 'declined') return i18n.t('notifications.answerDeclined');
   return null;
 };
 
@@ -37,7 +38,7 @@ export const inviteAnswerLabel = (notif: AppNotification | null | undefined) => 
 // already answered (for example from another device).
 export const inviteResponseErrorMessage = (error: unknown) => {
   const status = (error as HttpError | null | undefined)?.response?.status;
-  if (status === 404) return 'This invitation is no longer valid.';
-  if (status === 409) return 'You have already answered this invitation.';
-  return 'Could not send your answer. Please try again.';
+  if (status === 404) return i18n.t('notifications.errorGone');
+  if (status === 409) return i18n.t('notifications.errorAlreadyAnswered');
+  return i18n.t('notifications.errorGeneric');
 };
