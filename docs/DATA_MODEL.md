@@ -31,7 +31,9 @@ erDiagram
     playgroups ||--o{ gamesessions : "FK play_group_id, ON DELETE CASCADE"
     users ||--o{ gamesessions : "FK created_by"
     boardgames ||--o{ gamesessions : "FK fixed_ / final_boardgame_id"
-    users }o--o{ playgroups : "playgroups.members[] (JSONB)"
+    playgroups ||--o{ playgroup_members : "FK playgroup_id, ON DELETE CASCADE"
+    users ||--o{ playgroup_members : "FK user_id, ON DELETE CASCADE"
+    playgroups ||--o{ playgroup_invitations : "FK playgroup_id, ON DELETE CASCADE"
     users }o--o{ gamesessions : "gamesessions.participants[] (JSONB)"
     boardgames }o--o{ user_libraries : "user_libraries.games[] (JSONB)"
     users ||--o| email_verification_tokens : "email"
@@ -49,8 +51,18 @@ erDiagram
         uuid id PK
         text name
         uuid created_by
-        jsonb members
-        jsonb invitations
+    }
+    playgroup_members {
+        uuid playgroup_id PK
+        uuid user_id PK
+        text role "admin | member"
+        text preferred_color
+    }
+    playgroup_invitations {
+        uuid id PK
+        uuid playgroup_id
+        text code
+        bool used
     }
     gamesessions {
         uuid id PK
@@ -123,8 +135,32 @@ erDiagram
 | `name` | text | no | 1-60 caratteri, senza caratteri di controllo (validato dall'API) |
 | `created_by` | uuid | no | Utente creatore (FK → `users.id`) |
 | `created_at` | timestamptz | no | |
-| `members` | jsonb array | no | Membri **attuali**; vedi sotto |
-| `invitations` | jsonb array | no | Codici d'invito; vedi sotto |
+
+Membri e inviti sono tabelle (F6-01a), vedi sotto.
+
+### `playgroup_members`
+
+Solo i membri **attuali**: chi esce o viene rimosso sparisce (e viene ritirato dalle sessioni aperte, F1-19).
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `playgroup_id` | uuid | no | PK, FK → `playgroups.id` ON DELETE CASCADE |
+| `user_id` | uuid | no | PK, FK → `users.id` ON DELETE CASCADE (indice `ix_playgroup_members_user_id`: i gruppi di un utente) |
+| `role` | text | no | `admin` o `member` (`CHECK`) |
+| `joined_at` | timestamptz | no | Il più anziano è il primo; il più anziano diventa admin se esce l'ultimo (F6-06) |
+| `preferred_color` | text | sì | Colore scelto per questo gruppo |
+
+### `playgroup_invitations`
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `id` | uuid | no | PK |
+| `playgroup_id` | uuid | no | FK → `playgroups.id` ON DELETE CASCADE |
+| `code` | text | no | Indice parziale `ix_playgroup_invitations_code_unused` sui codici non usati |
+| `created_by` | uuid | no | FK → `users.id` ON DELETE CASCADE |
+| `created_at` | timestamptz | no | |
+| `used` | boolean | no | |
+| `used_by` | uuid | sì | FK → `users.id` ON DELETE SET NULL |
 
 ### `gamesessions`
 
@@ -203,19 +239,6 @@ Revisione corrente dello schema (`SELECT version_num FROM alembic_version;`).
 
 Dal 2026-04-15 ogni colonna JSONB ha un vincolo `CHECK` sul tipo (`<tabella>_<colonna>_jsonb_type_chk`: array o oggetto, oppure `null` dove la colonna è nullable), creato `NOT VALID`: vale per le scritture nuove, le righe preesistenti non sono state rivalidate. Il contenuto interno non è vincolato dal DB, solo dai modelli Pydantic. Gli UUID dentro il JSON sono stringhe, le date stringhe ISO 8601.
 
-### `playgroups.members[]`
-
-```json
-{"user_id": "uuid", "role": "admin | member", "joined_at": "2026-11-23T10:00:00+00:00", "preferred_color": "#3b82f6 | null"}
-```
-Contiene solo i membri attuali: chi esce o viene rimosso sparisce dall'array (e viene ritirato dalle sessioni aperte, F1-19).
-
-### `playgroups.invitations[]`
-
-```json
-{"id": "uuid", "code": "A1B2C3D4", "created_by": "uuid", "created_at": "...", "used": false, "used_by": "uuid | null"}
-```
-
 ### `gamesessions.participants[]`
 
 ```json
@@ -264,5 +287,5 @@ Chiavi = numero di giocatori (stringa), valori = `Best`, `Recommended`, `Not Rec
 ## Note pratiche
 
 - **Enum nel DB vs nel JSON**: le colonne enum PostgreSQL salvano il **nome** in maiuscolo (`status = 'VOTING'`, `notification_type = 'GROUP_INVITE'`), mentre dentro il JSONB e nell'API si usano i valori minuscoli (`"status": "accepted"`, `"status": "voting"`). Nelle query a mano: `WHERE status = 'VOTING' AND p->>'status' = 'accepted'`.
-- **Query su JSONB**: gli elenchi per utente usano il contenimento, es. `participants @> '[{"user_id": "<uuid>"}]'`; tre indici GIN (`jsonb_path_ops`, F4-15) li rendono veloci: `ix_playgroups_members_gin`, `ix_playgroups_invitations_gin`, `ix_gamesessions_participants_gin`. Una ricerca con `->>` o con `jsonb_array_elements` **non** li usa: va scritta con `@>`.
+- **Query su JSONB**: gli elenchi per utente usano il contenimento, es. `participants @> '[{"user_id": "<uuid>"}]'`; un indice GIN (`jsonb_path_ops`, F4-15) lo rende veloce: `ix_gamesessions_participants_gin` (quelli di membri e inviti dei gruppi sono andati con le loro colonne, F6-01a). Una ricerca con `->>` o con `jsonb_array_elements` **non** li usa: va scritta con `@>`.
 - **Indici sulle query frequenti** (F4-16): `ix_gamesessions_play_group_id` (le sessioni di un gruppo, e la cascata della foreign key), `ix_gamesessions_status_deadline` (lo scheduler delle scadenze), `ix_notifications_user_id_created_at` (le notifiche di un utente, dalla più recente; sostituisce `ix_notifications_user_id`, di cui `user_id` è la prima colonna).

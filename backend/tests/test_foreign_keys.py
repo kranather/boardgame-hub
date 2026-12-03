@@ -43,11 +43,17 @@ async def _insert_user(conn) -> str:
 
 async def _insert_group(conn, created_by: str) -> str:
     group_id = str(uuid.uuid4())
+    # before F6-01a the members and invitations were two JSONB columns
+    has_lists = (await conn.execute(text(
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_name = 'playgroups' AND column_name = 'members'"
+    ))).scalar()
+    columns, values = ("id, name, created_by, created_at", ":id, 'g', :by, :now")
+    if has_lists:
+        columns += ", members, invitations"
+        values += ", '[]'::jsonb, '[]'::jsonb"
     await conn.execute(
-        text(
-            "INSERT INTO playgroups (id, name, created_by, created_at, members, invitations) "
-            "VALUES (:id, 'g', :by, :now, '[]'::jsonb, '[]'::jsonb)"
-        ),
+        text(f"INSERT INTO playgroups ({columns}) VALUES ({values})"),
         {"id": group_id, "by": created_by, "now": datetime.now(timezone.utc)},
     )
     return group_id

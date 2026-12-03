@@ -18,7 +18,7 @@ from app.orm_models.user import UserTable            # noqa: F401
 from app.orm_models.email_verification_token import EmailVerificationTokenTable  # noqa: F401
 from app.orm_models.game_session import GameSessionTable                         # noqa: F401
 from app.orm_models.notification import NotificationTable                        # noqa: F401
-from app.orm_models.playgroup import PlayGroupTable                              # noqa: F401
+from app.orm_models.playgroup import PlayGroupTable, PlayGroupMemberTable, PlayGroupInvitationTable  # noqa: F401
 from app.orm_models.user_library import UserLibraryTable                        # noqa: F401
 from app.orm_models.oauth_token import OAuthTokenTable                           # noqa: F401
 from app.orm_models.import_job import ImportJobTable                             # noqa: F401
