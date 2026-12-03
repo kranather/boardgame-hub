@@ -54,6 +54,7 @@ class UserDb(BaseModel):
     google_calendar_integration_enabled: bool = False
     is_email_verified: bool
     created_at: datetime
+    token_version: int = 0
     oauth_accounts: list[OAuthAccountSchemaDb] = []
     notification_settings: NotificationSettingsSchemaDb| None= None
     

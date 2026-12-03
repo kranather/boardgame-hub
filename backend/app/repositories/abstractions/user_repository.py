@@ -56,3 +56,8 @@ class UserRepository(ABC):
         """The users with these ids, in one query, keyed by id. Ids that do not
         exist are missing from the result (F4-08)."""
         pass
+
+    @abstractmethod
+    async def increment_token_version(self, user_id: uuid.UUID) -> None:
+        """Invalidate every token of the user issued so far (F5-10)."""
+        pass

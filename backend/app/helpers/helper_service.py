@@ -4,7 +4,7 @@ import uuid
 import bcrypt
 import jwt
 
-from ..config import JWT_EXPIRATION_HOURS, JWT_SECRET, JWT_ALGORITHM
+from ..config import JWT_ALGORITHM, JWT_SECRET, SESSION_DAYS
 
 
 def generate_uuid() -> uuid.UUID:
@@ -58,12 +58,15 @@ def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(password.encode(), hashed.encode())
 
 
-def create_token(user_id: uuid.UUID, email: str) -> str:
+def create_token(user_id: uuid.UUID, email: str, token_version: int) -> str:
+    """The application token. `ver` is the user's token_version: raising it
+    ("sign out of all devices") invalidates every token issued before (F5-10)."""
     user_id_str = str(user_id)
     payload = {
         "sub": user_id_str,
         "email": email,
-        "exp": datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS),
+        "ver": token_version,
+        "exp": datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS),
         "iat": datetime.now(timezone.utc),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)

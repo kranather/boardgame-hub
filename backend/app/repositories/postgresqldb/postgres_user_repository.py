@@ -1,7 +1,7 @@
 from typing import Iterable
 import uuid
 
-from sqlalchemy import delete as sa_delete, func, select
+from sqlalchemy import delete as sa_delete, func, select, update as sa_update
 
 from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.helper_service import normalize_email
@@ -97,6 +97,14 @@ class PostgresUserRepository(PostgresRepository, UserRepository):
 
             for field, value in data.items():
                 setattr(row, field, value)
+
+    async def increment_token_version(self, user_id: uuid.UUID) -> None:
+        async with self._db() as session:
+            await session.execute(
+                sa_update(UserTable)
+                .where(UserTable.id == user_id)
+                .values(token_version=UserTable.token_version + 1)
+            )
 
     async def upsert_oauth_account(self, user_id: uuid.UUID, account: OAuthAccountSchemaDb) -> None:
         async with self._db() as session:

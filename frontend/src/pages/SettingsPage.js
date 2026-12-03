@@ -20,6 +20,7 @@ import {
 } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { DeleteAccountCard } from '../components/DeleteAccountCard';
+import { SignOutEverywhereCard } from '../components/SignOutEverywhereCard';
 import {
   Bell,
   CalendarDays,
@@ -595,6 +596,8 @@ export const SettingsPage = () => {
           {saving ? 'Saving...' : 'Save Changes'}
         </Button>
       </div>
+
+      <SignOutEverywhereCard />
 
       <DeleteAccountCard />
     </div>

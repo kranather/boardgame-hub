@@ -25,6 +25,8 @@ Errori comuni: 401 token assente o non valido; 403 permesso mancante; 404 risors
 | POST | `/auth/login` | pubblico | `identifier` = email o nickname → `{access_token, user}` |
 | GET | `/auth/me` | utente | Profilo dell'utente corrente |
 | POST | `/auth/logout` | pubblico | Cancella il cookie `auth_token` |
+| POST | `/auth/refresh` | utente | Nuovo token valido `SESSION_DAYS` da adesso; con il cookie, anche un cookie nuovo (F5-10). L'app lo chiama a ogni avvio |
+| POST | `/auth/logout-all` | utente | Esce da tutti i dispositivi: invalida ogni token emesso finora, questo compreso (F5-10) |
 | GET | `/auth/google/login` | pubblico | Avvio OAuth web (redirect a Google) |
 | GET | `/auth/google/callback` | pubblico | Ritorno da Google; imposta il cookie e reindirizza al frontend |
 | POST | `/auth/google/mobile` | pubblico | Login Android con `id_token` (+ `server_auth_code`) → JWT |

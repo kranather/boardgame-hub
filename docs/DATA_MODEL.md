@@ -1,6 +1,6 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `7c8d9e0f1a2b`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `8d9e0f1a2b3c`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
 Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
 
@@ -106,6 +106,7 @@ erDiagram
 | `is_email_verified` | boolean | no | |
 | `created_at` | timestamptz | no | |
 | `preferred_color` | text | sì | Colore globale (ogni gruppo può averne uno proprio, vedi `members`) |
+| `token_version` | integer | no | default 0. Ogni token porta la versione con cui è stato emesso; "esci da tutti i dispositivi" la alza e i token più vecchi smettono di valere (F5-10) |
 | `preferred_group_id` | uuid | sì | Gruppo preferito: FK → `playgroups.id`, `ON DELETE SET NULL` (un gruppo cancellato smette di essere preferito da solo). `PATCH /users/me` lo accetta solo se il gruppo esiste (404) e l'utente ne è membro (403) |
 | `oauth_accounts` | jsonb array | no | vedi sotto |
 | `notification_settings` | jsonb object | sì | `{"email_enabled": bool, "in_app_enabled": bool}` |

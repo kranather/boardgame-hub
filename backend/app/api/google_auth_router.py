@@ -27,19 +27,16 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import jwt as pyjwt
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
 from app.config import (
     APP_URL,
-    COOKIE_DOMAIN,
-    ENVIRONMENT,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
     GOOGLE_REDIRECT_URI,
     GOOGLE_SCOPES,
     JWT_ALGORITHM,
-    JWT_EXPIRATION_HOURS,
     JWT_SECRET,
     SCOPE_CALENDAR_APP_CREATED,
 )
@@ -51,7 +48,7 @@ from app.dependencies import (
 from app.helpers.google_oauth_verifier import verify_google_id_token
 from app.helpers.google_user import create_google_user
 from app.helpers.helper_service import create_token
-from app.helpers.helper_user_service import AUTH_COOKIE_NAME, get_current_user
+from app.helpers.helper_user_service import get_current_user, set_auth_cookie
 from app.models.auth import GoogleMobileLoginRequest, TokenResponse
 from app.models.user import UserResponse
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
@@ -117,30 +114,6 @@ def _verify_flow_state(state_jwt: str, expected_purpose: str) -> dict:
 # Auth cookie helpers
 # ---------------------------------------------------------------------------
 
-def _set_auth_cookie(response: Response, token: str) -> None:
-    # Development: frontend on http://localhost:3000, API on http://localhost:8000.
-    # Same-site (both localhost), plain HTTP → SameSite=Lax, no Secure, no Domain
-    # attribute (browser scopes the cookie to the API host). COOKIE_DOMAIN from the
-    # environment is ignored here on purpose: a stray value would break localhost.
-    #
-    # Testing/Production: frontend and API live on subdomains of the same parent
-    # zone (e.g. boardgamehub.kranather.eu / api.kranather.eu). Scope the cookie
-    # to the parent domain via COOKIE_DOMAIN, require Secure + SameSite=None so
-    # Safari ITP and Chrome cross-site defaults accept it. CSRF is still blocked
-    # at the CORS layer (allow_credentials + explicit origin allowlist).
-    is_development = ENVIRONMENT == "development"
-    response.set_cookie(
-        key=AUTH_COOKIE_NAME,
-        value=token,
-        max_age=JWT_EXPIRATION_HOURS * 3600,
-        httponly=True,
-        secure=not is_development,
-        samesite="lax" if is_development else "none",
-        path="/",
-        domain=None if is_development else COOKIE_DOMAIN,
-    )
-
-
 # ---------------------------------------------------------------------------
 # Login
 # ---------------------------------------------------------------------------
@@ -169,7 +142,13 @@ async def google_login():
         "nonce": nonce,
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
-        "prompt": "consent",
+        # Not "consent" (F5-10): that showed the consent screen at every login.
+        # Google asks for it by itself the first time and when the scopes
+        # change; the refresh token it gave then is kept (_persist_google_tokens
+        # does not overwrite it with nothing). select_account keeps the choice
+        # of the Google account. Who lost the refresh token reconnects from the
+        # settings (/reauthorize, which does ask for consent).
+        "prompt": "select_account",
     }
     return RedirectResponse(url=_GOOGLE_AUTH_URL + "?" + urllib.parse.urlencode(params))
 
@@ -230,9 +209,11 @@ async def google_callback(
 
     existing_user = await users_repo.get_by_email(email)
 
+    token_version = 0
     if existing_user:
         await users_repo.upsert_oauth_account(existing_user.id, oauth_account)
         user_id = existing_user.id
+        token_version = existing_user.token_version
     else:
         user_id = await create_google_user(
             users_repo,
@@ -244,10 +225,10 @@ async def google_callback(
 
     await _persist_google_tokens(oauth_tokens_repo, user_id, token_data)
 
-    jwt_token = create_token(user_id, email)
+    jwt_token = create_token(user_id, email, token_version)
 
     response = RedirectResponse(url=f"{APP_URL}/auth/google", status_code=302)
-    _set_auth_cookie(response, jwt_token)
+    set_auth_cookie(response, jwt_token)
     return response
 
 
@@ -408,7 +389,7 @@ async def google_login_mobile(
     if token_data:
         await _persist_google_tokens(oauth_tokens_repo, user_id, token_data)
 
-    jwt_token = create_token(user_id, email)
+    jwt_token = create_token(user_id, email, user_db.token_version)
 
     return TokenResponse(
         access_token=jwt_token,

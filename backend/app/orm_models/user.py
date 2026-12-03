@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, Index, String, Text, DateTime, func
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text, DateTime, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,6 +33,8 @@ class UserTable(Base):
     created_at:            Mapped[datetime]     = mapped_column(DateTime(timezone=True), nullable=False)
 
     preferred_color:       Mapped[str | None]   = mapped_column(Text, nullable=True)
+    # raised by "sign out of all devices": tokens with an older one stop working (F5-10)
+    token_version:         Mapped[int]          = mapped_column(Integer, nullable=False, server_default="0", default=0)
     preferred_group_id:    Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         # a deleted group stops being anybody's favourite (F4-17)
