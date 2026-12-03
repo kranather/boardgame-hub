@@ -93,7 +93,7 @@ Regole complete: [`GAME_SESSIONS.md`](GAME_SESSIONS.md).
 | POST | `/gamesessions/{session_id}/poll/game/options` | admin | Solo in `voting` |
 | DELETE | `/gamesessions/{session_id}/poll/game/options/{option_id}` | admin | Non se l'opzione ha voti |
 | POST | `/gamesessions/{session_id}/force-close` | admin | Da `voting` o `tie_break`, con le scelte esplicite |
-| GET | `/gamesessions/available-games/{group_id}` | membro | `{group_size, games}`; `source=group` (default) o `creator` |
+| GET | `/gamesessions/available-games/{group_id}` | membro | `{group_size, games}`; `source=group` (default) o `creator`. Ogni gioco ha `edition_group` (nome normalizzato): le edizioni dello stesso gioco lo condividono e il wizard le mostra come una voce (F5-15) |
 
 ## Giochi — `/boardgames`
 

@@ -16,6 +16,7 @@ from app.models.gamesession import (
     ParticipantResponse,
     VoteRequest,
 )
+from app.helpers.helper_game_service import normalize_game_name
 from app.helpers.helper_service import generate_uuid, now_iso
 from app.dependencies import (
     get_boardgames_repository,
@@ -832,6 +833,7 @@ async def get_available_games(
                 "is_best": (game.player_count or {}).get(group_size)
                 == RecommendType.BEST,
                 "owners": other_owners,
+                "edition_group": normalize_game_name(game.canonical_name),
             }
         )
 

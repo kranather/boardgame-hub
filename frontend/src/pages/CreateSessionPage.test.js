@@ -210,3 +210,64 @@ test('a refused creation shows the reason and stays on the page', async () => {
   expect(mockNavigate).not.toHaveBeenCalled();
   expect(within(document.body).getByTestId('create-session-submit-btn')).toBeEnabled();
 });
+
+test('editions of the same game are one entry; the user can pick a specific edition (F5-15)', async () => {
+  const edition = (id, name, year, owner) => ({
+    ...game(id, name),
+    year_released: year,
+    edition_group: 'blood rage',
+    owners: [{ user_id: owner.user_id, nickname: owner.nickname, is_me: owner.user_id === 'u-me' }],
+  });
+  const editions = [
+    edition('rage-1', 'Blood Rage', 2015, ME),
+    edition('rage-2', 'Blood Rage (Second Edition)', 2022, BOB),
+  ];
+  mockApi.get.mockImplementation((url) =>
+    url === '/playgroups'
+      ? Promise.resolve({ data: [GROUP] })
+      : Promise.resolve({ data: { group_size: 2, games: [...editions, game('game-b', 'Carcassonne')] } })
+  );
+  renderWithClient(<CreateSessionPage />);
+  await screen.findByText('bob');
+  await next(2);
+  await showNextMonth();
+  await pickDay(15);
+  await next(3);
+
+  // one row for the two editions, owned by both
+  expect(await screen.findAllByTestId('fixed-game-select')).toHaveLength(2);
+  expect(screen.getByText('Owned by you, bob')).toBeInTheDocument();
+  await click(screen.getByTestId('game-editions-toggle'));
+  await click((await screen.findAllByTestId('game-edition-select'))[1]);
+  await next(4);
+  await submit();
+
+  await waitFor(() => expect(mockApi.post).toHaveBeenCalledTimes(1));
+  expect(sentPayload().fixed_boardgame_id).toBe('rage-2');
+});
+
+test('choosing the entry of several editions picks the first edition the group can play (F5-15)', async () => {
+  const edition = (id, name, extra) => ({ ...game(id, name), edition_group: 'blood rage', owners: [], ...extra });
+  mockApi.get.mockImplementation((url) =>
+    url === '/playgroups'
+      ? Promise.resolve({ data: [GROUP] })
+      : Promise.resolve({
+          data: {
+            group_size: 2,
+            games: [edition('rage-1', 'Blood Rage', {}), edition('rage-2', 'Blood Rage (Second Edition)', {})],
+          },
+        })
+  );
+  renderWithClient(<CreateSessionPage />);
+  await screen.findByText('bob');
+  await next(2);
+  await showNextMonth();
+  await pickDay(15);
+  await next(3);
+  await click(await screen.findByTestId('fixed-game-select'));
+  await next(4);
+  await submit();
+
+  await waitFor(() => expect(mockApi.post).toHaveBeenCalledTimes(1));
+  expect(sentPayload().fixed_boardgame_id).toBe('rage-1');
+});

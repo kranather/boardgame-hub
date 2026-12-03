@@ -10,6 +10,7 @@ import { Checkbox } from '../ui/checkbox';
 import { ArrowLeft, ArrowRight, Dice6, Users, Plus, Minus, X, Check, Search } from 'lucide-react';
 import GameRichItem from '../GameRichItem';
 import { cn } from '../../lib/utils';
+import { groupEditions, representativeEdition, ownersLabel } from '../../lib/availableGames';
 
 export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSearch, gameSelectionType, gameSource, groupSize, handleFixedGameSelect, handleGameToggle, openExpansions, playerFilters, selectedExpansionsByGame, selectedGameIds, setFixedGameId, setGameSearch, setGameSelectionType, setGameSource, setOpenExpansions, setPlayerFilters, setSelectedExpansionsByGame, setSelectedGameIds, setShowGameSourcePicker, setSortBy, setStep, showGameSourcePicker, sortBy, navigate }) => (
   <Card className="bg-card border-border">
@@ -171,7 +172,73 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                 return a.canonical_name.localeCompare(b.canonical_name);
               });
 
-              return sorted.map((game) => {
+              // editions of the same game are one entry (F5-15)
+              const chosenIds = gameSelectionType === 'fixed' ? [fixedGameId] : selectedGameIds;
+              return groupEditions(sorted).map((entry) => {
+                const game = representativeEdition(entry, (g) => chosenIds.includes(g.id));
+                const hasEditions = entry.editions.length > 1;
+                const editionsKey = `editions:${entry.key}`;
+                const isEditionsOpen = openExpansions.has(editionsKey);
+                const toggleEditions = (e) => {
+                  e.stopPropagation();
+                  setOpenExpansions(prev => {
+                    const next = new Set(prev);
+                    if (next.has(editionsKey)) next.delete(editionsKey); else next.add(editionsKey);
+                    return next;
+                  });
+                };
+                const gameInfo = (
+                  <div className="flex-1 min-w-0">
+                    <GameRichItem game={game} />
+                    {gameSource === 'group' && entry.owners.length > 0 && (
+                      <p className="mt-1 text-xs text-muted-foreground" data-testid="game-owners">
+                        Owned by {ownersLabel(entry.owners)}
+                      </p>
+                    )}
+                    {hasEditions && (
+                      <button
+                        type="button"
+                        onClick={toggleEditions}
+                        className="mt-1 text-xs text-primary hover:underline"
+                        data-testid="game-editions-toggle"
+                      >
+                        {isEditionsOpen ? 'Hide editions' : `${entry.editions.length} editions`}
+                      </button>
+                    )}
+                  </div>
+                );
+                const editionRows = hasEditions && isEditionsOpen ? entry.editions.map((edition) => {
+                  const editionSelected = chosenIds.includes(edition.id);
+                  const chooseEdition = (e) => {
+                    e.stopPropagation();
+                    if (edition.incompatible) return;
+                    if (gameSelectionType === 'fixed') handleFixedGameSelect(edition);
+                    else handleGameToggle(edition);
+                  };
+                  return (
+                    <div
+                      key={edition.id}
+                      onClick={chooseEdition}
+                      className={cn(
+                        "ml-8 flex items-center gap-3 p-2 rounded-lg border transition-colors",
+                        edition.incompatible
+                          ? "border-border opacity-40 cursor-not-allowed"
+                          : editionSelected
+                            ? "border-primary bg-primary/10 cursor-pointer"
+                            : "border-border hover:bg-secondary/50 cursor-pointer"
+                      )}
+                      data-testid="game-edition-select"
+                    >
+                      <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">
+                        {edition.canonical_name}
+                        {edition.year_released && (
+                          <span className="ml-2 font-normal text-muted-foreground">({edition.year_released})</span>
+                        )}
+                      </p>
+                      {editionSelected && <Check className="h-4 w-4 text-primary shrink-0" />}
+                    </div>
+                  );
+                }) : null;
                 const gameExpansions = expansionsByBggId[game.bgg_id] || [];
                 const isExpOpen = openExpansions.has(game.id);
                 const toggleExpOpen = (e) => {
@@ -240,7 +307,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                 if (gameSelectionType === 'fixed') {
                   const selected = fixedGameId === game.id;
                   return (
-                    <React.Fragment key={game.id}>
+                    <React.Fragment key={entry.key}>
                       <div
                         onClick={() => handleFixedGameSelect(game)}
                         className={cn(
@@ -254,16 +321,17 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                         data-testid="fixed-game-select"
                       >
                         {expToggleBtn}
-                        <GameRichItem game={game} />
+                        {gameInfo}
                         {selected && <Check className="h-4 w-4 text-primary shrink-0 self-center" />}
                       </div>
+                      {editionRows}
                       {expansionRows}
                     </React.Fragment>
                   );
                 } else {
                   const selected = selectedGameIds.includes(game.id);
                   return (
-                    <React.Fragment key={game.id}>
+                    <React.Fragment key={entry.key}>
                       <div
                         onClick={() => !game.incompatible && handleGameToggle(game)}
                         className={cn(
@@ -276,8 +344,9 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                         )}
                       >
                         {expToggleBtn}
-                        <GameRichItem game={game} />
+                        {gameInfo}
                       </div>
+                      {editionRows}
                       {expansionRows}
                     </React.Fragment>
                   );

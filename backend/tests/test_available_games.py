@@ -87,3 +87,26 @@ async def test_creator_source_lists_only_own_games(client, make_user, make_group
 
     assert response.status_code == 200, response.text
     assert [g["id"] for g in response.json()["games"]] == [member_game["id"]]
+
+
+async def test_editions_of_a_game_share_the_edition_group(client, make_user, make_group, make_boardgame):
+    """F5-15: two editions (different years, so two games) get the same
+    `edition_group`, which the session wizard uses to show them as one entry;
+    a different game gets another one."""
+    admin = await make_user()
+    member = await make_user()
+    group = await make_group(admin, member)
+    first = await make_boardgame(admin, "Blood Rage", year_released=2015)
+    second = await make_boardgame(member, "Blood Rage (Second Edition)", year_released=2022)
+    other = await make_boardgame(admin, "Azul", year_released=2017)
+    assert first["id"] != second["id"]
+
+    response = await _available(client, admin, group["id"])
+
+    assert response.status_code == 200, response.text
+    games = {g["id"]: g for g in response.json()["games"]}
+    assert games[first["id"]]["edition_group"] == games[second["id"]]["edition_group"] == "blood rage"
+    assert games[other["id"]]["edition_group"] == "azul"
+    # each edition keeps its own owners
+    assert [o["is_me"] for o in games[first["id"]]["owners"]] == [True]
+    assert [o["is_me"] for o in games[second["id"]]["owners"]] == [False]
