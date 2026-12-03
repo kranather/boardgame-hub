@@ -33,7 +33,7 @@ from app.helpers.helper_service import (
 from app.helpers.helper_user_service import get_current_user
 from app.services.email_services import EmailService
 from app.repositories.models.email_verification_repo import EmailVerificationTokenDb
-from app.config import API_URL, APP_URL, TOKEN_EXPIRY_HOURS,ENVIRONMENT
+from app.config import API_URL, APP_URL, TOKEN_EXPIRY_HOURS, ENVIRONMENT, REGISTRATION_ENABLED
 from app.repositories.abstractions.email_verification_repository import (
     EmailVerificationRepository,
 )
@@ -99,6 +99,8 @@ async def register(
         get_email_verification_repository
     ),
 ):
+    if not REGISTRATION_ENABLED:
+        raise HTTPException(status_code=403, detail="Registration is closed")
     rate_limit.limit_and_count(rate_limit.REGISTER_IP, rate_limit.client_ip(request))
     # Check if email already exists
     existing = await users_repo.get_by_email(user_email=user_data.email)

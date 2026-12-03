@@ -104,6 +104,7 @@ testing_step_env() {
   grep -qxF "ENVIRONMENT='testing'" "$env"
   grep -qxF "EMAIL_API_TOKEN=''" "$env"
   grep -qxF "COOKIE_DOMAIN='.lan.kranather.eu'" "$env"
+  grep -qxF "REGISTRATION_ENABLED='false'" "$env"
   grep -q "boardgame_hub_app_testing" "$env"
 }
 

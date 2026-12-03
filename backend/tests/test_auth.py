@@ -79,3 +79,22 @@ async def test_register_rejects_short_password(client):
     )
 
     assert response.status_code == 400
+
+
+async def test_registration_closed_refuses_before_anything_else(client, sent_emails, monkeypatch):
+    """With REGISTRATION_ENABLED off the endpoint answers 403 and creates nothing
+    (the form hidden in the frontend does not close it, Q6)."""
+    from app.api import auth_router
+
+    payload = {"email": f"closed@{EMAIL_DOMAIN}", "password": DEFAULT_PASSWORD, "nickname": "closeduser"}
+    monkeypatch.setattr(auth_router, "REGISTRATION_ENABLED", False)
+
+    response = await client.post("/api/auth/register", json=payload)
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Registration is closed"
+    assert sent_emails == []
+
+    # nothing was created: once open, the same data registers
+    monkeypatch.setattr(auth_router, "REGISTRATION_ENABLED", True)
+    assert (await client.post("/api/auth/register", json=payload)).status_code == 200

@@ -182,6 +182,9 @@ steps:
       # behind nginx on the same machine: not reachable from the LAN
       BIND_HOST: 127.0.0.1
       APP_ENVIRONMENT: production
+      # same value as REACT_APP_ENABLE_REGISTRATION of frontend-build: the form
+      # and the endpoint open and close together (Q6)
+      REGISTRATION_ENABLED: "true"
       APP_URL: https://boardgamehub.kranather.eu
       API_URL: https://api.kranather.eu
       # https://localhost and capacitor://localhost: Capacitor WebViews

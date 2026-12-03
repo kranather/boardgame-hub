@@ -187,6 +187,8 @@ steps:
       # behind nginx on the same machine: not reachable from the LAN
       BIND_HOST: 127.0.0.1
       APP_ENVIRONMENT: testing
+      # same value as REACT_APP_ENABLE_REGISTRATION of frontend-build (Q6)
+      REGISTRATION_ENABLED: "true"
       APP_URL: https://boardgamehub-test.lan.kranather.eu
       API_URL: https://api-test.lan.kranather.eu
       # the web app only: no APK for testing yet
