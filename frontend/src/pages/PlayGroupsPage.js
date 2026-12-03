@@ -8,6 +8,7 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { toast } from 'sonner';
 import { Users, Plus, ArrowRight, UserPlus, Star } from 'lucide-react';
+import { errorMessage } from '../lib/api';
 
 export const PlayGroupsPage = () => {
   const { api, user, updateUser } = useAuth();
@@ -48,7 +49,7 @@ export const PlayGroupsPage = () => {
       setCreateDialogOpen(false);
       fetchGroups();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to create group');
+      toast.error(errorMessage(error, 'Failed to create group'));
     } finally {
       setCreating(false);
     }
@@ -66,7 +67,7 @@ export const PlayGroupsPage = () => {
       setJoinDialogOpen(false);
       fetchGroups();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Invalid invite code');
+      toast.error(errorMessage(error, 'Invalid invite code'));
     } finally {
       setJoining(false);
     }

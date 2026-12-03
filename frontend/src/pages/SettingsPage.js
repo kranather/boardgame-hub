@@ -31,6 +31,7 @@ import {
   Save,
   User,
 } from 'lucide-react';
+import { errorMessage } from '../lib/api';
 
 const PRESET_COLORS = [
   { value: '#8b5cf6', label: 'Purple'  },
@@ -113,7 +114,7 @@ export const SettingsPage = () => {
       updateUser(response.data);
       toast.success('Settings saved!');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to save settings');
+      toast.error(errorMessage(error, 'Failed to save settings'));
     } finally {
       setSaving(false);
     }
@@ -133,7 +134,7 @@ export const SettingsPage = () => {
       await navigator.clipboard.writeText(url);
       toast.success('Calendar link copied');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to copy calendar link');
+      toast.error(errorMessage(error, 'Failed to copy calendar link'));
     }
   };
 
@@ -144,7 +145,7 @@ export const SettingsPage = () => {
       const webcalUrl = httpsUrl.replace(/^https?/, 'webcal');
       window.open(webcalUrl, '_blank', 'noopener');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to open calendar');
+      toast.error(errorMessage(error, 'Failed to open calendar'));
     }
   };
 
@@ -154,7 +155,7 @@ export const SettingsPage = () => {
       updateUser(response.data);
       toast.success('Calendar token regenerated');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to regenerate token');
+      toast.error(errorMessage(error, 'Failed to regenerate token'));
     }
   };
 
@@ -167,7 +168,7 @@ export const SettingsPage = () => {
         deleted === 0 ? 'No past events to delete' : `Deleted ${deleted} past event${deleted === 1 ? '' : 's'}`,
       );
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to delete past events');
+      toast.error(errorMessage(error, 'Failed to delete past events'));
     } finally {
       setCalendarBusy(false);
     }
@@ -180,7 +181,7 @@ export const SettingsPage = () => {
       updateUser(response.data);
       toast.success('Google Calendar deleted');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to delete calendar');
+      toast.error(errorMessage(error, 'Failed to delete calendar'));
     } finally {
       setCalendarBusy(false);
     }

@@ -18,6 +18,7 @@ import { Dice6, Search, Import, Clock, Users, Star, Trash2, Download, Loader2, E
 import { Plus } from 'lucide-react';
 import { PlayerCountBar } from '../components/PlayerCountBar';
 import { hiddenCount, isGameVisible, withVisibility } from '../lib/library';
+import { errorMessage } from '../lib/api';
 
 const IMPORT_POLL_INTERVAL_MS = parseInt(process.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
 
@@ -123,7 +124,7 @@ export const LibraryPage = () => {
       const res = await api().post('/bgg/import-collection/start');
       setImportJob(res.data);
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to start import');
+      toast.error(errorMessage(error, 'Failed to start import'));
     }
   };
 
@@ -134,7 +135,7 @@ export const LibraryPage = () => {
       setImportResultOpen(true);
       fetchLibrary();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to acknowledge import');
+      toast.error(errorMessage(error, 'Failed to acknowledge import'));
     }
   };
 
@@ -159,7 +160,7 @@ export const LibraryPage = () => {
       fetchLibrary();
       setImportDialogOpen(false);
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Import failed');
+      toast.error(errorMessage(error, 'Import failed'));
     } finally {
       setImporting({ ...importing, [bggId]: false });
     }
@@ -202,7 +203,7 @@ export const LibraryPage = () => {
       setAddDialogOpen(false);
       fetchLibrary();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to add game');
+      toast.error(errorMessage(error, 'Failed to add game'));
     } finally {
       setAdding(false);
     }
@@ -226,7 +227,7 @@ export const LibraryPage = () => {
       setGames((current) => withVisibility(current, game.id, visible));
       toast.success(visible ? 'Game will be offered for sessions' : 'Game hidden from sessions');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Could not change the visibility');
+      toast.error(errorMessage(error, 'Could not change the visibility'));
     }
   };
 

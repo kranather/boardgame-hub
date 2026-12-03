@@ -16,6 +16,7 @@ import GameRichItem from '../components/GameRichItem';
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
 import { gamesFromAvailableResponse } from '../lib/availableGames';
+import { errorMessage } from '../lib/api';
 
 const computeTopOptionIds = (poll) => {
   if (!poll) return new Set();
@@ -298,7 +299,7 @@ export const GameSessionDetailPage = () => {
       setAddingGame(false);
       fetchSession();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Failed to add game option');
+      toast.error(errorMessage(error, 'Failed to add game option'));
     }
   };
 
@@ -308,7 +309,7 @@ export const GameSessionDetailPage = () => {
       toast.success('Game option removed');
       fetchSession();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Failed to remove option');
+      toast.error(errorMessage(error, 'Failed to remove option'));
     }
   };
 
@@ -333,7 +334,7 @@ export const GameSessionDetailPage = () => {
       setForceCloseOpen(false);
       fetchSession();
     } catch (error) {
-      toast.error(error?.response?.data?.detail || 'Failed to finalize session');
+      toast.error(errorMessage(error, 'Failed to finalize session'));
     } finally {
       setForceClosing(false);
     }

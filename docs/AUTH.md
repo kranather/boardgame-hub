@@ -75,7 +75,14 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 
 ## Lato frontend
 
-`AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Ogni pagina usa `api()`, un'istanza axios con il Bearer e `withCredentials: true`.
+`AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Poi rinnova la sessione (`POST /auth/refresh`, F5-10).
+
+Tutte le chiamate passano da **un solo client** (`src/lib/api.js`, F5-01), che le pagine ottengono con `api()`:
+
+- base URL, `withCredentials: true` e l'header CSRF `X-Requested-With: BoardGameHub` (F4-04);
+- il Bearer, letto dal `localStorage` a **ogni** richiesta: un token rinnovato o cancellato vale subito;
+- un **401 mentre l'utente è connesso** chiude la sessione (token cancellato, utente a `null`, avviso) e le pagine protette riportano a `/auth`. Un 401 mentre non è connesso (password sbagliata) è solo la risposta da mostrare;
+- `errorMessage(error, fallback)` per i messaggi d'errore: il `detail` del backend quando è un testo; per un 422 di validazione, che è una lista di oggetti, un testo leggibile come `email: value is not a valid email address` (prima compariva "[object Object]"); un messaggio apposito se il server non risponde.
 
 ## Schermate di accesso e durata della sessione (analisi F5-10, 2026-12-03)
 
@@ -104,7 +111,7 @@ Il consenso comprende sempre anche il **calendario** (`calendar.app.created`), a
 | Ogni quanto si rifà il login | solo dopo 30 giorni senza aprire l'app, o dopo "esci da tutti i dispositivi" | idem | idem (prima: **ogni giorno**) |
 
 - La durata è `SESSION_DAYS` in `app/config.py` (variabile d'ambiente, default 30; prima la costante `JWT_EXPIRATION_HOURS = 24`). `TOKEN_EXPIRY_HOURS` riguarda il link di verifica dell'email, non la sessione. Il cookie ha la stessa durata (`max_age`).
-- Alla scadenza, durante l'uso, le chiamate rispondono 401 ma l'app **non** riporta al login: le pagine mostrano errori finché non si ricarica (allora `/auth/me` fallisce e si torna a `/auth`). Lo sistema F5-01 (client API unico con logout sul 401).
+- Alla scadenza o dopo una revoca, durante l'uso, la prima chiamata che risponde 401 chiude la sessione nell'app e riporta al login, con l'avviso "Your session has ended. Please sign in again." (F5-01; prima le pagine mostravano errori finché non si ricaricava).
 - Il logout cancella cookie e `localStorage`, ma il JWT resta valido fino alla scadenza (nessuna revoca: vedi i limiti noti).
 
 ### Decisioni (2026-12-03)
