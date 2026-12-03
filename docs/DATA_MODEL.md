@@ -1,6 +1,6 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `6b7c8d9e0f1a`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `7c8d9e0f1a2b`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
 Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
 
@@ -11,6 +11,7 @@ Le linee tra tabelle sono **foreign key** (dal F4-14, migrazione `1c2d3e4f5a6b`)
 | Foreign key | Se si cancella l'elemento a cui punta |
 |---|---|
 | `oauth_tokens.user_id → users` | cancella i token (`CASCADE`) |
+| `import_jobs.user_id → users` | cancella l'import (`CASCADE`) |
 | `notifications.user_id → users` | cancella le notifiche (`CASCADE`) |
 | `user_libraries.user_id → users` | cancella la libreria (`CASCADE`) |
 | `gamesessions.play_group_id → playgroups` | cancella le sessioni del gruppo (`CASCADE`) |
@@ -188,6 +189,10 @@ PK (`user_id`, `provider`); FK `user_id → users.id ON DELETE CASCADE`. `refres
 ### `email_verification_tokens`
 
 `token` (PK), `email` (unico: un solo token attivo per email, un nuovo invio lo sostituisce), `expires_at` è un `timestamptz` (dal F4-17; prima era un testo ISO).
+
+### `import_jobs`
+
+L'import della collezione BGG di ogni utente (F4-06): una riga per utente, l'ultimo import. `user_id` (PK, FK → `users.id`, `ON DELETE CASCADE`), `status` (`running`, `done`, `error`), i contatori `total`, `processed`, `imported`, `skipped`, `errors`, `games` (array JSONB dei nomi aggiunti, al massimo 200), `error_message`, `started_at`, `updated_at`. Un nuovo import sostituisce la riga solo se non è `running` (una sola istruzione: due clic non avviano due import); la conferma dell'utente (`acknowledge`) la cancella.
 
 ### `alembic_version`
 

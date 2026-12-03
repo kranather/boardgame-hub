@@ -12,7 +12,7 @@ from app.api.library_router import library_router
 from app.api.notifications_router import notifications_router
 from app.api.gamesessions_router import gamesessions_router
 from app.api.boardgames_router import boardgames_router
-from app.api.bgg_router import  bgg_router
+from app.api.bgg_router import bgg_router, mark_interrupted_imports
 from app.api.calendar_router import calendar_router
 from app.services.deadline_scheduler import start_scheduler, shutdown_scheduler
 from app.config import check_required_settings
@@ -26,6 +26,8 @@ check_required_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # an import that was running when the process stopped cannot be (F4-06)
+    await mark_interrupted_imports()
     start_scheduler()
     try:
         yield

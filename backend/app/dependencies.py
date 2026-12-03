@@ -9,6 +9,7 @@ from app.repositories.abstractions.notifications_repository import (
     NotificationsRepository,
 )
 from app.repositories.abstractions.oauth_token_repository import OAuthTokenRepository
+from app.repositories.abstractions.import_job_repository import ImportJobRepository
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +27,7 @@ from app.repositories.postgresqldb.postgres_notifications_repository import Post
 from app.repositories.postgresqldb.postgres_playgroups_repository import PostgresPlaygroupRepository
 from app.repositories.postgresqldb.postgres_user_libraries_repository import PostgresUserLibrariesRepository
 from app.repositories.postgresqldb.postgres_oauth_token_repository import PostgresOAuthTokenRepository
+from app.repositories.postgresqldb.postgres_import_job_repository import PostgresImportJobRepository
 
 
 # Repositories for request handlers (F4-01): FastAPI resolves
@@ -81,6 +83,12 @@ def get_oauth_token_repository(
     session: AsyncSession = Depends(get_request_session),
 ) -> OAuthTokenRepository:
     return PostgresOAuthTokenRepository(session)
+
+
+def get_import_job_repository(
+    session: AsyncSession = Depends(get_request_session),
+) -> ImportJobRepository:
+    return PostgresImportJobRepository(session)
 
 
 # Background tasks run after the request session is closed (F4-01): they

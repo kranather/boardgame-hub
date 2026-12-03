@@ -21,6 +21,7 @@ from app.orm_models.notification import NotificationTable                       
 from app.orm_models.playgroup import PlayGroupTable                              # noqa: F401
 from app.orm_models.user_library import UserLibraryTable                        # noqa: F401
 from app.orm_models.oauth_token import OAuthTokenTable                           # noqa: F401
+from app.orm_models.import_job import ImportJobTable                             # noqa: F401
  
 # Alembic Config object — gives access to alembic.ini values
 config = context.config

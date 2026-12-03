@@ -13,7 +13,10 @@ from app.models.boardgame import BoardGameResponse
 from app.helpers.helper_game_service import find_matching_game, merge_game_metadata
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
 from app.dependencies import get_boardgames_repository
-from app.dependencies import get_user_libraries_repository
+from app.dependencies import get_import_job_repository, get_user_libraries_repository
+from app.repositories.abstractions.import_job_repository import ImportJobRepository
+from app.repositories.models.import_job_repo import ImportJobProgress
+from app.repositories.postgresqldb.postgres_import_job_repository import PostgresImportJobRepository
 from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
 )
@@ -37,17 +40,30 @@ from app.models.user import UserResponse
 logger = logging.getLogger(__name__)
 bgg_router = APIRouter(prefix="/bgg", tags=["bgg"])
 
-# ==================== ASYNC IMPORT JOB STORE ====================
-# Keyed by str(user_id). Lives in-process memory — one entry per user.
+# ==================== ASYNC IMPORT JOB ====================
+# The state of the import of each user is in the table import_jobs (F4-06):
+# it survives a restart and any worker can read it. The task itself runs in
+# this process; the references are kept so it is not garbage-collected while
+# running (asyncio keeps only a weak reference to a task).
 
-_import_jobs: dict[str, dict] = {}
+_running_imports: set[asyncio.Task] = set()
 
 BGG_IMPORT_THROTTLE_SECONDS = 0.7  # per batch call — well within BGG limits
 BGG_IMPORT_BATCH_SIZE = 20  # BGG Thing API supports up to 20 IDs per request
+_MAX_GAME_NAMES = 200  # names kept to show at the end of the import
+INTERRUPTED_MESSAGE = "The import was interrupted by a server restart. Start it again."
 
 
 async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
-    job = _import_jobs[user_id_str]
+    """Import the user's BGG collection, writing the progress to import_jobs
+    after every batch (one write per batch of 20 games, not per game)."""
+    jobs = PostgresImportJobRepository()
+    user_id_uuid = uuid.UUID(user_id_str)
+    progress = ImportJobProgress(total=0, processed=0, imported=0, skipped=0, errors=0, games=[])
+
+    async def save(**final) -> None:
+        await jobs.update(user_id_uuid, progress.model_copy(update=final))
+
     # the BGG username is not logged: the user id identifies the job
     logger.info("BGG import job started for user %(UserId)s", {"UserId": user_id_str})
     try:
@@ -56,16 +72,19 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
 
         root = ET.fromstring(collection_xml)
         items = root.findall("item")
-        job["total"] = len(items)
+        progress.total = len(items)
 
         if not items:
-            job["status"] = "done"
+            await save(status="done")
             logger.info("BGG import job for user %(UserId)s done: empty collection", {"UserId": user_id_str})
             return
+        await save()
 
         boardgames_repo = PostgresBoardGameRepository()
         user_libraries_repo = PostgresUserLibrariesRepository()
-        user_id_uuid = uuid.UUID(user_id_str)
+
+        def count(field: str) -> None:
+            setattr(progress, field, getattr(progress, field) + 1)
 
         # Separate items with a valid bgg_id from those without
         valid_items: list[tuple[str, ET.Element]] = []
@@ -74,8 +93,8 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
             if bgg_id:
                 valid_items.append((bgg_id, item))
             else:
-                job["errors"] += 1
-                job["processed"] += 1
+                count("errors")
+                count("processed")
 
         # Process in batches of BGG_IMPORT_BATCH_SIZE
         chunks = [
@@ -95,8 +114,8 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
                         thing_item = thing_by_id.get(bgg_id)
                         if thing_item is None:
                             logger.warning("BGG import: game %(BggId)s missing from batch response", {"BggId": bgg_id})
-                            job["errors"] += 1
-                            job["processed"] += 1
+                            count("errors")
+                            count("processed")
                             continue
                         try:
                             game_data = _parse_bgg_thing(thing_item, bgg_id)
@@ -105,19 +124,19 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
                                 user_id_uuid, game_id, user_libraries_repo
                             )
                             if added:
-                                job["imported"] += 1
-                                if len(job["games"]) < 200:
-                                    job["games"].append(game_data.canonical_name)
+                                count("imported")
+                                if progress.games is not None and len(progress.games) < _MAX_GAME_NAMES:
+                                    progress.games.append(game_data.canonical_name)
                             else:
-                                job["skipped"] += 1
+                                count("skipped")
                         except Exception as e:
                             logger.warning(
                                 "BGG import: game %(BggId)s skipped: %(Error)s",
                                 {"BggId": bgg_id, "Error": f"{type(e).__name__}: {e}"},
                             )
-                            job["errors"] += 1
+                            count("errors")
                         finally:
-                            job["processed"] += 1
+                            count("processed")
 
                 except Exception as e:
                     # Whole batch request failed — mark all items in chunk as errors
@@ -127,25 +146,41 @@ async def _run_collection_import(user_id_str: str, bgg_username: str) -> None:
                         extra={"BggIds": chunk_ids},
                     )
                     for _ in chunk:
-                        job["errors"] += 1
-                        job["processed"] += 1
+                        count("errors")
+                        count("processed")
+                await save()
 
-        job["status"] = "done"
+        await save(status="done")
         logger.info(
             "BGG import job for user %(UserId)s done: %(Total)d found, %(Imported)d imported, "
             "%(Skipped)d skipped, %(Errors)d errors",
             {
                 "UserId": user_id_str,
-                "Total": job["total"],
-                "Imported": job["imported"],
-                "Skipped": job["skipped"],
-                "Errors": job["errors"],
+                "Total": progress.total,
+                "Imported": progress.imported,
+                "Skipped": progress.skipped,
+                "Errors": progress.errors,
             },
         )
     except Exception as e:
         logger.exception("BGG import job for user %(UserId)s failed", {"UserId": user_id_str})
-        job["status"] = "error"
-        job["error_message"] = str(e)
+        try:
+            await save(status="error", error_message=str(e)[:500])
+        except Exception:
+            logger.exception("BGG import job for user %(UserId)s: state not saved", {"UserId": user_id_str})
+
+
+async def mark_interrupted_imports() -> None:
+    """At startup: an import that was running when the process stopped is dead
+    (the task lived in that process; one worker), so it becomes an error the
+    user can see, instead of "running" forever."""
+    try:
+        count = await PostgresImportJobRepository().interrupt_running(INTERRUPTED_MESSAGE)
+    except Exception:
+        logger.exception("BGG import: interrupted jobs not marked")
+        return
+    if count:
+        logger.warning("BGG import: %(Count)d job(s) interrupted by the restart", {"Count": count})
 
 
 def _get_bgg_headers() -> dict:
@@ -577,48 +612,40 @@ async def start_import_collection(
             detail="BGG username not set. Configure it in settings.",
         )
 
-    user_id_str = str(current_user.id)
-    existing = _import_jobs.get(user_id_str)
-    if existing and existing["status"] == "running":
+    # Standalone repository, committed at once and not with the request: the
+    # task starts right after and writes the progress to this row from its own
+    # transactions, so the row must already be visible to them.
+    job = await PostgresImportJobRepository().start(current_user.id)
+    if job is None:
         raise HTTPException(status_code=409, detail="Import already in progress")
 
-    _import_jobs[user_id_str] = {
-        "status": "running",
-        "total": 0,
-        "processed": 0,
-        "imported": 0,
-        "skipped": 0,
-        "errors": 0,
-        "games": [],
-        "error_message": None,
-    }
-
-    asyncio.create_task(_run_collection_import(user_id_str, current_user.bgg_username))
-    return ImportJobResponse(**_import_jobs[user_id_str])
+    task = asyncio.create_task(_run_collection_import(str(current_user.id), current_user.bgg_username))
+    _running_imports.add(task)
+    task.add_done_callback(_running_imports.discard)
+    return ImportJobResponse(**job.model_dump())
 
 
 @bgg_router.get("/import-collection/status", response_model=ImportJobResponse)
 async def get_import_status(
     current_user: UserResponse = Depends(get_current_user),
+    import_jobs_repo: ImportJobRepository = Depends(get_import_job_repository),
 ):
     """Return the current import job status for the authenticated user."""
-    job = _import_jobs.get(str(current_user.id))
+    job = await import_jobs_repo.get(current_user.id)
     if not job:
         return ImportJobResponse(status="idle")
-    return ImportJobResponse(**job)
+    return ImportJobResponse(**job.model_dump())
 
 
 @bgg_router.post("/import-collection/acknowledge", response_model=ImportJobResponse)
 async def acknowledge_import(
     current_user: UserResponse = Depends(get_current_user),
+    import_jobs_repo: ImportJobRepository = Depends(get_import_job_repository),
 ):
     """Clear a completed import job and return its final result."""
-    user_id_str = str(current_user.id)
-    job = _import_jobs.pop(user_id_str, None)
-    if not job:
-        raise HTTPException(status_code=404, detail="No import to confirm")
-    if job["status"] == "running":
-        # Put it back — user shouldn't be calling this while still running
-        _import_jobs[user_id_str] = job
+    job = await import_jobs_repo.remove_finished(current_user.id)
+    if job is not None:
+        return ImportJobResponse(**job.model_dump())
+    if await import_jobs_repo.get(current_user.id) is not None:
         raise HTTPException(status_code=409, detail="Import still in progress")
-    return ImportJobResponse(**job)
+    raise HTTPException(status_code=404, detail="No import to confirm")
