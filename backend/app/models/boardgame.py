@@ -65,6 +65,9 @@ class AvailableGameResponse(BoardGameResponse):
     incompatible: bool  # min_players greater than the group size
     is_best: bool  # BGG "best" player count matches the group size
     owners: List[GameOwnerResponse]
+    # Editions of the same game share it (normalize_game_name of the name, F5-15):
+    # the session wizard shows them as one entry.
+    edition_group: str
 
 
 class AvailableGamesResponse(BaseModel):
