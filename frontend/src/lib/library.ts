@@ -3,10 +3,13 @@
 
 import type { LibraryGame } from './types';
 
-// A game from GET /library without the field counts as visible.
-export const isGameVisible = (game: LibraryGame) => game.is_visible !== false;
+// what the helpers need of a game
+type Visible = Pick<LibraryGame, 'id' | 'is_visible'>;
 
-export const withVisibility = <G extends LibraryGame>(games: G[], gameId: string, visible: boolean): G[] =>
+// A game from GET /library without the field counts as visible.
+export const isGameVisible = (game: Visible) => game.is_visible !== false;
+
+export const withVisibility = <G extends Visible>(games: G[], gameId: string, visible: boolean): G[] =>
   games.map((game) => (game.id === gameId ? { ...game, is_visible: visible } : game));
 
-export const hiddenCount = (games: LibraryGame[]) => games.filter((game) => !isGameVisible(game)).length;
+export const hiddenCount = (games: Visible[]) => games.filter((game) => !isGameVisible(game)).length;
