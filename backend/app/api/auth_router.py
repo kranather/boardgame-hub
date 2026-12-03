@@ -6,7 +6,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from app.helpers import rate_limit
-from app.helpers.helper_user_service import clear_auth_cookie, set_auth_cookie
+from app.helpers.helper_user_service import clear_auth_cookie, set_auth_cookie, wants_cookie
 from app.dependencies import (
     get_email_services,
     get_email_verification_repository,
@@ -215,6 +215,7 @@ def _log_failed_login(reason: str, user_id: uuid.UUID | None) -> None:
 @auth_router.post("/login", response_model=TokenResponse)
 async def login(
     request: Request,
+    response: Response,
     credentials: UserLogin,
     users_repo: UserRepository = Depends(get_user_repository),
 ):
@@ -260,10 +261,12 @@ async def login(
         )
 
     token = create_token(user_dto.id, user_dto.email, user_dto.token_version)
-
-    return TokenResponse(
-        access_token=token, user=UserResponse(**user_dto.model_dump(mode="json"))
-    )
+    user = UserResponse(**user_dto.model_dump(mode="json"))
+    if wants_cookie(request):
+        # web: the session is the HttpOnly cookie, the token stays out of JavaScript
+        set_auth_cookie(response, token)
+        return TokenResponse(user=user)
+    return TokenResponse(access_token=token, user=user)
 
 
 @auth_router.get("/me", response_model=UserResponse)
@@ -294,6 +297,11 @@ async def refresh_session(
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
     token = create_token(user.id, user.email, user.token_version)
+    if wants_cookie(request):
+        # also for a page that still held a Bearer token in localStorage: it
+        # moves to the cookie and the frontend drops the stored token
+        set_auth_cookie(response, token)
+        return TokenResponse(user=current_user)
     if not request.headers.get("authorization"):
         set_auth_cookie(response, token)
     return TokenResponse(access_token=token, user=current_user)

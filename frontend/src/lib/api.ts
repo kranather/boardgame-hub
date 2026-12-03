@@ -1,18 +1,27 @@
 // The one HTTP client of the app (F5-01). Every call goes through it:
 // - base URL, cookies (withCredentials) and the CSRF header (F4-04);
-// - the Bearer token, read from storage at every request, so a renewed or
-//   cleared token takes effect at once;
+// - the Bearer token (Android only, and a web page that still holds one from
+//   before F5-10), read from storage at every request, so a renewed or
+//   cleared token takes effect at once; on the web the session is the cookie;
 // - a 401 while signed in (session expired or revoked, F5-10) ends the session
 //   in the app, through onUnauthorized, instead of leaving pages that only
 //   show errors until a reload.
 import { t } from 'i18next';
 import axios, { type AxiosAdapter, type AxiosError } from 'axios';
+import { Capacitor } from '@capacitor/core';
 import type { HttpError } from './types';
 
 export const API_URL = `${import.meta.env.REACT_APP_BACKEND_URL}/api`;
 
 // Value the backend expects in X-Requested-With (helper_user_service.py)
 export const CSRF_HEADER_VALUE = 'BoardGameHub';
+
+// Where the session lives (F5-10). On the web it is the HttpOnly cookie: the
+// backend sets it at login and renewal when this header asks for it, and the
+// token never reaches JavaScript. The Android app has no cookie it can trust
+// and keeps the token in storage, sent as a Bearer.
+export const AUTH_MODE_HEADER = 'X-Auth-Mode';
+export const usesCookieSession = () => !Capacitor.isNativePlatform();
 
 const TOKEN_KEY = 'token';
 
@@ -29,7 +38,10 @@ export const createApiClient = ({ onUnauthorized, adapter }: ApiClientOptions = 
   const client = axios.create({
     baseURL: API_URL,
     withCredentials: true,
-    headers: { 'X-Requested-With': CSRF_HEADER_VALUE },
+    headers: {
+      'X-Requested-With': CSRF_HEADER_VALUE,
+      ...(usesCookieSession() ? { [AUTH_MODE_HEADER]: 'cookie' } : {}),
+    },
     ...(adapter ? { adapter } : {}),
   });
 
