@@ -44,6 +44,17 @@ const webpackConfig = {
         ],
       };
 
+      // @codetrix-studio/capacitor-google-auth ships source maps that point
+      // to .ts files it does not ship: CRA's source-map-loader warns about
+      // each one at every build. Only those warnings are dropped (F9-08).
+      webpackConfig.ignoreWarnings = [
+        ...(webpackConfig.ignoreWarnings || []),
+        {
+          module: /@codetrix-studio[\\/]capacitor-google-auth/,
+          message: /Failed to parse source map/,
+        },
+      ];
+
       return webpackConfig;
     },
   },

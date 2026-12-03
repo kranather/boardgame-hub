@@ -1,5 +1,5 @@
 // GamePickerSheet of the session detail page (F5-04). Renders the state of useSessionDetail.
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
 import GameRichItem from '../GameRichItem';
 
 export const GamePickerSheet = ({ addingGame, availableGames, games, handleAddGameOption, loadingGames, setAddingGame }) => (
@@ -7,6 +7,7 @@ export const GamePickerSheet = ({ addingGame, availableGames, games, handleAddGa
     <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
       <SheetHeader>
         <SheetTitle>Add Game to Poll</SheetTitle>
+        <SheetDescription>The games the group can play: pick one to add it to the vote.</SheetDescription>
       </SheetHeader>
       <div className="mt-4 space-y-2">
         {loadingGames ? (

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
-import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Dice6, Clock, Loader2, ExternalLink } from 'lucide-react';
 import { PlayerCountBar } from '../PlayerCountBar';
 import { queryKeys } from '../../lib/queryClient';
@@ -59,6 +59,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }) => {
       <DialogContent className="!w-[calc(100%-1.5rem)] sm:!w-full max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto p-0 rounded-lg">
         {/* Always-present title for screen readers */}
         <DialogTitle className="sr-only">{game?.canonical_name ?? 'Game details'}</DialogTitle>
+        <DialogDescription className="sr-only">Details of the game: players, play time, weight, rating and categories</DialogDescription>
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />

@@ -58,7 +58,7 @@ La guardia del primo step ([`guard-branch.sh`](../cicd/ci/guard-branch.sh)) rest
 | Login Google | client OAuth di produzione | un client OAuth Web **separato**, nello stesso progetto Google Cloud, con la stessa schermata di consenso (pubblicata) |
 | Database | `boardgame_hub`, vuoto alla nascita | `boardgame_hub_testing`: i dati della vecchia produzione |
 
-Gli step sono gli stessi, nello stesso ordine: `branch`, `shellcheck`, `bats`, `backend-checks`, `frontend-build`, `db-backup`, `db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`. Il backup prima delle migrazioni finisce in `/opt/boardgame-hub-test/backups/` (ultimi 5), come in produzione.
+Gli step sono gli stessi: `branch`, `shellcheck`, `bats`, `backend-checks`, `frontend-build`, `db-backup`, `db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`. Dal F9-08 il testing li esegue come un grafo (`depends_on`): dopo `branch` i quattro controlli (`shellcheck`, `bats`, `backend-checks`, `frontend-build`) partono insieme, e `db-backup` parte solo quando sono passati tutti e quattro; da lì in poi uno dopo l'altro. Woodpecker fa partire subito ogni step senza `depends_on` appena uno lo usa, quindi ogni step lo dichiara; un test `bats` controlla il grafo. `backend-checks` installa le dipendenze con `uv` invece di `pip`. La produzione resta in sequenza finché il grafo non ha girato bene sul testing. Il backup prima delle migrazioni finisce in `/opt/boardgame-hub-test/backups/` (ultimi 5), come in produzione.
 
 ### Niente email
 
