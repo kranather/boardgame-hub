@@ -1,4 +1,5 @@
 // Progress bar of a running or finished collection import (F5-05).
+import { t } from 'i18next';
 import { Progress } from '../ui/progress';
 import type { Library } from './useLibrary';
 
@@ -11,8 +12,8 @@ export const ImportProgress = ({ importJob }: Pick<Library, 'importJob'>) => (
       />
       <p className="text-xs text-muted-foreground">
         {importJob.status === 'running'
-          ? `Processing ${importJob.processed} / ${importJob.total || '?'} games…`
-          : `Done — ${importJob.imported} new, ${importJob.skipped} already in library${importJob.errors > 0 ? `, ${importJob.errors} errors` : ''}`
+          ? t('library.import.processing', { processed: importJob.processed, total: importJob.total || '?' })
+          : t('library.import.summary', { imported: importJob.imported, skipped: importJob.skipped }) + (importJob.errors > 0 ? t('library.import.summaryErrors', { count: importJob.errors }) : '')
         }
       </p>
     </div>

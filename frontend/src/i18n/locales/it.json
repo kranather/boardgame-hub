@@ -477,5 +477,106 @@
       "proposedDay": "Giorno proposto per la sessione",
       "proposedDays": "Giorni proposti nel sondaggio"
     }
+  },
+  "library": {
+    "loadFailed": "Non è stato possibile caricare la libreria",
+    "needBggUsername": "Imposta prima il tuo nome utente BGG nelle Impostazioni",
+    "importStartFailed": "Non è stato possibile avviare l'importazione",
+    "importAckFailed": "Non è stato possibile confermare l'importazione",
+    "bggSearchFailed": "Ricerca su BGG non riuscita",
+    "imported": "Gioco importato!",
+    "importFailed": "Importazione non riuscita",
+    "removed": "Gioco rimosso dalla libreria",
+    "removeFailed": "Non è stato possibile rimuovere il gioco",
+    "visibleToast": "Il gioco verrà proposto per le sessioni",
+    "hiddenToast": "Gioco nascosto dalle sessioni",
+    "visibilityFailed": "Non è stato possibile cambiare la visibilità",
+    "title": "La mia libreria",
+    "count_one": "{{count}} gioco nella tua collezione",
+    "count_other": "{{count}} giochi nella tua collezione",
+    "hint": "Usa l'occhio su un gioco per nasconderlo dalle sessioni: resta nella tua libreria ma non viene proposto quando crei una sessione.",
+    "hide": "Nascondi dalle sessioni",
+    "hiddenHint": "Nascosto dalle sessioni: clicca per proporlo di nuovo",
+    "show": "Mostra nelle sessioni",
+    "expansions": "Espansioni",
+    "bgg": {
+      "button": "Cerca su BGG",
+      "title": "Cerca su BoardGameGeek",
+      "description": "Cerca un gioco preciso su BoardGameGeek da importare",
+      "placeholder": "Cerca su BoardGameGeek...",
+      "search": "Cerca",
+      "import": "Importa",
+      "none": "Nessun risultato"
+    },
+    "detail": {
+      "title": "Dettagli del gioco",
+      "description": "Dettagli del gioco: giocatori, durata, peso, voto e categorie",
+      "notFound": "Gioco non trovato.",
+      "viewBgg": "Vedi su BGG",
+      "avgRating": "Voto medio",
+      "playTime": "Durata",
+      "minutes": "{{count}} min",
+      "players": "Giocatori",
+      "best": "Ideale",
+      "recommended": "Consigliato",
+      "notRecommended": "Sconsigliato",
+      "categories": "Categorie",
+      "mechanics": "Meccaniche",
+      "showLess": "Mostra meno",
+      "readMore": "Leggi tutto",
+      "close": "Chiudi"
+    },
+    "empty": {
+      "title": "Ancora nessun gioco",
+      "description": "Aggiungi giochi alla libreria a mano oppure importali da BoardGameGeek.",
+      "import": "Importa da BGG"
+    },
+    "import": {
+      "inProgress": "Importazione in corso...",
+      "done": "Importazione completata!",
+      "start": "Importa la collezione BGG",
+      "processing": "Elaborazione di {{processed}} / {{total}} giochi…",
+      "summary": "Fatto — {{imported}} nuovi, {{skipped}} già in libreria",
+      "summaryErrors_one": ", {{count}} errore",
+      "summaryErrors_other": ", {{count}} errori"
+    },
+    "result": {
+      "title": "Importazione completata",
+      "description": "Ecco il riepilogo dell'importazione della tua collezione BGG.",
+      "imported": "Importati",
+      "skipped": "Già presenti",
+      "total": "Trovati in tutto",
+      "errors_one": "{{count}} gioco non è stato importato",
+      "errors_other": "{{count}} giochi non sono stati importati",
+      "games": "Giochi importati:",
+      "done": "Fatto"
+    },
+    "filters": {
+      "search": "Cerca nella tua libreria...",
+      "any": "Qualsiasi numero di giocatori",
+      "plus2": "2+ giocatori",
+      "plus3": "3+ giocatori",
+      "plus4": "4+ giocatori",
+      "plus5": "5+ giocatori",
+      "plus6": "6+ giocatori"
+    },
+    "manual": {
+      "title": "Aggiungi un gioco a mano",
+      "description": "Aggiungi un gioco alla tua collezione",
+      "name": "Nome del gioco *",
+      "minPlayers": "Giocatori minimi",
+      "maxPlayers": "Giocatori massimi",
+      "year": "Anno",
+      "time": "Durata (min)",
+      "weight": "Peso (1-5)",
+      "categories": "Categorie (separate da virgola)",
+      "categoriesPlaceholder": "Strategia, Famiglia, Economia",
+      "mechanics": "Meccaniche (separate da virgola)",
+      "mechanicsPlaceholder": "Piazzamento lavoratori, Gestione della mano",
+      "add": "Aggiungi",
+      "adding": "Aggiunta...",
+      "added": "Gioco aggiunto!",
+      "addFailed": "Non è stato possibile aggiungere il gioco"
+    }
   }
 }

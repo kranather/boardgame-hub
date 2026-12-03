@@ -1,4 +1,5 @@
 // Search box and players filter (F5-05).
+import { t } from 'i18next';
 import { Input } from '../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Search } from 'lucide-react';
@@ -9,7 +10,7 @@ export const LibraryFilters = ({ searchQuery, setSearchQuery, filters, setFilter
     <div className="relative flex-1">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
       <Input
-        placeholder="Search your library..."
+        placeholder={t('library.filters.search')}
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         className="pl-10"
@@ -21,15 +22,15 @@ export const LibraryFilters = ({ searchQuery, setSearchQuery, filters, setFilter
       onValueChange={(v) => setFilters({ ...filters, minPlayers: v === 'any' ? null : parseInt(v) })}
     >
       <SelectTrigger className="w-40">
-        <SelectValue placeholder="Players" />
+        <SelectValue placeholder={t('library.detail.players')} />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="any">Any players</SelectItem>
-        <SelectItem value="2">2+ players</SelectItem>
-        <SelectItem value="3">3+ players</SelectItem>
-        <SelectItem value="4">4+ players</SelectItem>
-        <SelectItem value="5">5+ players</SelectItem>
-        <SelectItem value="6">6+ players</SelectItem>
+        <SelectItem value="any">{t('library.filters.any')}</SelectItem>
+        <SelectItem value="2">{t('library.filters.plus2')}</SelectItem>
+        <SelectItem value="3">{t('library.filters.plus3')}</SelectItem>
+        <SelectItem value="4">{t('library.filters.plus4')}</SelectItem>
+        <SelectItem value="5">{t('library.filters.plus5')}</SelectItem>
+        <SelectItem value="6">{t('library.filters.plus6')}</SelectItem>
       </SelectContent>
     </Select>
   </div>

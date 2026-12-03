@@ -1,4 +1,5 @@
 // The details of a game, open from the library grid (F5-05).
+import { t } from 'i18next';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../ui/button';
@@ -67,15 +68,15 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="!w-[calc(100%-1.5rem)] sm:!w-full max-w-2xl sm:max-w-3xl max-h-[90vh] overflow-y-auto p-0 rounded-lg">
         {/* Always-present title for screen readers */}
-        <DialogTitle className="sr-only">{game?.canonical_name ?? 'Game details'}</DialogTitle>
-        <DialogDescription className="sr-only">Details of the game: players, play time, weight, rating and categories</DialogDescription>
+        <DialogTitle className="sr-only">{game?.canonical_name ?? t('library.detail.title')}</DialogTitle>
+        <DialogDescription className="sr-only">{t('library.detail.description')}</DialogDescription>
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : !game ? (
           <div className="flex items-center justify-center py-20">
-            <p className="text-muted-foreground">Game not found.</p>
+            <p className="text-muted-foreground">{t('library.detail.notFound')}</p>
           </div>
         ) : (
           <div className="flex flex-col sm:flex-row">
@@ -112,7 +113,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs text-primary hover:underline w-fit"
                     >
-                      View on BGG <ExternalLink className="h-3 w-3" />
+                      {t('library.detail.viewBgg')} <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
@@ -125,7 +126,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
                           <span className="text-2xl font-bold leading-none" style={{ color }}>{game.average_rating.toFixed(1)}</span>
                           <span className="text-sm text-muted-foreground">/ 10</span>
                         </div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide mt-1" style={{ color: `${color}bb` }}>Avg.Rating</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide mt-1" style={{ color: `${color}bb` }}>{t('library.detail.avgRating')}</p>
                       </div>
                     );
                   })()}
@@ -137,7 +138,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
                           <span className={`text-2xl font-bold leading-none ${wc.text}`}>{game.weight.toFixed(1)}</span>
                           <span className="text-sm text-muted-foreground">/ 5</span>
                         </div>
-                        <p className={`text-[10px] font-semibold uppercase tracking-wide mt-1 ${wc.label}`}>Weight</p>
+                        <p className={`text-[10px] font-semibold uppercase tracking-wide mt-1 ${wc.label}`}>{t('wizard.games.weight')}</p>
                       </div>
                     );
                   })()}
@@ -154,7 +155,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
                     onClick={() => setDescExpanded(!descExpanded)}
                     className="text-xs text-primary mt-1 hover:underline"
                   >
-                    {descExpanded ? 'Show less' : 'Read more'}
+                    {descExpanded ? t('library.detail.showLess') : t('library.detail.readMore')}
                   </button>
                 </div>
               )}
@@ -164,8 +165,8 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
                 <div className="flex gap-3">
                   <div className="bg-secondary/40 rounded-lg px-4 py-3 text-center flex-1">
                     <Clock className="h-4 w-4 mx-auto mb-1 text-primary" />
-                    <p className="text-sm font-semibold">{game.playing_time} min</p>
-                    <p className="text-xs text-muted-foreground">Play time</p>
+                    <p className="text-sm font-semibold">{t('library.detail.minutes', { count: game.playing_time })}</p>
+                    <p className="text-xs text-muted-foreground">{t('library.detail.playTime')}</p>
                   </div>
                 </div>
               )}
@@ -173,12 +174,12 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
               {/* Player count — segmented bar */}
               {game.min_players && game.max_players && (
                 <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Players</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">{t('library.detail.players')}</p>
                   <PlayerCountBar game={game} />
                   <div className="flex gap-3 mt-2">
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-purple-500 inline-block" />Best</span>
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-green-500 inline-block" />Recommended</span>
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-red-400 inline-block" />Not recommended</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-purple-500 inline-block" />{t('library.detail.best')}</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-green-500 inline-block" />{t('library.detail.recommended')}</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground"><span className="w-2 h-2 rounded-sm bg-red-400 inline-block" />{t('library.detail.notRecommended')}</span>
                   </div>
                 </div>
               )}
@@ -186,7 +187,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
               {/* Categories */}
               {(game.categories?.length ?? 0) > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Categories</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t('library.detail.categories')}</p>
                   <div className="flex flex-wrap gap-1">
                     {game.categories?.map((cat: string, i: number) => (
                       <Badge key={i} variant="outline" className="text-xs">{cat}</Badge>
@@ -198,7 +199,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
               {/* Mechanics / Genres */}
               {(game.genres?.length ?? 0) > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Mechanics</p>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t('library.detail.mechanics')}</p>
                   <div className="flex flex-wrap gap-1">
                     {game.genres?.map((g: string, i: number) => (
                       <Badge key={i} variant="secondary" className="text-xs">{g}</Badge>
@@ -212,7 +213,7 @@ export const GameDetailDialog = ({ gameId, open, onClose, api }: GameDetailDialo
         {/* Mobile close button — large tap target, hidden on desktop */}
         <div className="sm:hidden sticky bottom-0 p-3">
           <Button onClick={onClose} variant="outline" className="w-full h-12 text-base rounded-full bg-card">
-            Close
+            {t('library.detail.close')}
           </Button>
         </div>
       </DialogContent>

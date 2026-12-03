@@ -1,4 +1,5 @@
 // One game of the library grid (F5-05).
+import { t } from 'i18next';
 import { Card, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -91,8 +92,8 @@ export const GameCard = ({ game, index, onRemove, onToggleVisibility, onSelect, 
           visible ? 'opacity-80 hover:opacity-100' : 'text-muted-foreground'
         }`}
         onClick={(e) => { e.stopPropagation(); onToggleVisibility(); }}
-        title={visible ? 'Hide from sessions' : 'Hidden from sessions: click to offer it again'}
-        aria-label={visible ? 'Hide from sessions' : 'Show in sessions'}
+        title={visible ? t('library.hide') : t('library.hiddenHint')}
+        aria-label={visible ? t('library.hide') : t('library.show')}
         aria-pressed={!visible}
         data-testid={`library-visibility-${game.id}`}
       >

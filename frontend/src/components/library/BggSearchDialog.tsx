@@ -1,4 +1,5 @@
 // Search a single game on BoardGameGeek and import it (F5-05).
+import { t } from 'i18next';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog';
@@ -9,27 +10,27 @@ export const BggSearchDialog = ({ importDialogOpen, setImportDialogOpen, bggSear
   <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
     <DialogTrigger asChild>
       <Button variant="outline" className="rounded-full gap-2" data-testid="import-bgg-btn">
-        <Import className="h-4 w-4" /> Search BGG
+        <Import className="h-4 w-4" /> {t('library.bgg.button')}
       </Button>
     </DialogTrigger>
     <DialogContent className="max-w-lg">
       <DialogHeader>
-        <DialogTitle>Search BoardGameGeek</DialogTitle>
+        <DialogTitle>{t('library.bgg.title')}</DialogTitle>
         <DialogDescription>
-          Search for a specific game on BoardGameGeek to import
+          {t('library.bgg.description')}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4 mt-4">
         <div className="flex gap-2">
           <Input
-            placeholder="Search BoardGameGeek..."
+            placeholder={t('library.bgg.placeholder')}
             value={bggSearchQuery}
             onChange={(e) => setBggSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleBggSearch()}
             data-testid="bgg-search-input"
           />
           <Button onClick={handleBggSearch} disabled={bggSearching} data-testid="bgg-search-btn">
-            {bggSearching ? '...' : 'Search'}
+            {bggSearching ? '...' : t('library.bgg.search')}
           </Button>
         </div>
         <div className="max-h-64 overflow-y-auto space-y-2 scrollbar-thin">
@@ -51,12 +52,12 @@ export const BggSearchDialog = ({ importDialogOpen, setImportDialogOpen, bggSear
                 className="rounded-full"
                 data-testid={`import-btn-${result.bgg_id}`}
               >
-                {importing[result.bgg_id] ? '...' : 'Import'}
+                {importing[result.bgg_id] ? '...' : t('library.bgg.import')}
               </Button>
             </div>
           ))}
           {bggResults.length === 0 && bggSearchQuery && !bggSearching && (
-            <p className="text-center text-muted-foreground py-4">No results found</p>
+            <p className="text-center text-muted-foreground py-4">{t('library.bgg.none')}</p>
           )}
         </div>
       </div>
