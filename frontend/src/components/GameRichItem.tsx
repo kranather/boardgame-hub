@@ -86,7 +86,7 @@ const GameRichItem = ({ game, acceptedCount, voteCount }: GameRichItemProps) => 
                   {game.weight?.toFixed(1)}
                 </span>
                 <span className="text-[8px] sm:text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${wc}99` }}>
-                  Weight
+                  {t('wizard.games.weight')}
                 </span>
               </div>
             )}
@@ -99,7 +99,7 @@ const GameRichItem = ({ game, acceptedCount, voteCount }: GameRichItemProps) => 
                   {game.average_rating?.toFixed(1)}
                 </span>
                 <span className="text-[8px] sm:text-[9px] font-semibold uppercase tracking-wide" style={{ color: `${rc}99` }}>
-                  Rating
+                  {t('wizard.games.rating')}
                 </span>
               </div>
             )}
@@ -112,7 +112,7 @@ const GameRichItem = ({ game, acceptedCount, voteCount }: GameRichItemProps) => 
         <div className="flex items-center gap-2 min-w-0 self-start">
           {game.playing_time && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-              <Clock className="h-3 w-3" />{game.playing_time} min
+              <Clock className="h-3 w-3" />{t('library.detail.minutes', { count: game.playing_time })}
             </span>
           )}
           {game.description && (

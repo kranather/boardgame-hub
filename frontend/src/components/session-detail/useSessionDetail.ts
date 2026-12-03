@@ -68,7 +68,7 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
               staleTime: 60 * 1000,
             });
           } catch {
-            games[gid] = { id: gid, canonical_name: 'Unknown Game' };
+            games[gid] = { id: gid, canonical_name: t('session.unknownGame') };
           }
         })
       );

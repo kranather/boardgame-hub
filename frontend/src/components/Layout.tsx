@@ -340,7 +340,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
           </div>
           <EnvChip />
           <p className="text-xs text-muted-foreground">
-            © 2025 BoardGame Hub. All rights reserved. ·{' '}
+            {t('footer.rights')} ·{' '}
             <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">{t('nav.privacy')}</a>
           </p>
         </div>

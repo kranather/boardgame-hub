@@ -1,3 +1,5 @@
+import { t } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -6,6 +8,8 @@ import { Loader2, XCircle } from 'lucide-react';
 import { Button } from '../components/ui/button';
 
 export const GoogleCallbackPage = () => {
+  useTranslation(); // draws again when the language changes
+  useTranslation(); // draws again when the language changes
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { loginViaCookie } = useAuth();
@@ -15,7 +19,7 @@ export const GoogleCallbackPage = () => {
     const errorParam = searchParams.get('error');
 
     if (errorParam === 'google_denied') {
-      setError('Google sign-in was cancelled.');
+      setError(t('googleCallback.cancelled'));
       setTimeout(() => navigate('/auth', { replace: true }), 3000);
       return;
     }
@@ -24,11 +28,11 @@ export const GoogleCallbackPage = () => {
     // need to load the user profile to populate auth state.
     loginViaCookie()
       .then(() => {
-        toast.success('Signed in with Google!');
+        toast.success(t('auth.googleSignedIn'));
         navigate('/dashboard', { replace: true });
       })
       .catch(() => {
-        setError('Google sign-in failed. Please try again.');
+        setError(t('googleCallback.failed'));
         setTimeout(() => navigate('/auth', { replace: true }), 3000);
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -39,9 +43,9 @@ export const GoogleCallbackPage = () => {
         <div className="flex flex-col items-center gap-4 text-center max-w-sm">
           <XCircle className="h-12 w-12 text-destructive" />
           <p className="text-foreground font-medium">{error}</p>
-          <p className="text-sm text-muted-foreground">Redirecting to login...</p>
+          <p className="text-sm text-muted-foreground">{t('googleCallback.redirecting')}</p>
           <Button variant="outline" className="rounded-full" onClick={() => navigate('/auth', { replace: true })}>
-            Back to login
+            {t('googleCallback.back')}
           </Button>
         </div>
       </div>
@@ -52,7 +56,7 @@ export const GoogleCallbackPage = () => {
     <div className="min-h-screen bg-background flex items-center justify-center">
       <div className="flex flex-col items-center gap-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-muted-foreground">Signing in with Google...</p>
+        <p className="text-muted-foreground">{t('googleCallback.signingIn')}</p>
       </div>
     </div>
   );

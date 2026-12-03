@@ -5,6 +5,7 @@
 // - a 401 while signed in (session expired or revoked, F5-10) ends the session
 //   in the app, through onUnauthorized, instead of leaving pages that only
 //   show errors until a reload.
+import { t } from 'i18next';
 import axios, { type AxiosAdapter, type AxiosError } from 'axios';
 import type { HttpError } from './types';
 
@@ -70,13 +71,13 @@ export const errorMessage = (error: unknown, fallback: string) => {
       .map((item: { loc?: unknown[]; msg?: unknown } | null) => {
         if (!item || typeof item !== 'object') return String(item);
         const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : null;
-        const msg = cleanValidationMessage(item.msg ?? 'invalid value');
+        const msg = cleanValidationMessage(item.msg ?? t('errors.invalidValue'));
         return field && field !== 'body' ? `${field}: ${msg}` : msg;
       })
       .join('; ');
   }
   if (failure?.request && !failure?.response) {
-    return 'The server cannot be reached. Check your connection and try again.';
+    return t('errors.unreachable');
   }
   return fallback;
 };
