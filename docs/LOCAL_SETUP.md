@@ -2,7 +2,7 @@
 
 Come avviare backend e frontend sul proprio PC. Comandi per **PowerShell** (Windows); su Linux/macOS cambiano solo i percorsi del venv (`venv/bin/...` invece di `venv\Scripts\...`).
 
-Requisiti: Python 3.12 (come la CI; 3.11 funziona), Node.js 22 e Yarn 1, Git.
+Requisiti: Python 3.12 (come la CI; 3.11 funziona), Node.js 24, pnpm 12 (`npm install -g pnpm`), Git.
 
 ## 1. Backend: dipendenze
 
@@ -74,12 +74,12 @@ Copy-Item env.example .env        # poi modifica .env (vedi sotto)
 Da `frontend/`, in un secondo terminale:
 
 ```powershell
-yarn install
+pnpm install
 Copy-Item env.example .env.development.local
-yarn start                          # http://localhost:3000
+pnpm start                          # http://localhost:3000
 ```
 
-Le variabili `REACT_APP_*` si leggono solo all'avvio: dopo una modifica riavvia `yarn start`. Dettagli nel [README del frontend](../frontend/README.md).
+Le variabili `REACT_APP_*` si leggono solo all'avvio: dopo una modifica riavvia `pnpm start`. Dettagli nel [README del frontend](../frontend/README.md).
 
 ## 5. Test e controlli
 
@@ -91,13 +91,13 @@ Gli stessi che esegue la pipeline Woodpecker prima del deploy.
 .\venv\Scripts\python -m ruff check .
 .\venv\Scripts\python -m mypy app
 
-# frontend (da frontend/): test Jest e build come nella pipeline (ogni warning ESLint = errore)
-$env:CI = "true"; yarn test --watchAll=false; yarn build; Remove-Item Env:CI
+# frontend (da frontend/): lint, test e build come nella pipeline (ogni warning ESLint = errore)
+pnpm lint; pnpm test; pnpm build
 ```
 
-Per un solo file di test: `yarn test --watchAll=false src/pages/CreateSessionPage`. Le pagine che leggono con TanStack Query si renderizzano con `renderWithClient` (`src/test-utils.js`): un client nuovo per ogni test, senza ritentativi. Nei test delle pagine, la funzione `api` del finto `AuthContext` deve essere **la stessa a ogni render**, come nell'app: altrimenti la pagina ricarica i dati a ogni render e i test si comportano in modo strano (vedi `CreateSessionPage.test.js`).
+Per un solo file di test: `pnpm test src/pages/CreateSessionPage`; `pnpm test:watch` li rilancia a ogni modifica. Le pagine che leggono con TanStack Query si renderizzano con `renderWithClient` (`src/test-utils.jsx`): un client nuovo per ogni test, senza ritentativi. Nei test delle pagine, la funzione `api` del finto `AuthContext` deve essere **la stessa a ogni render**, come nell'app: altrimenti la pagina ricarica i dati a ogni render e i test si comportano in modo strano (vedi `CreateSessionPage.test.jsx`).
 
-In locale, senza `CI`, gli avvisi ESLint compaiono nel terminale di `yarn start` e `yarn build` ma non bloccano nulla. Nella pipeline fermano la build e il deploy: conviene correggerli prima del merge.
+`pnpm start` e `pnpm build` non eseguono ESLint (con Vite non lo fa la build): lancia `pnpm lint`. Nella pipeline un warning ferma lo step e il deploy: conviene correggerli prima del merge.
 
 I test del backend ignorano `backend/.env` (lo neutralizza `tests/conftest.py`): non toccano mai il tuo database.
 
@@ -109,8 +109,8 @@ I test del backend ignorano `backend/.env` (lo neutralizza `tests/conftest.py`):
 | `InvalidPasswordError: password authentication failed` | credenziali o host errati, oppure caratteri speciali non codificati | correggi l'URL e **riavvia uvicorn** |
 | `RuntimeError: JWT_SECRET is not set` | `ENVIRONMENT` diverso da `development` senza segreto | in locale `ENVIRONMENT=development` |
 | Il browser segnala errori CORS | `CORS_ORIGINS` non contiene `http://localhost:3000` | aggiungila e riavvia uvicorn |
-| Le chiamate vanno a `.../undefined/api/...` | `REACT_APP_BACKEND_URL` mancante | crea `frontend/.env.development.local` e riavvia `yarn start` |
-| Il modulo di registrazione non compare | `REACT_APP_ENABLE_REGISTRATION` non è `true` | impostala e riavvia `yarn start` |
+| Le chiamate vanno a `.../undefined/api/...` | `REACT_APP_BACKEND_URL` mancante | crea `frontend/.env.development.local` e riavvia `pnpm start` |
+| Il modulo di registrazione non compare | `REACT_APP_ENABLE_REGISTRATION` non è `true` | impostala e riavvia `pnpm start` |
 | Warning `Failed to parse source map ... capacitor-google-auth` | source map incomplete della libreria | innocuo, l'app compila (`Compiled with warnings`); in CI viene ignorato |
-| In Woodpecker `frontend-build` fallisce con `Treating warnings as errors because process.env.CI = true` | un warning ESLint (es. variabile inutilizzata, dipendenza mancante in `useEffect`) | correggilo (riga indicata nel log); riproducibile in locale con `$env:CI="true"; yarn build` |
+| In Woodpecker `frontend-build` fallisce allo step `pnpm lint` con `ESLint found too many warnings` | un warning ESLint (es. variabile inutilizzata, dipendenza mancante in `useEffect`) | correggilo (riga indicata nel log); riproducibile in locale con `pnpm lint` |
 | Ricerca/import BGG: "token not configured" | `BGG_API_TOKEN` vuoto | vedi [`BGG_API_SETUP.md`](BGG_API_SETUP.md) |

@@ -3,14 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import { ResendVerification, RESEND_WAIT_SECONDS } from './ResendVerification';
 
-const mockResend = jest.fn();
-jest.mock('../contexts/AuthContext', () => ({
+const mockResend = vi.fn();
+vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ resendVerification: mockResend }),
 }));
 // The ui components import through the "@/" alias, which Jest does not know
-jest.mock('./ui/button', () => ({ Button: (props) => <button {...props} /> }));
-jest.mock('./ui/input', () => ({ Input: (props) => <input {...props} /> }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+vi.mock('./ui/button', () => ({ Button: (props) => <button {...props} /> }));
+vi.mock('./ui/input', () => ({ Input: (props) => <input {...props} /> }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,7 +39,7 @@ describe('ResendVerification', () => {
   };
 
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     mockResend.mockReset().mockResolvedValue('A new verification email has been sent.');
     toast.success.mockReset();
     toast.error.mockReset();
@@ -49,7 +49,7 @@ describe('ResendVerification', () => {
 
   afterEach(async () => {
     await act(async () => root.unmount());
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('with a known email asks nothing and sends it', async () => {
@@ -82,7 +82,7 @@ describe('ResendVerification', () => {
     // one second at a time: each tick sets the next one after rendering
     for (let i = 0; i < RESEND_WAIT_SECONDS; i += 1) {
       await act(async () => {
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
       });
     }
 

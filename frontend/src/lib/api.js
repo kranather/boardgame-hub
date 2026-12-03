@@ -7,7 +7,7 @@
 //   show errors until a reload.
 import axios from 'axios';
 
-export const API_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
+export const API_URL = `${import.meta.env.REACT_APP_BACKEND_URL}/api`;
 
 // Value the backend expects in X-Requested-With (helper_user_service.py)
 export const CSRF_HEADER_VALUE = 'BoardGameHub';

@@ -1,5 +1,5 @@
 # Build stage
-FROM node:18-alpine as build
+FROM node:24-alpine as build
 
 WORKDIR /app
 
@@ -9,15 +9,15 @@ RUN yarn install --frozen-lockfile
 
 # Copy source and build
 COPY . .
-RUN yarn build
+RUN pnpm build
 
 # Production stage
-FROM node:18-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 
 # Install serve
-RUN yarn global add serve
+RUN npm install --global serve
 
 # Create non-root user
 RUN addgroup -g 1001 -S appgroup && \

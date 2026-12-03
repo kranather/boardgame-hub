@@ -14,8 +14,8 @@ import { isNativeApp, signInWithGoogleNative } from '../helpers/googleAuth';
 import { ResendVerification } from '../components/ResendVerification';
 import { errorMessage } from '../lib/api';
 
-const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
-const ENABLE_REGISTRATION = process.env.REACT_APP_ENABLE_REGISTRATION === 'true';
+const GOOGLE_LOGIN_URL = `${import.meta.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
+const ENABLE_REGISTRATION = import.meta.env.REACT_APP_ENABLE_REGISTRATION === 'true';
 
 // Google "G" logo — official brand colors
 const GoogleIcon = () => (

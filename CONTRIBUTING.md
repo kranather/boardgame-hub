@@ -31,7 +31,7 @@ I messaggi seguono [Conventional Commits](https://www.conventionalcommits.org/),
 
 - Tipi ammessi: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`.
 - Lo scope è facoltativo e in minuscolo: `fix(playgroups): ...`.
-- L'hook `.githooks/commit-msg` rifiuta i messaggi fuori formato (salta i merge e i `chore(release)` della CI). Si attiva da solo con `yarn install` in `frontend/` (`postinstall` imposta `core.hooksPath`); a mano: `git config core.hooksPath .githooks`.
+- L'hook `.githooks/commit-msg` rifiuta i messaggi fuori formato (salta i merge e i `chore(release)` della CI). Si attiva da solo con `pnpm install` in `frontend/` (`postinstall` imposta `core.hooksPath`); a mano: `git config core.hooksPath .githooks`.
 - Il tipo decide la versione al rilascio: `feat` → minor, `fix`/`perf`/`refactor` → patch, `!` o `BREAKING CHANGE:` a inizio riga → major ([`docs/RELEASE.md`](docs/RELEASE.md)).
 - L'oggetto diventa una riga delle note di rilascio per chi sviluppa. Se la modifica si vede nell'app, aggiungi nel corpo una riga `Nota: ...` in italiano, scritta per chi usa l'app ("ora puoi ordinare i giochi per nome"): è l'unico testo che finisce nella parte per gli utenti ([`docs/RELEASE.md`](docs/RELEASE.md#note-di-rilascio)).
 
@@ -53,11 +53,12 @@ python -m pytest
 **Frontend** (da `frontend/`):
 
 ```
-CI=true yarn test --watchAll=false
-CI=true yarn build
+pnpm lint
+pnpm test
+pnpm build
 ```
 
-Con `CI=true` ogni warning ESLint è un errore, come nella pipeline. Su Windows lancia questi comandi da Git Bash.
+`pnpm lint` fallisce a ogni warning ESLint, come nella pipeline.
 
 **Script di deploy e rilascio** (dalla radice del repository, in Git Bash; servono solo se tocchi `cicd/`, `frontend/scripts/` o `.githooks/`):
 
@@ -96,8 +97,8 @@ npx --yes bats@1.11.0 cicd/tests
 
 **Frontend**
 
-- React 19 con Create React App + craco, componenti shadcn/ui in `src/components/ui/`, Tailwind.
-- ESLint: regole di Create React App più quelle degli hook (`craco.config.js`). Un `eslint-disable` va accompagnato da un commento che dice perché.
+- React 19 con Vite e pnpm (test con Vitest), componenti shadcn/ui in `src/components/ui/`, Tailwind.
+- ESLint: regole raccomandate, React e hook (`eslint.config.mjs`); la build di Vite non lo esegue, per questo c'è `pnpm lint`. Un `eslint-disable` va accompagnato da un commento che dice perché.
 - Le chiamate al backend passano da `AuthContext` (`api()`).
 
 **Generale**

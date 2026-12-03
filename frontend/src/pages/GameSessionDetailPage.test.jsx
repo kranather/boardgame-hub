@@ -7,14 +7,14 @@ import { toast } from 'sonner';
 import { renderWithClient } from '../test-utils';
 import { GameSessionDetailPage } from './GameSessionDetailPage';
 
-const mockNavigate = jest.fn();
-const mockApi = { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() };
+const mockNavigate = vi.fn();
+const mockApi = { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() };
 let mockSession;
 let mockGroupRole;
 let mockMissing;
 
 // virtual: Jest does not resolve the package (ESM only)
-jest.mock(
+vi.mock(
   'react-router-dom',
   () => ({
     useNavigate: () => mockNavigate,
@@ -25,8 +25,8 @@ jest.mock(
 // the same api function at every render, as in the app
 const mockApiFn = () => mockApi;
 const mockAuth = { api: mockApiFn, user: { id: 'u-me', nickname: 'ann' } };
-jest.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const person = (id, nickname, status) => ({ user_id: id, nickname, status, color: null });
 const game = (id, name) => ({ id, canonical_name: name, min_players: 2, max_players: 4, metadata_sources: [] });

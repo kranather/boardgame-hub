@@ -7,7 +7,7 @@ import { isGameVisible, withVisibility } from '../../lib/library';
 import { errorMessage } from '../../lib/api';
 import { queryKeys } from '../../lib/queryClient';
 
-const IMPORT_POLL_INTERVAL_MS = parseInt(process.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
+const IMPORT_POLL_INTERVAL_MS = parseInt(import.meta.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
 
 export const useLibrary = ({ navigate }) => {
   const { user, api } = useAuth();

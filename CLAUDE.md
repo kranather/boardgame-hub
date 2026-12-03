@@ -7,7 +7,7 @@ Guida per agenti AI che lavorano su questo repository. Le persone trovano le ste
 BoardGame Hub: gruppi di gioco, sessioni con votazione di data e gioco, librerie condivise con import da BoardGameGeek, notifiche, Google Calendar e feed ICS. Web app più app Android.
 
 - `backend/`: FastAPI, SQLAlchemy 2 async (asyncpg), Alembic, APScheduler, PostgreSQL 15. Python 3.12.
-- `frontend/`: React 19 (Create React App + craco), shadcn/ui, Tailwind; Android con Capacitor 8.
+- `frontend/`: React 19 (Vite + pnpm, Vitest), shadcn/ui, Tailwind; Android con Capacitor 8.
 - `cicd/` e `.woodpecker/`: script di deploy (systemd, nginx) e pipeline di produzione Woodpecker ([`docs/PRODUCTION.md`](docs/PRODUCTION.md)). Nel YAML di Woodpecker niente `$`: la logica sta in `cicd/ci/*.sh`.
 - `docs/`: documentazione in italiano, derivata dal codice. Indice: [`docs/README.md`](docs/README.md).
 
@@ -39,13 +39,14 @@ python -m alembic revision --autogenerate -m "..."
 python -m uvicorn server:app --reload --port 8001
 ```
 
-Frontend, da `frontend/` (Git Bash per le variabili inline):
+Frontend, da `frontend/`:
 
 ```
-yarn install
-yarn start
-CI=true yarn test --watchAll=false
-CI=true yarn build               # come in CI: ogni warning ESLint è un errore
+pnpm install
+pnpm start
+pnpm lint                # ogni warning ESLint è un errore, come in CI
+pnpm test
+pnpm build
 ```
 
 Script di deploy (`cicd/`), dalla radice in Git Bash; in Woodpecker li controllano gli step `shellcheck` e `bats`, prima di qualsiasi deploy:

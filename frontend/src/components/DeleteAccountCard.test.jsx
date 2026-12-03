@@ -3,21 +3,21 @@ import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import { DeleteAccountCard } from './DeleteAccountCard';
 
-const mockDeleteAccount = jest.fn();
-const mockNavigate = jest.fn();
+const mockDeleteAccount = vi.fn();
+const mockNavigate = vi.fn();
 let mockUser;
 
-jest.mock('../contexts/AuthContext', () => ({
+vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser, deleteAccount: mockDeleteAccount }),
 }));
 // virtual: Jest does not resolve the package (ESM only)
-jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }), { virtual: true });
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The ui components import through the "@/" alias, which Jest does not know
-jest.mock('./ui/button', () => ({ Button: (props) => <button {...props} /> }));
-jest.mock('./ui/input', () => ({ Input: (props) => <input {...props} /> }));
-jest.mock('./ui/label', () => ({ Label: (props) => <label {...props} /> }));
-jest.mock('./ui/card', () => ({
+vi.mock('./ui/button', () => ({ Button: (props) => <button {...props} /> }));
+vi.mock('./ui/input', () => ({ Input: (props) => <input {...props} /> }));
+vi.mock('./ui/label', () => ({ Label: (props) => <label {...props} /> }));
+vi.mock('./ui/card', () => ({
   Card: ({ children, ...p }) => <div {...p}>{children}</div>,
   CardHeader: ({ children }) => <div>{children}</div>,
   CardTitle: ({ children }) => <h2>{children}</h2>,

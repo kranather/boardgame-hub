@@ -16,7 +16,7 @@ Web app (e app Android) per organizzare serate di giochi da tavolo tra amici: gr
 |---|---|
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2 async + asyncpg, Alembic, APScheduler |
 | Database | PostgreSQL 15 |
-| Frontend | React 19 (Create React App + craco), Tailwind CSS, shadcn/ui, axios |
+| Frontend | React 19 (Vite), Vitest, Tailwind CSS, shadcn/ui, axios |
 | Mobile | Capacitor 8 (Android), Google Sign-In nativo |
 | Integrazioni | BoardGameGeek XML API2, Google OAuth e Calendar, Resend (email) |
 | CI/CD | Woodpecker (`.woodpecker/production.yaml`): controlli, migrazioni, deploy (systemd e nginx), APK e release GitHub |
@@ -34,12 +34,12 @@ Copy-Item env.example .env          # poi imposta DATABASE_URL_APP / DATABASE_UR
 .\venv\Scripts\python -m uvicorn server:app --reload --port 8001
 
 # frontend (da frontend/)
-yarn install
+pnpm install
 Copy-Item env.example .env.development.local
-yarn start                          # http://localhost:3000
+pnpm start                          # http://localhost:3000
 ```
 
-Test: `python -m pytest` in `backend/` (avvia da solo un PostgreSQL incorporato) e i test Jest in `frontend/`; comandi completi in [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md#5-test-e-controlli).
+Test: `python -m pytest` in `backend/` (avvia da solo un PostgreSQL incorporato) e i test Vitest in `frontend/`; comandi completi in [`docs/LOCAL_SETUP.md`](docs/LOCAL_SETUP.md#5-test-e-controlli).
 
 ## Struttura
 

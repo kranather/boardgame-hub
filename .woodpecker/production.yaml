@@ -100,10 +100,15 @@ steps:
       - node --version
       - bash cicd/ci/write-frontend-env.sh frontend/.env
       - cd frontend
-      - yarn install --frozen-lockfile --network-timeout 600000
-      # CI=true: every ESLint warning fails the build (F2-08)
-      - CI=true yarn test --watchAll=false
-      - CI=true yarn build
+      # Node 24 still ships corepack, but not from Node 25: pnpm is installed
+      # at the version of package.json (F6-02)
+      - npm install --global pnpm@12.26.0
+      - pnpm install --frozen-lockfile
+      # ESLint is its own step now (Vite's build does not run it): every
+      # warning fails (F2-08)
+      - pnpm lint
+      - pnpm test
+      - pnpm build
 
   # --- database ------------------------------------------------------------------
 

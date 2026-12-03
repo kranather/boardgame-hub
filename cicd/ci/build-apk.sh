@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Signed release APK from the React build of the frontend-build step
 # (frontend/build and node_modules are already in the workspace: no second
-# yarn install / yarn build, F8-10). docs/ANDROID.md.
+# pnpm install / pnpm build, F8-10). docs/ANDROID.md.
 #
 # In: ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS
 #     ANDROID_KEY_PASSWORD (secrets), ENV_NAME, optional

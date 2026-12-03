@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { ManualAddDialog } from './ManualAddDialog';
 
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // The dialog is not shown in the library (open decision Q7) but is kept ready.
 test('adds a game by hand with the numbers and lists parsed', async () => {
-  const post = jest.fn().mockResolvedValue({ data: {} });
-  const onAdded = jest.fn();
+  const post = vi.fn().mockResolvedValue({ data: {} });
+  const onAdded = vi.fn();
   render(<ManualAddDialog api={() => ({ post })} onAdded={onAdded} />);
 
   await userEvent.click(screen.getByTestId('add-game-btn'));

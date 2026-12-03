@@ -2,22 +2,23 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import axios from 'axios';
 import { AuthProvider, useAuth } from './AuthContext';
+import { toast } from 'sonner';
 import { queryClient } from '../lib/queryClient';
 
-jest.mock('axios', () => ({ create: jest.fn(), get: jest.fn(), post: jest.fn() }));
-jest.mock('../helpers/googleAuth', () => ({ signOutGoogleNative: jest.fn() }));
-jest.mock('sonner', () => ({ toast: { info: jest.fn(), success: jest.fn(), error: jest.fn() } }));
+vi.mock('axios', () => ({ default: { create: vi.fn(), get: vi.fn(), post: vi.fn() } }));
+vi.mock('../helpers/googleAuth', () => ({ signOutGoogleNative: vi.fn() }));
+vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
 // The client of src/lib/api.js, tested there; here it is the instance each
 // test gives to axios.create, and the 401 handler is kept to call it.
 const mockClient = { onUnauthorized: null };
-jest.mock('../lib/api', () => {
-  const actual = jest.requireActual('../lib/api');
+vi.mock('../lib/api', async () => {
+  const actual = await vi.importActual('../lib/api');
   return {
     ...actual,
-    // a plain function: CRA resets every jest.fn before each test (resetMocks)
+    // a plain function: CRA resets every vi.fn before each test (resetMocks)
     createApiClient: (options) => {
       mockClient.onUnauthorized = options.onUnauthorized;
-      return require('axios').create();
+      return axios.create();
     },
   };
 });
@@ -39,8 +40,8 @@ describe('AuthContext.register', () => {
     localStorage.clear();
     instance = {
       // Not logged in: /auth/me fails on mount.
-      get: jest.fn().mockRejectedValue({ response: { status: 401 } }),
-      post: jest.fn().mockResolvedValue({
+      get: vi.fn().mockRejectedValue({ response: { status: 401 } }),
+      post: vi.fn().mockResolvedValue({
         data: { message: 'Registration successful. Please check your email.' },
       }),
     };
@@ -122,8 +123,8 @@ describe('AuthContext.resendVerification', () => {
   beforeEach(async () => {
     localStorage.clear();
     instance = {
-      get: jest.fn().mockRejectedValue({ response: { status: 401 } }),
-      post: jest.fn().mockResolvedValue({ data: { message: 'Sent.' } }),
+      get: vi.fn().mockRejectedValue({ response: { status: 401 } }),
+      post: vi.fn().mockResolvedValue({ data: { message: 'Sent.' } }),
     };
     axios.create.mockReset().mockReturnValue(instance);
     container = document.createElement('div');
@@ -169,9 +170,9 @@ describe('AuthContext.deleteAccount', () => {
     localStorage.clear();
     localStorage.setItem('token', 'abc');
     instance = {
-      get: jest.fn().mockRejectedValue({ response: { status: 401 } }),
-      post: jest.fn(),
-      delete: jest.fn().mockResolvedValue({ data: { message: 'Account deleted' } }),
+      get: vi.fn().mockRejectedValue({ response: { status: 401 } }),
+      post: vi.fn(),
+      delete: vi.fn().mockResolvedValue({ data: { message: 'Account deleted' } }),
     };
     axios.create.mockReset().mockReturnValue(instance);
     axios.post.mockReset().mockResolvedValue({});
@@ -225,8 +226,8 @@ describe('AuthContext api client', () => {
 
   const mount = async (meResult = Promise.reject({ response: { status: 401 } })) => {
     axios.create.mockReset().mockReturnValue({
-      get: jest.fn().mockReturnValue(meResult),
-      post: jest.fn(),
+      get: vi.fn().mockReturnValue(meResult),
+      post: vi.fn(),
     });
     container = document.createElement('div');
     root = createRoot(container);
@@ -252,7 +253,6 @@ describe('AuthContext api client', () => {
   });
 
   it('a 401 while signed in ends the session and says so', async () => {
-    const { toast } = require('sonner');
     localStorage.setItem('token', 'abc');
     await mount(Promise.resolve({ data: { id: 'u1', nickname: 'ann' } }));
     expect(auth.user).not.toBeNull();
@@ -265,7 +265,6 @@ describe('AuthContext api client', () => {
   });
 
   it('a 401 while signed out (a wrong password) changes nothing', async () => {
-    const { toast } = require('sonner');
     toast.info.mockClear();
     await mount();
 
@@ -302,8 +301,8 @@ describe('AuthContext session renewal (F5-10)', () => {
   beforeEach(() => {
     localStorage.clear();
     instance = {
-      get: jest.fn().mockResolvedValue({ data: { id: 'u1', nickname: 'ann' } }),
-      post: jest.fn().mockResolvedValue({ data: { access_token: 'renewed', user: { id: 'u1' } } }),
+      get: vi.fn().mockResolvedValue({ data: { id: 'u1', nickname: 'ann' } }),
+      post: vi.fn().mockResolvedValue({ data: { access_token: 'renewed', user: { id: 'u1' } } }),
     };
     axios.create.mockReset().mockReturnValue(instance);
     axios.post.mockReset().mockResolvedValue({});

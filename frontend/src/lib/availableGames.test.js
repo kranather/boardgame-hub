@@ -1,4 +1,4 @@
-import { gamesFromAvailableResponse } from './availableGames';
+import { gamesFromAvailableResponse, groupEditions, representativeEdition, ownersLabel } from './availableGames';
 
 describe('gamesFromAvailableResponse', () => {
   it('returns the games of a {group_size, games} response', () => {
@@ -21,7 +21,6 @@ describe('gamesFromAvailableResponse', () => {
 });
 
 describe('groupEditions (F5-15)', () => {
-  const { groupEditions, representativeEdition, ownersLabel } = require('./availableGames');
   const owner = (id, nickname, is_me = false) => ({ user_id: id, nickname, is_me });
   const game = (id, group, owners, extra = {}) => ({ id, canonical_name: id, edition_group: group, owners, ...extra });
 

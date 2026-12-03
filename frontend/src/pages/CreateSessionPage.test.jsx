@@ -7,13 +7,13 @@ import { toast } from 'sonner';
 import { renderWithClient } from '../test-utils';
 import { CreateSessionPage } from './CreateSessionPage';
 
-const mockNavigate = jest.fn();
+const mockNavigate = vi.fn();
 let mockSearch = '';
-const mockApi = { get: jest.fn(), post: jest.fn() };
+const mockApi = { get: vi.fn(), post: vi.fn() };
 let mockUser;
 
 // virtual: Jest does not resolve the package (ESM only)
-jest.mock(
+vi.mock(
   'react-router-dom',
   () => ({
     useNavigate: () => mockNavigate,
@@ -24,10 +24,10 @@ jest.mock(
 // api is the same function at every render, as in the app (useCallback):
 // the page reloads the groups whenever it changes
 const mockApiFn = () => mockApi;
-jest.mock('../contexts/AuthContext', () => ({
+vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ api: mockApiFn, user: mockUser }),
 }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const ME = { user_id: 'u-me', nickname: 'ann', role: 'admin', joined_at: '2029-01-01T00:00:00Z', color: '#111111' };
 const BOB = { user_id: 'u-bob', nickname: 'bob', role: 'member', joined_at: '2029-01-02T00:00:00Z', color: null };
