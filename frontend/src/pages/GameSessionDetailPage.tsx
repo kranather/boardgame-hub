@@ -54,25 +54,27 @@ export const GameSessionDetailPage = () => {
   }
 
   if (!session) return null;
+  // the sections take the session as loaded
+  const loaded = { ...detail, session };
 
   return (
     <div className="space-y-8 animate-fade-in" data-testid="gamesession-detail">
-      <Header {...detail} navigate={navigate} />
-      <TieBreakBanner {...detail} />
-      <ResponseBanner {...detail} />
+      <Header {...loaded} navigate={navigate} />
+      <TieBreakBanner {...loaded} />
+      <ResponseBanner {...loaded} />
 
       <div className="grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6 min-w-0">
-          <FinalDetails {...detail} />
-          <DateSection {...detail} />
-          <GameSection {...detail} />
+          <FinalDetails {...loaded} />
+          <DateSection {...loaded} />
+          <GameSection {...loaded} />
         </div>
-        <ParticipantsCard {...detail} />
+        <ParticipantsCard {...loaded} />
       </div>
 
-      <ActionBar {...detail} />
-      <ForceCloseDialog {...detail} />
-      <GamePickerSheet {...detail} />
+      <ActionBar {...loaded} />
+      <ForceCloseDialog {...loaded} />
+      <GamePickerSheet {...loaded} />
     </div>
   );
 };

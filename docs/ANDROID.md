@@ -34,7 +34,7 @@ Pacchetti diversi (`com.boardgame.hub` e `com.boardgame.hub.testing`) si possono
 
 ## Google Sign-In nativo
 
-Nel browser il login Google è il redirect gestito dal backend; nell'app usa il plugin `@codetrix-studio/capacitor-google-auth` (`src/helpers/googleAuth.js`), che restituisce un `id_token` e un `serverAuthCode` inviati al backend. Il flusso completo è in [`AUTH.md`](AUTH.md).
+Nel browser il login Google è il redirect gestito dal backend; nell'app usa il plugin `@codetrix-studio/capacitor-google-auth` (`src/helpers/googleAuth.ts`), che restituisce un `id_token` e un `serverAuthCode` inviati al backend. Il flusso completo è in [`AUTH.md`](AUTH.md).
 
 Su Google Cloud Console servono:
 
@@ -63,7 +63,7 @@ Un link `https://boardgamehub.kranather.eu/sessions/...` aperto sul telefono apr
 1. l'intent-filter del manifest ha quell'host (da `variables.gradle` o `ANDROID_APPLINKS_HOST`);
 2. il sito pubblica `https://boardgamehub.kranather.eu/.well-known/assetlinks.json` con il pacchetto e lo **SHA-256** del certificato di firma. Il file è `frontend/public/.well-known/assetlinks.json`, finisce nella build e viene distribuito con il frontend; elenca `com.boardgame.hub` con l'impronta del keystore di produzione e `com.boardgame.hub.testing` con quella del keystore di testing (tabella sopra).
 
-Nell'app, `registerDeepLinkHandler` (`src/helpers/deepLinks.js`, registrato in `App.js`) ascolta `appUrlOpen` e passa percorso, query e hash a React Router. Fuori dall'app nativa non fa nulla.
+Nell'app, `registerDeepLinkHandler` (`src/helpers/deepLinks.ts`, registrato in `App.tsx`) ascolta `appUrlOpen` e passa percorso, query e hash a React Router. Fuori dall'app nativa non fa nulla.
 
 Se cambi chiave di firma, aggiorna l'impronta in `assetlinks.json`, altrimenti Android non verifica il dominio e i link si aprono nel browser. Verifica sul telefono: `adb shell pm get-app-links com.boardgame.hub` (stato `verified`).
 

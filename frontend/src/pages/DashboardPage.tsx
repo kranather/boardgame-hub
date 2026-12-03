@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
+import type { AppNotification, GameSession, PlayGroup } from '../lib/types';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -10,9 +11,9 @@ import { statusClass } from '../lib/sessionStatus';
 
 export const DashboardPage = () => {
   const { user, api } = useAuth();
-  const [sessions, setSessions] = useState([]);
-  const [groups, setGroups] = useState([]);
-  const [notifications, setNotifications] = useState([]);
+  const [sessions, setSessions] = useState<GameSession[]>([]);
+  const [groups, setGroups] = useState<PlayGroup[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -204,7 +205,7 @@ export const DashboardPage = () => {
   );
 };
 
-const StatCard = ({ icon, title, value, description, linkTo }) => (
+const StatCard = ({ icon, title, value, description, linkTo }: { icon: ReactNode; title: string; value: number; description: string; linkTo: string }) => (
   <Link to={linkTo}>
     <Card className="bg-card border-border card-hover cursor-pointer">
       <CardContent className="pt-6">
@@ -223,7 +224,7 @@ const StatCard = ({ icon, title, value, description, linkTo }) => (
   </Link>
 );
 
-const SessionCard = ({ session, groups }) => {
+const SessionCard = ({ session, groups }: { session: GameSession; groups: PlayGroup[] }) => {
   const group = groups.find(g => g.id === session.play_group_id);
 
   const acceptedCount = session.participants.filter(p => p.status === 'accepted').length;

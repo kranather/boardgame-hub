@@ -19,6 +19,7 @@ import { toMember } from '../lib/members';
 import { errorMessage } from '../lib/api';
 import { queryKeys } from '../lib/queryClient';
 import { groupSessions } from '../lib/sessionStatus';
+import type { GameSession, PlayGroup } from '../lib/types';
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
   '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
@@ -43,8 +44,8 @@ export const PlayGroupDetailPage = () => {
 
   const queryClient = useQueryClient();
   const { data, isLoading: loading, error: loadError } = useQuery({
-    queryKey: queryKeys.group(groupId),
-    queryFn: async () => {
+    queryKey: queryKeys.group(groupId as string),
+    queryFn: async (): Promise<{ group: PlayGroup; sessions: GameSession[] }> => {
       const [groupRes, sessionsRes] = await Promise.all([
         api().get(`/playgroups/${groupId}`),
         api().get(`/gamesessions?group_id=${groupId}&include_closed=true`),
@@ -55,7 +56,7 @@ export const PlayGroupDetailPage = () => {
   const group = data?.group ?? null;
   const sessions = data?.sessions ?? [];
   // The members come with nickname, avatar and colour (F4-08, F5-06)
-  const members = useMemo(() => (group ? group.members.map(toMember) : []), [group]);
+  const members = useMemo(() => (group ? group.members.map((m) => toMember(m)) : []), [group]);
 
   useEffect(() => {
     if (loadError) {
@@ -70,7 +71,7 @@ export const PlayGroupDetailPage = () => {
     if (groupName !== undefined) setNewName(groupName);
   }, [groupName]);
 
-  const fetchGroup = () => queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) });
+  const fetchGroup = () => queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId as string) });
 
   const isAdmin = members.find(m => m.user_id === user?.id)?.role === 'admin';
 
@@ -90,13 +91,13 @@ export const PlayGroupDetailPage = () => {
   };
 
   const handleUpdateName = async () => {
-    if (!newName.trim() || newName === group.name) {
+    if (!newName.trim() || newName === group?.name) {
       setEditingName(false);
       return;
     }
     try {
       await api().patch(`/playgroups/${groupId}`, { name: newName });
-      queryClient.setQueryData(queryKeys.group(groupId), (current) => ({
+      queryClient.setQueryData<{ group: PlayGroup; sessions: GameSession[] }>(queryKeys.group(groupId as string), (current) => current && ({
         ...current,
         group: { ...current.group, name: newName },
       }));
@@ -108,7 +109,7 @@ export const PlayGroupDetailPage = () => {
     }
   };
 
-  const handleRemoveMember = async (userId) => {
+  const handleRemoveMember = async (userId: string) => {
     try {
       await api().delete(`/playgroups/${groupId}/members/${userId}`);
       toast.success('Member removed');
@@ -118,7 +119,7 @@ export const PlayGroupDetailPage = () => {
     }
   };
 
-  const handlePromoteMember = async (userId) => {
+  const handlePromoteMember = async (userId: string) => {
     try {
       await api().patch(`/playgroups/${groupId}/members/${userId}/promote`);
       toast.success('Member promoted to admin');
@@ -174,7 +175,7 @@ export const PlayGroupDetailPage = () => {
     }
   };
 
-  const handleUpdateMyColor = async (color) => {
+  const handleUpdateMyColor = async (color: string) => {
     try {
       await api().patch(`/playgroups/${groupId}/members/me/color`, { preferred_color: color });
       setColorPickerOpen(false);

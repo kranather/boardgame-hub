@@ -56,7 +56,7 @@ export const SettingsPage = () => {
 
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || '');
   const [bggUsername, setBggUsername] = useState(user?.bgg_username || '');
-  const [emailNotifications, setEmailNotifications] = useState(user?.notification_settings?.email_enabled || false);
+  const [emailNotifications, setEmailNotifications] = useState(Boolean(user?.notification_settings?.email_enabled));
   const [themePreference, setThemePreference] = useState(user?.theme_preference || 'dark');
   const [preferredColor, setPreferredColor] = useState(user?.preferred_color || PRESET_COLORS[0].value);
 
@@ -249,7 +249,7 @@ export const SettingsPage = () => {
                   src={avatarUrl}
                   alt="Avatar preview"
                   className="h-12 w-12 rounded-full object-cover border border-border"
-                  onError={(e) => e.target.style.display = 'none'}
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 />
                 <span className="text-sm text-muted-foreground">Preview</span>
               </div>
@@ -575,7 +575,7 @@ export const SettingsPage = () => {
             <div className="flex items-center gap-2 mt-1">
               <div
                 className="h-9 w-9 rounded-full flex items-center justify-center text-sm font-medium text-white ring-2 ring-offset-2 ring-offset-background"
-                style={{ backgroundColor: preferredColor, ringColor: preferredColor }}
+                style={{ backgroundColor: preferredColor }}
               >
                 {(user?.nickname || '?')[0].toUpperCase()}
               </div>

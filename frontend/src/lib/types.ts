@@ -204,6 +204,6 @@ export interface User {
   google_calendar_name?: string | null;
   google_calendar_integration_enabled?: boolean;
   notification_settings?: Record<string, unknown>;
-  oauth_accounts?: Array<Record<string, unknown>>;
+  oauth_accounts?: Array<{ provider: string; granted_scopes?: string[] }>;
   [key: string]: unknown;
 }

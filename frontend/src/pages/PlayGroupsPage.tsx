@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { Users, Plus, ArrowRight, UserPlus, Star } from 'lucide-react';
 import { errorMessage } from '../lib/api';
 import { queryKeys } from '../lib/queryClient';
+import type { PlayGroup } from '../lib/types';
 
 export const PlayGroupsPage = () => {
   const { api, user, updateUser } = useAuth();
@@ -22,7 +23,7 @@ export const PlayGroupsPage = () => {
   const [joining, setJoining] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data: groups = [], isLoading: loading, error: loadError } = useQuery({
+  const { data: groups = [], isLoading: loading, error: loadError } = useQuery<PlayGroup[]>({
     queryKey: queryKeys.groups,
     queryFn: async () => (await api().get('/playgroups')).data,
   });
@@ -31,7 +32,7 @@ export const PlayGroupsPage = () => {
   }, [loadError]);
   const fetchGroups = () => queryClient.invalidateQueries({ queryKey: queryKeys.groups });
 
-  const handleCreateGroup = async (e) => {
+  const handleCreateGroup = async (e: FormEvent) => {
     e.preventDefault();
     if (!newGroupName.trim()) return;
     
@@ -49,7 +50,7 @@ export const PlayGroupsPage = () => {
     }
   };
 
-  const handleJoinGroup = async (e) => {
+  const handleJoinGroup = async (e: FormEvent) => {
     e.preventDefault();
     if (!inviteCode.trim()) return;
     
@@ -183,7 +184,7 @@ export const PlayGroupsPage = () => {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {groups.map((group, index) => (
-            <GroupCard key={group.id} group={group} index={index} preferredGroupId={user?.preferred_group_id} onSetPreferred={async (groupId) => {
+            <GroupCard key={group.id} group={group} index={index} preferredGroupId={user?.preferred_group_id} onSetPreferred={async (groupId: string) => {
               const newId = user?.preferred_group_id === groupId ? null : groupId;
               try {
                 const response = await api().patch('/users/me', { preferred_group_id: newId });
@@ -199,7 +200,7 @@ export const PlayGroupsPage = () => {
   );
 };
 
-const GroupCard = ({ group, index, preferredGroupId, onSetPreferred }) => {
+const GroupCard = ({ group, index, preferredGroupId, onSetPreferred }: { group: PlayGroup; index: number; preferredGroupId?: string | null; onSetPreferred: (groupId: string) => void }) => {
   const adminCount = group.members.filter(m => m.role === 'admin').length;
   const isPreferred = preferredGroupId === group.id;
 
