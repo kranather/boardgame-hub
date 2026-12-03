@@ -11,7 +11,9 @@ class UserLogin(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
+    # None when the session is in the HttpOnly cookie (web, F5-10): the token
+    # never reaches JavaScript
+    access_token: str | None = None
     token_type: str = "bearer"
     user: UserResponse
 

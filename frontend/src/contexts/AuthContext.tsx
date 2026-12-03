@@ -84,13 +84,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(response.data);
         // F5-10: renew the session at every start, so who uses the app never
         // has to log in again (it lasts SESSION_DAYS from the last start).
-        // A cookie login (Google on the web) gets a new cookie from the
-        // backend; the token of the body is kept only where one was stored.
+        // The web session is the HttpOnly cookie, renewed by the backend. A
+        // token in storage is renewed (Android), or, when the backend answers
+        // with the cookie and no token, it has moved there (a page logged in
+        // before F5-10): the stored one is dropped.
         try {
           const renewed = await api().post('/auth/refresh');
-          if (token && renewed.data?.access_token) {
-            storeToken(renewed.data.access_token);
-            setToken(renewed.data.access_token);
+          if (token) {
+            const renewedToken = renewed.data?.access_token;
+            if (renewedToken) {
+              storeToken(renewedToken);
+              setToken(renewedToken);
+            } else {
+              clearStoredToken();
+              setToken(null);
+            }
           }
         } catch {
           // the current session is still valid: renew at the next start
@@ -112,8 +120,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const login = async (identifier: string, password: string) => {
     const response = await api().post('/auth/login', { identifier, password });
     const { access_token, user: userData } = response.data;
-    storeToken(access_token);
-    setToken(access_token);
+    // no token on the web: the session is the cookie the backend just set
+    if (access_token) {
+      storeToken(access_token);
+      setToken(access_token);
+    }
     setUser(userData);
     return userData;
   };

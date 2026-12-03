@@ -17,6 +17,17 @@ AUTH_COOKIE_NAME = "auth_token"
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# The web app asks for its session in the HttpOnly cookie, with this header on
+# login and refresh (F5-10). Without it the answer is the token in the body,
+# as before: the Android app, and a web page loaded before the change, keep
+# working.
+AUTH_MODE_HEADER = "X-Auth-Mode"
+AUTH_MODE_COOKIE = "cookie"
+
+
+def wants_cookie(request: Request) -> bool:
+    return request.headers.get(AUTH_MODE_HEADER, "").lower() == AUTH_MODE_COOKIE
+
 
 def set_auth_cookie(response: Response, token: str) -> None:
     """The HttpOnly cookie of the web login with Google (and its renewal).

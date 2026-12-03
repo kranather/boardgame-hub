@@ -127,3 +127,50 @@ async def test_reconnecting_the_calendar_still_asks_for_consent(client, make_use
     params = await _google_params(client, monkeypatch, "/api/auth/google/reauthorize", user.headers)
 
     assert params["prompt"] == "consent"
+
+
+# --- the web keeps its session in the cookie only (F5-10) ------------------------------------
+
+COOKIE_MODE = {"X-Auth-Mode": "cookie"}
+
+
+async def test_web_login_sets_the_cookie_and_does_not_hand_out_the_token(client, make_user):
+    user = await make_user()
+
+    response = await client.post(
+        "/api/auth/login",
+        json={"identifier": user.email, "password": user.password},
+        headers=COOKIE_MODE,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["access_token"] is None
+    assert response.json()["user"]["id"] == user.id
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith("auth_token=") and "HttpOnly" in cookie
+    # the cookie alone is a session
+    token = cookie.split("auth_token=", 1)[1].split(";", 1)[0]
+    me = await client.get("/api/auth/me", headers={"Cookie": f"auth_token={token}"})
+    assert me.status_code == 200 and me.json()["id"] == user.id
+
+
+async def test_login_without_the_header_still_answers_with_the_token(client, make_user):
+    """The app (and a page loaded before the change) keep the Bearer flow."""
+    user = await make_user()
+
+    response = await client.post("/api/auth/login", json={"identifier": user.email, "password": user.password})
+
+    assert response.json()["access_token"]
+    assert "set-cookie" not in response.headers
+
+
+async def test_refresh_moves_a_bearer_session_to_the_cookie(client, make_user):
+    """A page with a token in localStorage (logged in before the change) asks
+    for the cookie with its token: it gets the cookie and no new token."""
+    user = await make_user()
+
+    response = await client.post("/api/auth/refresh", headers={**user.headers, **COOKIE_MODE})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["access_token"] is None
+    assert "auth_token=" in response.headers["set-cookie"]

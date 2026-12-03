@@ -77,7 +77,7 @@ Alcune mutazioni read-modify-write sulle colonne JSONB bloccano la riga con `SEL
 ### Autenticazione
 
 - `get_current_user` accetta il JWT dall'header `Authorization: Bearer` **oppure** dal cookie HttpOnly `auth_token`; se ci sono entrambi vince l'header.
-- Email e password: `POST /api/auth/login` restituisce il JWT nel corpo; il frontend lo salva in `localStorage` e lo manda come Bearer.
+- Email e password: sul web `POST /api/auth/login` con `X-Auth-Mode: cookie` imposta il cookie HttpOnly e non restituisce il token (F5-10); senza l'header (app Android) restituisce il JWT nel corpo e il frontend lo salva in `localStorage` e lo manda come Bearer.
 - Google web: redirect OAuth gestito dal backend, che alla fine imposta il cookie `auth_token` (con `COOKIE_DOMAIN`, `Secure`, `SameSite=None` fuori da development) e rimanda al frontend.
 - Google Android: l'app invia l'`id_token` nativo a `POST /api/auth/google/mobile` e riceve il JWT nel corpo.
 - JWT HS256 firmati con `JWT_SECRET`, validità 24 ore. Dettagli in [`AUTH.md`](AUTH.md).
@@ -135,7 +135,7 @@ Dentro il CORS c'è `RequestLoggingMiddleware`: una riga di log per richiesta, `
 | Elemento | Dove | Note |
 |---|---|---|
 | Routing | `src/App.tsx` | Pubbliche: `/`, `/auth`, `/auth/google` (callback). Protette, dentro `Layout`: `/dashboard`, `/groups`, `/groups/:groupId`, `/sessions`, `/sessions/create`, `/sessions/:sessionId`, `/library`, `/settings`, `/notifications`. |
-| Stato di autenticazione | `src/contexts/AuthContext.tsx` | Token in `localStorage`, utente corrente, `api()` che crea un'istanza axios con il Bearer e `withCredentials`. Al caricamento prova sempre `GET /auth/me` (copre il login via cookie). |
+| Stato di autenticazione | `src/contexts/AuthContext.tsx` | Utente corrente (e il token in `localStorage` solo su Android), `api()` che crea un'istanza axios con `withCredentials`, l'header CSRF e, sul web, `X-Auth-Mode: cookie`. Al caricamento prova sempre `GET /auth/me` (copre il login via cookie). |
 | Layout | `src/components/Layout.tsx` | Navigazione, menu utente, notifiche: polling ogni 30 s con TanStack Query, che lo sospende a scheda nascosta e ricarica quando si torna (F5-02). |
 | Cache dei dati | `src/lib/queryClient.ts` | TanStack Query (F5-02): un solo `QueryClient`, le chiavi in `queryKeys`. Le pagine leggono con `useQuery` e dopo una modifica invalidano la chiave (`invalidateQueries`). 4xx non si ritenta, 5xx e rete una volta. `AuthContext` svuota la cache a logout e a 401, così il prossimo utente non vede i dati del precedente. |
 | Pagine | `src/pages/` | Una per route; le tre più grandi sono scomposte (F5-03…F5-05): creazione sessione (`src/components/create-session/`), dettaglio sessione (`src/components/session-detail/`) e libreria (`src/components/library/`). Ciascuna ha un hook con stato e azioni (`useCreateSessionForm`, `useSessionDetail`, `useLibrary`) e un componente per passo o sezione; la pagina compone. |

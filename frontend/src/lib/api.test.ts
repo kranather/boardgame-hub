@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { InternalAxiosRequestConfig } from 'axios';
 import { clearStoredToken, createApiClient, errorMessage, storeToken } from './api';
 
@@ -29,6 +30,20 @@ describe('createApiClient', () => {
     expect(seen[0].headers.Authorization).toBeUndefined();
     expect(seen[1].headers.Authorization).toBe('Bearer t1');
     expect(seen[1].withCredentials).toBe(true);
+  });
+
+  it('asks for the session in the cookie on the web, and not in the app (F5-10)', async () => {
+    const seen: InternalAxiosRequestConfig[] = [];
+    await createApiClient({ adapter: fakeAdapter(200, seen) }).get('/a');
+    expect(seen[0].headers['X-Auth-Mode']).toBe('cookie');
+
+    const native = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    try {
+      await createApiClient({ adapter: fakeAdapter(200, seen) }).get('/b');
+      expect(seen[1].headers['X-Auth-Mode']).toBeUndefined();
+    } finally {
+      native.mockRestore();
+    }
   });
 
   it('calls onUnauthorized on a 401, and still rejects', async () => {

@@ -23,9 +23,9 @@ sequenceDiagram
     API-->>FE: 200 {message}
     U->>API: GET /api/auth/verify-email?token=... (dal link)
     API-->>U: 302 verso APP_URL/auth
-    FE->>API: POST /api/auth/login {identifier, password}
-    API-->>FE: 200 {access_token, user}
-    FE->>FE: token in localStorage, Bearer sulle chiamate
+    FE->>API: POST /api/auth/login {identifier, password} (X-Auth-Mode: cookie)
+    API-->>FE: 200 {user} e Set-Cookie auth_token (HttpOnly)
+    FE->>API: le chiamate seguenti mandano il cookie e X-Requested-With
 ```
 
 - **Registrazione** (`POST /auth/register`): email (normalizzata in minuscolo, unica senza distinzione di maiuscole), nickname (3-30 caratteri: lettere di qualsiasi alfabeto, cifre, `_ . -`; unico senza distinzione di maiuscole), password (12-60 caratteri, diversa da nickname ed email). Se l'email esiste ma non è verificata → 400 che invita al reinvio. Se l'invio dell'email fallisce la registrazione riesce comunque (errore nel log). La risposta **non** contiene token.
@@ -75,12 +75,13 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 
 ## Lato frontend
 
-`AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Poi rinnova la sessione (`POST /auth/refresh`, F5-10).
+`AuthContext` tiene l'utente corrente e, **solo nell'app Android**, il token in `localStorage`. Sul web la sessione è il cookie HttpOnly e nessun token passa da JavaScript (F5-10). Al caricamento chiama sempre `GET /auth/me`; se fallisce cancella l'eventuale token locale. Poi rinnova la sessione (`POST /auth/refresh`). Una pagina che aveva ancora un token in `localStorage` (login fatto prima di F5-10) lo manda al rinnovo con `X-Auth-Mode: cookie`: il backend risponde con il cookie e senza token, e la pagina cancella quello salvato.
 
 Tutte le chiamate passano da **un solo client** (`src/lib/api.ts`, F5-01), che le pagine ottengono con `api()`:
 
 - base URL, `withCredentials: true` e l'header CSRF `X-Requested-With: BoardGameHub` (F4-04);
-- il Bearer, letto dal `localStorage` a **ogni** richiesta: un token rinnovato o cancellato vale subito;
+- l'header `X-Auth-Mode: cookie` sul web (non nell'app): chiede al backend la sessione nel cookie, a login e rinnovo. Senza l'header la risposta ha il token nel corpo, come prima: l'app Android e una pagina caricata prima del cambiamento continuano a funzionare;
+- il Bearer (app, o token rimasto da prima), letto dal `localStorage` a **ogni** richiesta: un token rinnovato o cancellato vale subito;
 - un **401 mentre l'utente è connesso** chiude la sessione (token cancellato, utente a `null`, avviso) e le pagine protette riportano a `/auth`. Un 401 mentre non è connesso (password sbagliata) è solo la risposta da mostrare;
 - `errorMessage(error, fallback)` per i messaggi d'errore: il `detail` del backend quando è un testo; per un 422 di validazione, che è una lista di oggetti, un testo leggibile come `email: value is not a valid email address` (prima compariva "[object Object]"); un messaggio apposito se il server non risponde.
 
@@ -105,9 +106,9 @@ Il consenso comprende sempre anche il **calendario** (`calendar.app.created`), a
 
 | | Web, login Google | Web, login con password | Android (Google o password) |
 |---|---|---|---|
-| Dove sta il token | cookie HttpOnly `auth_token` (dominio `COOKIE_DOMAIN`), mai leggibile da JavaScript | `localStorage` del browser, mandato come `Authorization: Bearer` | `localStorage` della WebView dell'app (resta tra un'apertura e l'altra) |
+| Dove sta il token | cookie HttpOnly `auth_token` (dominio `COOKIE_DOMAIN`), mai leggibile da JavaScript | **lo stesso cookie** (dal F5-10; prima `localStorage` e Bearer) | `localStorage` della WebView dell'app (resta tra un'apertura e l'altra) |
 | Quanto dura | **30 giorni** (`SESSION_DAYS`) dall'ultimo avvio (prima 24 ore) | **30 giorni** dall'ultimo avvio | **30 giorni** dall'ultimo avvio |
-| Rinnovo | a ogni avvio: `POST /auth/refresh` rinnova il cookie | a ogni avvio: nuovo token in `localStorage` | a ogni avvio: nuovo token in `localStorage` |
+| Rinnovo | a ogni avvio: `POST /auth/refresh` rinnova il cookie | a ogni avvio: `POST /auth/refresh` rinnova il cookie | a ogni avvio: nuovo token in `localStorage` |
 | Ogni quanto si rifà il login | solo dopo 30 giorni senza aprire l'app, o dopo "esci da tutti i dispositivi" | idem | idem (prima: **ogni giorno**) |
 
 - La durata è `SESSION_DAYS` in `app/config.py` (variabile d'ambiente, default 30; prima la costante `JWT_EXPIRATION_HOURS = 24`). `TOKEN_EXPIRY_HOURS` riguarda il link di verifica dell'email, non la sessione. Il cookie ha la stessa durata (`max_age`).
@@ -166,5 +167,5 @@ Il limite per identificativo rallenta chi prova molte password su un account da 
 
 | Tema | Stato | Task |
 |---|---|---|
-| Due meccanismi (localStorage + cookie) | da unificare | F5-10 (Q3) |
+| Due meccanismi (localStorage + cookie) | unificati sul web: cookie HttpOnly per tutti i login; il token resta solo su Android | F5-10 (Q3), fatto |
 | Revoca di un singolo dispositivo | solo "esci da tutti i dispositivi" (F5-10); il logout normale cancella il token solo su quel dispositivo | — |

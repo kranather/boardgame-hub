@@ -328,6 +328,31 @@ describe('AuthContext session renewal (F5-10)', () => {
     expect(localStorage.getItem('token')).toBeNull();
   });
 
+  it('a token left in the page by an older login moves to the cookie (F5-10)', async () => {
+    localStorage.setItem('token', 'old');
+    // the backend answers the renewal with the cookie and no token
+    instance.post.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    await mount();
+
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(auth.token).toBeNull();
+    expect(auth.user).toEqual({ id: 'u1', nickname: 'ann' });
+  });
+
+  it('a web login has no token to store: the session is the cookie', async () => {
+    instance.get.mockRejectedValue({ response: { status: 401 } });
+    instance.post.mockResolvedValue({ data: { user: { id: 'u1', nickname: 'ann' } } });
+    await mount();
+
+    await act(async () => {
+      await auth.login('ann', 'a-long-password');
+    });
+
+    expect(instance.post).toHaveBeenCalledWith('/auth/login', { identifier: 'ann', password: 'a-long-password' });
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(auth.user).toEqual({ id: 'u1', nickname: 'ann' });
+  });
+
   it('a failed renewal keeps the user signed in', async () => {
     localStorage.setItem('token', 'old');
     instance.post.mockRejectedValue({ response: { status: 500 } });
