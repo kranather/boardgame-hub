@@ -15,7 +15,7 @@ import { Capacitor } from '@capacitor/core';
 // We work around it by wrapping the plugin in a plain object: { plugin: ... }
 // is NOT thenable, so the Promise resolves cleanly.
 
-let googleAuthPluginPromise = null;
+let googleAuthPluginPromise: Promise<{ plugin: typeof import("@codetrix-studio/capacitor-google-auth").GoogleAuth }> | null = null;
 
 const loadPlugin = () => {
   if (!googleAuthPluginPromise) {
@@ -64,7 +64,7 @@ export const initializeNativeGoogleAuth = async () => {
 //                   access_token + refresh_token from Google. Present
 //                   when forceCodeForRefreshToken + grantOfflineAccess
 //                   are enabled.
-export const signInWithGoogleNative = async () => {
+export const signInWithGoogleNative = async (): Promise<{ idToken: string; serverAuthCode: string | null }> => {
   const { plugin: GoogleAuth } = await loadPlugin();
   const result = await GoogleAuth.signIn();
   const idToken = result?.authentication?.idToken;
