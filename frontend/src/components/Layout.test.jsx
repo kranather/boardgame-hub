@@ -5,26 +5,26 @@ import { focusManager } from '@tanstack/react-query';
 import { renderWithClient } from '../test-utils';
 import { Layout } from './Layout';
 
-const mockApi = { get: jest.fn(), patch: jest.fn(), post: jest.fn() };
+const mockApi = { get: vi.fn(), patch: vi.fn(), post: vi.fn() };
 
-jest.mock(
+vi.mock(
   'react-router-dom',
   () => ({
     Link: ({ to, children }) => <a href={to}>{children}</a>,
     useLocation: () => ({ pathname: '/dashboard' }),
-    useNavigate: () => jest.fn(),
+    useNavigate: () => vi.fn(),
   }),
   { virtual: true }
 );
 const mockApiFn = () => mockApi;
-const mockAuth = { api: mockApiFn, user: { id: 'u-me', nickname: 'ann' }, logout: jest.fn() };
-jest.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+const mockAuth = { api: mockApiFn, user: { id: 'u-me', nickname: 'ann' }, logout: vi.fn() };
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const notificationCalls = () => mockApi.get.mock.calls.filter((c) => c[0] === '/notifications?limit=100').length;
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   mockApi.get.mockReset().mockResolvedValue({
     data: [{ id: 'n1', type: 'session_invite', message: 'You are invited', read: false, created_at: '2029-01-01T10:00:00Z', data: {} }],
   });
@@ -33,7 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   focusManager.setFocused(undefined);
-  jest.useRealTimers();
+  vi.useRealTimers();
 });
 
 test('polls the notifications every 30 seconds while the tab is shown', async () => {
@@ -41,9 +41,9 @@ test('polls the notifications every 30 seconds while the tab is shown', async ()
   await act(async () => {});
   expect(notificationCalls()).toBe(1);
 
-  await act(async () => { jest.advanceTimersByTime(30000); });
+  await act(async () => { vi.advanceTimersByTime(30000); });
   expect(notificationCalls()).toBe(2);
-  await act(async () => { jest.advanceTimersByTime(30000); });
+  await act(async () => { vi.advanceTimersByTime(30000); });
   expect(notificationCalls()).toBe(3);
   expect(screen.getByText('page')).toBeInTheDocument();
 });
@@ -54,7 +54,7 @@ test('stops polling while the tab is hidden and reloads when it is shown again',
   expect(notificationCalls()).toBe(1);
 
   act(() => focusManager.setFocused(false));
-  await act(async () => { jest.advanceTimersByTime(120000); });
+  await act(async () => { vi.advanceTimersByTime(120000); });
   expect(notificationCalls()).toBe(1);
 
   await act(async () => { focusManager.setFocused(true); });

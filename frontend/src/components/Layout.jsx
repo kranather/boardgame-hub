@@ -18,7 +18,7 @@ import {
   notificationTargetPath,
 } from '../lib/notifications';
 
-const ENV = process.env.REACT_APP_ENV?.toLowerCase();
+const ENV = import.meta.env.REACT_APP_ENV?.toLowerCase();
 const ENV_CHIP_STYLES = {
   development: 'bg-red-500/20 border-red-400/60 text-red-300',
   testing:     'bg-yellow-500/20 border-yellow-400/60 text-yellow-300',

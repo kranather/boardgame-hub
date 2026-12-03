@@ -41,7 +41,7 @@ const NATIVE_SCOPES = [
 
 export const initializeNativeGoogleAuth = async () => {
   if (!isNativeApp()) return;
-  const serverClientId = process.env.REACT_APP_GOOGLE_CLIENT_ID_WEB;
+  const serverClientId = import.meta.env.REACT_APP_GOOGLE_CLIENT_ID_WEB;
   if (!serverClientId) {
     // eslint-disable-next-line no-console
     console.warn('[GoogleAuth] REACT_APP_GOOGLE_CLIENT_ID_WEB not set: mobile Google Sign-In will not work.');

@@ -6,21 +6,21 @@ import { toast } from 'sonner';
 import { renderWithClient } from '../test-utils';
 import { PlayGroupsPage } from './PlayGroupsPage';
 
-const mockApi = { get: jest.fn(), post: jest.fn(), patch: jest.fn() };
+const mockApi = { get: vi.fn(), post: vi.fn(), patch: vi.fn() };
 let mockGroups;
 let mockUser;
-const mockUpdateUser = jest.fn();
+const mockUpdateUser = vi.fn();
 
-jest.mock(
+vi.mock(
   'react-router-dom',
   () => ({ Link: ({ to, children }) => <a href={to}>{children}</a> }),
   { virtual: true }
 );
 const mockApiFn = () => mockApi;
-jest.mock('../contexts/AuthContext', () => ({
+vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ api: mockApiFn, user: mockUser, updateUser: mockUpdateUser }),
 }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const member = (id, role) => ({ user_id: id, role, nickname: id, color: null });
 const group = (id, name) => ({ id, name, members: [member('u-me', 'admin'), member('u-bob', 'member')] });

@@ -1,17 +1,17 @@
 # BoardGame Hub — Frontend
 
-Single-page app React 19 (Create React App + [craco](https://craco.js.org/)), Tailwind CSS e componenti shadcn/ui. Lo stesso build viene impacchettato come app Android con Capacitor.
+Single-page app React 19 ([Vite](https://vite.dev/), pnpm, test con Vitest), Tailwind CSS e componenti shadcn/ui. Lo stesso build viene impacchettato come app Android con Capacitor.
 
 ## Avvio in locale
 
-Requisiti: Node.js 22 e Yarn 1. Il backend deve essere in esecuzione (di default su `http://localhost:8001`).
+Requisiti: Node.js 24 e pnpm 12 (`npm install -g pnpm`). Il backend deve essere in esecuzione (di default su `http://localhost:8001`).
 
 ```bash
-yarn install
-yarn start          # http://localhost:3000
+pnpm install
+pnpm start          # http://localhost:3000
 ```
 
-Le variabili si leggono **solo all'avvio**: dopo averle cambiate, riavviare `yarn start`. In locale vanno in `frontend/.env.development.local` (ignorato da git), partendo dal modello [`env.example`](env.example) (`Copy-Item env.example .env.development.local`):
+Le variabili si leggono **solo all'avvio**: dopo averle cambiate, riavviare `pnpm start`. In locale vanno in `frontend/.env.development.local` (ignorato da git), partendo dal modello [`env.example`](env.example) (`Copy-Item env.example .env.development.local`):
 
 | Variabile | Obbligatoria | Uso |
 |---|---|---|
@@ -32,11 +32,12 @@ REACT_APP_ENABLE_REGISTRATION=true
 
 | Comando | Cosa fa |
 |---|---|
-| `yarn start` | Server di sviluppo con ricaricamento automatico |
-| `CI=true yarn test --watchAll=false` | Test Jest una volta sola (in Woodpecker gira prima del build) |
-| `yarn build` | Build di produzione in `build/`, con ESLint (regole Create React App + hooks, vedi `craco.config.js`). Con `CI=true`, come nella pipeline, ogni warning ESLint fa fallire la build. |
-| `yarn android:dev` / `yarn android:release` | Build + `cap sync` + APK debug / release |
-| `yarn android:local` | APK firmato in locale (`scripts/build-apk-local.sh`) |
+| `pnpm start` | Server di sviluppo con ricaricamento automatico |
+| `pnpm lint` | ESLint con `--max-warnings 0` (la build di Vite non lo esegue): in Woodpecker gira prima dei test |
+| `pnpm test` | Test Vitest una volta sola; `pnpm test:watch` li rilancia a ogni modifica |
+| `pnpm build` | Build di produzione in `build/` (la cartella che leggono gli script di deploy e di Capacitor). |
+| `pnpm android:dev` / `pnpm android:release` | Build + `cap sync` + APK debug / release |
+| `pnpm android:local` | APK firmato in locale (`scripts/build-apk-local.sh`) |
 
 ## Struttura
 
@@ -50,7 +51,7 @@ src/
   hooks/
 ```
 
-I test Jest stanno accanto al codice (`*.test.js`).
+I test Vitest stanno accanto al codice (`*.test.js`, `*.test.jsx`).
 
 ## Deploy
 

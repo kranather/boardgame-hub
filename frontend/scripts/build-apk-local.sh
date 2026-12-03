@@ -4,8 +4,8 @@
 # (which is gitignored — secrets never leave your machine).
 #
 # Usage:
-#   yarn android:local              # build only
-#   yarn android:local --install    # also adb install -r on the connected device
+#   pnpm android:local              # build only
+#   pnpm android:local --install    # also adb install -r on the connected device
 #
 # The output APK is written to frontend/boardgame-hub-vX.Y.Z-testing-local.apk
 # and is signed with the keystore you point to in .env.local-build, so it has
@@ -86,7 +86,7 @@ EOF
 
 echo ""
 echo "==> [1/4] Building React (production)..."
-CI=false DISABLE_ESLINT_PLUGIN=true yarn build
+pnpm build
 
 echo ""
 echo "==> [2/4] cap sync android..."

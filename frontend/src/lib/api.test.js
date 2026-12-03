@@ -31,7 +31,7 @@ describe('createApiClient', () => {
   });
 
   it('calls onUnauthorized on a 401, and still rejects', async () => {
-    const onUnauthorized = jest.fn();
+    const onUnauthorized = vi.fn();
     const client = createApiClient({ onUnauthorized, adapter: fakeAdapter(401, []) });
 
     await expect(client.get('/me')).rejects.toBeDefined();
@@ -39,7 +39,7 @@ describe('createApiClient', () => {
   });
 
   it('does not call it for other errors', async () => {
-    const onUnauthorized = jest.fn();
+    const onUnauthorized = vi.fn();
     const client = createApiClient({ onUnauthorized, adapter: fakeAdapter(403, []) });
 
     await expect(client.get('/x')).rejects.toBeDefined();

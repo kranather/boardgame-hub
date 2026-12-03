@@ -45,7 +45,7 @@ const PRESET_COLORS = [
   { value: '#64748b', label: 'Slate'   },
 ];
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = import.meta.env.REACT_APP_BACKEND_URL;
 const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
 const DEFAULT_GOOGLE_CALENDAR_NAME = 'BoardGameHub - Sessions';
 

@@ -1,6 +1,6 @@
 # App Android
 
-L'app Android è il frontend React impacchettato con **Capacitor 8** (`frontend/android/`). Non c'è codice nativo scritto a mano oltre alla configurazione Gradle e al manifest: la WebView carica la stessa build di `yarn build`.
+L'app Android è il frontend React impacchettato con **Capacitor 8** (`frontend/android/`). Non c'è codice nativo scritto a mano oltre alla configurazione Gradle e al manifest: la WebView carica la stessa build di `pnpm build`.
 
 ## Configurazione
 
@@ -72,7 +72,7 @@ Se cambi chiave di firma, aggiorna l'impronta in `assetlinks.json`, altrimenti A
 Lo step `build-apk` di [`.woodpecker/production.yaml`](../.woodpecker/production.yaml) (solo `main`, immagine `mingc/android-build-box`) esegue [`cicd/ci/build-apk.sh`](../cicd/ci/build-apk.sh):
 
 1. controlla che i quattro segreti di firma ci siano e decodifica `ANDROID_KEYSTORE_BASE64` in `/tmp/release.keystore` (cancellato a fine step);
-2. non ricompila React: usa `frontend/build` e `node_modules` dello step `frontend-build` (F8-10), che ha già fatto test e ESLint;
+2. non ricompila React: usa `frontend/build` e `node_modules` dello step `frontend-build` (F8-10), che ha già fatto lint e test;
 3. `npx cap sync android`, `./gradlew assembleRelease --console=plain`, **in silenzio** (F8-17): l'output completo va in un file temporaneo, e nel log dello step compare una riga per comando; se un comando fallisce, lo step stampa le ultime 200 righe del suo output (`BUILD_LOG_TAIL`) ed esce con errore. Migliaia di righe di log inviate a Woodpecker mentre Gradle satura il disco del CT 105 tenevano bloccato il database SQLite di Woodpecker, e il server uccideva la pipeline prima di `release`;
 4. copia l'APK in `dist/boardgame-hub-v<versione>.apk` (con `-<ambiente>` se l'ambiente non è `production`), che lo step `release` allega alla release GitHub.
 
@@ -84,10 +84,10 @@ Prerequisiti: JDK 21 e Android SDK (per esempio quelli di Android Studio), `bash
 
 | Comando (da `frontend/`) | Risultato |
 |---|---|
-| `yarn android:dev` | build React, `cap sync`, APK **debug** (`android/app/build/outputs/apk/debug/`), firmato con la chiave di debug: il login Google nativo non funziona |
-| `yarn android:release` | come sopra ma `assembleRelease`; firmato solo se le variabili `ANDROID_KEYSTORE_*` sono impostate |
-| `yarn android:local` | `scripts/build-apk-local.sh`: APK release firmato come in CI |
-| `yarn android:local --install` | in più `adb install -r` sul telefono collegato |
+| `pnpm android:dev` | build React, `cap sync`, APK **debug** (`android/app/build/outputs/apk/debug/`), firmato con la chiave di debug: il login Google nativo non funziona |
+| `pnpm android:release` | come sopra ma `assembleRelease`; firmato solo se le variabili `ANDROID_KEYSTORE_*` sono impostate |
+| `pnpm android:local` | `scripts/build-apk-local.sh`: APK release firmato come in CI |
+| `pnpm android:local --install` | in più `adb install -r` sul telefono collegato |
 
 `scripts/build-apk-local.sh` legge le variabili da `frontend/.env.local-build` (ignorato da git): `REACT_APP_BACKEND_URL`, `REACT_APP_IMPORT_POLL_INTERVAL_MS`, `REACT_APP_ENABLE_REGISTRATION`, `REACT_APP_ENV`, `REACT_APP_GOOGLE_CLIENT_ID_WEB`, `ANDROID_APP_ID_SUFFIX` (può essere vuota), `ANDROID_VERSION_NAME_SUFFIX`, `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Il messaggio d'errore dello script cita un modello `.env.local-build.example`, che però non è nel repository: crea il file a mano con queste chiavi. Lo script salva il tuo `frontend/.env`, lo sostituisce per la build e lo ripristina alla fine, anche in caso di errore. L'APK finisce in `frontend/boardgame-hub-v<versione>-<env>-local.apk`.
 

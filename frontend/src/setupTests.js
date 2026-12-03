@@ -1,4 +1,4 @@
-// Loaded by Jest before every test file (Create React App convention).
+// Loaded by Vitest before every test file.
 // Matchers like toBeInTheDocument / toBeDisabled (F5-11).
 import '@testing-library/jest-dom';
 
