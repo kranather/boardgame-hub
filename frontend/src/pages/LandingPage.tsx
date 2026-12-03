@@ -68,7 +68,7 @@ export const LandingPage = () => {
             <div className="relative animate-fade-in animation-delay-200">
               <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-border shadow-2xl">
                 <img 
-                  src="https://images.unsplash.com/photo-1769288361254-abb4783a6070?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwxfHxib2FyZCUyMGdhbWUlMjBjb2xsZWN0aW9uJTIwc2hlbGYlMjBtb2Rlcm58ZW58MHx8fHwxNzY5MzQxMDEyfDA&ixlib=rb-4.1.0&q=85"
+                  src="/images/hero-collection.jpg"
                   alt={t('landing.heroAlt')}
                   className="w-full h-full object-cover"
                 />
@@ -95,19 +95,19 @@ export const LandingPage = () => {
               icon={<Users className="h-6 w-6" />}
               title={t('groups.title')}
               description={t('landing.featureGroups')}
-              image="https://images.pexels.com/photos/8111328/pexels-photo-8111328.jpeg"
+              image="/images/feature-groups.jpg"
             />
             <FeatureCard 
               icon={<Calendar className="h-6 w-6" />}
               title={t('landing.sessionPlanning')}
               description={t('landing.featureSessions')}
-              image="https://images.pexels.com/photos/8111324/pexels-photo-8111324.jpeg"
+              image="/images/feature-sessions.jpg"
             />
             <FeatureCard 
               icon={<Dice6 className="h-6 w-6" />}
               title={t('landing.gameLibrary')}
               description={t('landing.featureLibrary')}
-              image="https://images.unsplash.com/photo-1698226929469-89f978943470?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwyfHxib2FyZCUyMGdhbWUlMjBjb2xsZWN0aW9uJTIwc2hlbGYlMjBtb2Rlcm58ZW58MHx8fHwxNzY5MzQxMDEyfDA&ixlib=rb-4.1.0&q=85"
+              image="/images/hero-shelf.jpg"
             />
           </div>
         </div>

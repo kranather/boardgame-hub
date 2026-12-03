@@ -43,10 +43,9 @@ I dati sono conservati su un server del titolare, in Italia. Per funzionare, l'a
 | Servizio | Per cosa | Cosa riceve |
 |---|---|---|
 | **Cloudflare** | protezione e connessione sicura (HTTPS) tra il tuo dispositivo e il server | il traffico verso l'app, compreso il tuo indirizzo IP |
-| **Google** | accesso con Google; Google Calendar (se lo attivi); caratteri tipografici (Google Fonts); foto del profilo | i dati del login, gli eventi del calendario secondario, il tuo indirizzo IP quando il browser scarica caratteri e foto |
+| **Google** | accesso con Google; Google Calendar (se lo attivi); foto del profilo | i dati del login, gli eventi del calendario secondario, il tuo indirizzo IP quando il browser scarica la foto del profilo |
 | **Resend** | invio delle email | il tuo indirizzo email e il testo del messaggio |
 | **BoardGameGeek** | importazione della tua collezione di giochi; immagini dei giochi | il nome utente BoardGameGeek che indichi; il tuo indirizzo IP quando il browser scarica le immagini |
-| **Unsplash, Pexels** | immagini delle pagine iniziale e di accesso | il tuo indirizzo IP quando il browser scarica le immagini |
 
 Alcuni di questi servizi hanno sede negli Stati Uniti. Il trasferimento avviene con le garanzie previste dal GDPR (per esempio l'EU-US Data Privacy Framework o le clausole contrattuali standard di ciascun fornitore).
 
@@ -119,10 +118,9 @@ The data is stored on a server owned by the controller, in Italy. To work, the a
 | Service | What for | What it receives |
 |---|---|---|
 | **Cloudflare** | protection and secure connection (HTTPS) between your device and the server | the traffic to the app, including your IP address |
-| **Google** | Sign in with Google; Google Calendar (if you turn it on); fonts (Google Fonts); profile pictures | sign-in data, the events of the secondary calendar, your IP address when your browser downloads fonts and pictures |
+| **Google** | Sign in with Google; Google Calendar (if you turn it on); profile pictures | sign-in data, the events of the secondary calendar, your IP address when your browser downloads the profile picture |
 | **Resend** | sending emails | your email address and the text of the message |
 | **BoardGameGeek** | importing your game collection; game images | the BoardGameGeek username you enter; your IP address when your browser downloads the images |
-| **Unsplash, Pexels** | images on the home and sign-in pages | your IP address when your browser downloads the images |
 
 Some of these services are based in the United States. Transfers rely on the safeguards provided by the GDPR (for example the EU-US Data Privacy Framework or each provider's standard contractual clauses).
 
