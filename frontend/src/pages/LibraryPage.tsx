@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useLibrary } from '../components/library/useLibrary';
 import { LibraryHeader } from '../components/library/LibraryHeader';
 import { ImportProgress } from '../components/library/ImportProgress';
@@ -9,6 +10,7 @@ import { GameDetailDialog } from '../components/library/GameDetailDialog';
 // The library page: header with the imports, filters, the grid of games and the
 // details of the selected one. State and actions are in useLibrary (F5-05).
 export const LibraryPage = () => {
+  useTranslation(); // draws again when the language changes
   const navigate = useNavigate();
   const library = useLibrary({ navigate });
   const { api, loading, importJob, selectedGameId, setSelectedGameId } = library;

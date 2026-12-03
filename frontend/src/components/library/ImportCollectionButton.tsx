@@ -1,4 +1,5 @@
 // The import button of the library, by state of the import job (F5-05).
+import { t } from 'i18next';
 import { Button } from '../ui/button';
 import { Download, Loader2, CheckCircle2 } from 'lucide-react';
 import type { Library } from './useLibrary';
@@ -6,7 +7,7 @@ import type { Library } from './useLibrary';
 export const ImportCollectionButton = ({ importJob, handleStartImport, handleAcknowledgeImport }: Pick<Library, 'importJob' | 'handleStartImport' | 'handleAcknowledgeImport'>) => (
   importJob?.status === 'running' ? (
     <Button variant="outline" className="rounded-full gap-2" disabled data-testid="import-collection-btn">
-      <Loader2 className="h-4 w-4 animate-spin" /> Import in progress...
+      <Loader2 className="h-4 w-4 animate-spin" /> {t('library.import.inProgress')}
     </Button>
   ) : importJob?.status === 'done' ? (
     <Button
@@ -15,7 +16,7 @@ export const ImportCollectionButton = ({ importJob, handleStartImport, handleAck
       onClick={handleAcknowledgeImport}
       data-testid="import-done-btn"
     >
-      <CheckCircle2 className="h-4 w-4" /> Import Done!
+      <CheckCircle2 className="h-4 w-4" /> {t('library.import.done')}
     </Button>
   ) : (
     <Button
@@ -24,7 +25,7 @@ export const ImportCollectionButton = ({ importJob, handleStartImport, handleAck
       onClick={handleStartImport}
       data-testid="import-collection-btn"
     >
-      <Download className="h-4 w-4" /> Import BGG Collection
+      <Download className="h-4 w-4" /> {t('library.import.start')}
     </Button>
   )
 );

@@ -477,5 +477,106 @@
       "proposedDay": "Proposed session day",
       "proposedDays": "Proposed poll days"
     }
+  },
+  "library": {
+    "loadFailed": "Failed to load library",
+    "needBggUsername": "Please set your BGG username in Settings first",
+    "importStartFailed": "Failed to start import",
+    "importAckFailed": "Failed to acknowledge import",
+    "bggSearchFailed": "BGG search failed",
+    "imported": "Game imported!",
+    "importFailed": "Import failed",
+    "removed": "Game removed from library",
+    "removeFailed": "Failed to remove game",
+    "visibleToast": "Game will be offered for sessions",
+    "hiddenToast": "Game hidden from sessions",
+    "visibilityFailed": "Could not change the visibility",
+    "title": "My Library",
+    "count_one": "{{count}} game in your collection",
+    "count_other": "{{count}} games in your collection",
+    "hint": "Use the eye on a game to hide it from sessions: it stays in your library but is not offered when you create a session.",
+    "hide": "Hide from sessions",
+    "hiddenHint": "Hidden from sessions: click to offer it again",
+    "show": "Show in sessions",
+    "expansions": "Expansions",
+    "bgg": {
+      "button": "Search BGG",
+      "title": "Search BoardGameGeek",
+      "description": "Search for a specific game on BoardGameGeek to import",
+      "placeholder": "Search BoardGameGeek...",
+      "search": "Search",
+      "import": "Import",
+      "none": "No results found"
+    },
+    "detail": {
+      "title": "Game details",
+      "description": "Details of the game: players, play time, weight, rating and categories",
+      "notFound": "Game not found.",
+      "viewBgg": "View on BGG",
+      "avgRating": "Avg.Rating",
+      "playTime": "Play time",
+      "minutes": "{{count}} min",
+      "players": "Players",
+      "best": "Best",
+      "recommended": "Recommended",
+      "notRecommended": "Not recommended",
+      "categories": "Categories",
+      "mechanics": "Mechanics",
+      "showLess": "Show less",
+      "readMore": "Read more",
+      "close": "Close"
+    },
+    "empty": {
+      "title": "No Games Yet",
+      "description": "Add games to your library manually or import from BoardGameGeek.",
+      "import": "Import from BGG"
+    },
+    "import": {
+      "inProgress": "Import in progress...",
+      "done": "Import Done!",
+      "start": "Import BGG Collection",
+      "processing": "Processing {{processed}} / {{total}} games…",
+      "summary": "Done — {{imported}} new, {{skipped}} already in library",
+      "summaryErrors_one": ", {{count}} error",
+      "summaryErrors_other": ", {{count}} errors"
+    },
+    "result": {
+      "title": "Import Complete",
+      "description": "Here's a summary of your BGG collection import.",
+      "imported": "Imported",
+      "skipped": "Already had",
+      "total": "Total found",
+      "errors_one": "{{count}} game could not be imported",
+      "errors_other": "{{count}} games could not be imported",
+      "games": "Games imported:",
+      "done": "Done"
+    },
+    "filters": {
+      "search": "Search your library...",
+      "any": "Any players",
+      "plus2": "2+ players",
+      "plus3": "3+ players",
+      "plus4": "4+ players",
+      "plus5": "5+ players",
+      "plus6": "6+ players"
+    },
+    "manual": {
+      "title": "Add Game Manually",
+      "description": "Add a game to your collection",
+      "name": "Game Name *",
+      "minPlayers": "Min Players",
+      "maxPlayers": "Max Players",
+      "year": "Year",
+      "time": "Playing Time (min)",
+      "weight": "Weight (1-5)",
+      "categories": "Categories (comma-separated)",
+      "categoriesPlaceholder": "Strategy, Family, Economic",
+      "mechanics": "Mechanics (comma-separated)",
+      "mechanicsPlaceholder": "Worker Placement, Hand Management",
+      "add": "Add Game",
+      "adding": "Adding...",
+      "added": "Game added!",
+      "addFailed": "Failed to add game"
+    }
   }
 }

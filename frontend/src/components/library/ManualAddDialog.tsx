@@ -2,6 +2,7 @@
 // games is the BGG import (open decision Q7 in docs/plans/IMPROVEMENT_PLAN.md).
 // Put <ManualAddDialog api={api} onAdded={fetchLibrary} disabled={...} /> in
 // LibraryHeader to bring it back.
+import { t } from 'i18next';
 import { useState, type FormEvent } from 'react';
 import type { AxiosInstance } from 'axios';
 import { Button } from '../ui/button';
@@ -41,12 +42,12 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
         description: newGame.description || null,
       };
       await api().post('/boardgames', payload);
-      toast.success('Game added!');
+      toast.success(t('library.manual.added'));
       setNewGame(EMPTY_GAME);
       setAddDialogOpen(false);
       onAdded();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to add game'));
+      toast.error(errorMessage(error, t('library.manual.addFailed')));
     } finally {
       setAdding(false);
     }
@@ -56,19 +57,19 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
     <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
       <DialogTrigger asChild>
         <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" disabled={disabled} data-testid="add-game-btn">
-          <Plus className="h-4 w-4" /> Add Game
+          <Plus className="h-4 w-4" /> {t('library.manual.add')}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add Game Manually</DialogTitle>
+          <DialogTitle>{t('library.manual.title')}</DialogTitle>
           <DialogDescription>
-            Add a game to your collection
+            {t('library.manual.description')}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleAddManual} className="space-y-4 mt-4">
           <div className="space-y-2">
-            <Label htmlFor="gameName">Game Name *</Label>
+            <Label htmlFor="gameName">{t('library.manual.name')}</Label>
             <Input
               id="gameName"
               placeholder="Catan"
@@ -80,7 +81,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="minPlayers">Min Players</Label>
+              <Label htmlFor="minPlayers">{t('library.manual.minPlayers')}</Label>
               <Input
                 id="minPlayers"
                 type="number"
@@ -91,7 +92,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="maxPlayers">Max Players</Label>
+              <Label htmlFor="maxPlayers">{t('library.manual.maxPlayers')}</Label>
               <Input
                 id="maxPlayers"
                 type="number"
@@ -102,7 +103,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="yearReleased">Year</Label>
+              <Label htmlFor="yearReleased">{t('library.manual.year')}</Label>
               <Input
                 id="yearReleased"
                 type="number"
@@ -116,7 +117,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="playingTime">Playing Time (min)</Label>
+              <Label htmlFor="playingTime">{t('library.manual.time')}</Label>
               <Input
                 id="playingTime"
                 type="number"
@@ -127,7 +128,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="weight">Weight (1-5)</Label>
+              <Label htmlFor="weight">{t('library.manual.weight')}</Label>
               <Input
                 id="weight"
                 type="number"
@@ -141,7 +142,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="imageUrl">Image URL</Label>
+            <Label htmlFor="imageUrl">{t('settings.profile.avatarUrl')}</Label>
             <Input
               id="imageUrl"
               type="url"
@@ -153,7 +154,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
               <div className="mt-2">
                 <img
                   src={newGame.image_url}
-                  alt="Preview"
+                  alt={t('settings.appearance.preview')}
                   className="h-20 w-20 object-cover rounded-lg border border-border"
                   onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 />
@@ -161,19 +162,19 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="categories">Categories (comma-separated)</Label>
+            <Label htmlFor="categories">{t('library.manual.categories')}</Label>
             <Input
               id="categories"
-              placeholder="Strategy, Family, Economic"
+              placeholder={t('library.manual.categoriesPlaceholder')}
               value={newGame.categories}
               onChange={(e) => setNewGame({ ...newGame, categories: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="genres">Mechanics (comma-separated)</Label>
+            <Label htmlFor="genres">{t('library.manual.mechanics')}</Label>
             <Input
               id="genres"
-              placeholder="Worker Placement, Hand Management"
+              placeholder={t('library.manual.mechanicsPlaceholder')}
               value={newGame.genres}
               onChange={(e) => setNewGame({ ...newGame, genres: e.target.value })}
             />
@@ -184,7 +185,7 @@ export const ManualAddDialog = ({ api, onAdded, disabled = false }: { api: () =>
             disabled={adding}
             data-testid="add-game-submit-btn"
           >
-            {adding ? 'Adding...' : 'Add Game'}
+            {adding ? t('library.manual.adding') : t('library.manual.add')}
           </Button>
         </form>
       </DialogContent>

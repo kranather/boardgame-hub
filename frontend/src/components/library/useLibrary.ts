@@ -1,4 +1,5 @@
 // State, loading and actions of the library page (F5-05).
+import { t } from 'i18next';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
@@ -42,7 +43,7 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
     placeholderData: keepPreviousData,
   });
   useEffect(() => {
-    if (loadError) toast.error('Failed to load library');
+    if (loadError) toast.error(t('library.loadFailed'));
   }, [loadError]);
   const fetchLibrary = () => queryClient.invalidateQueries({ queryKey: ['library'] });
 
@@ -68,7 +69,7 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
 
   const handleStartImport = async () => {
     if (!user?.bgg_username) {
-      toast.error('Please set your BGG username in Settings first');
+      toast.error(t('library.needBggUsername'));
       navigate('/settings');
       return;
     }
@@ -76,7 +77,7 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
       const res = await api().post('/bgg/import-collection/start');
       setImportJob(res.data);
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to start import'));
+      toast.error(errorMessage(error, t('library.importStartFailed')));
     }
   };
 
@@ -87,7 +88,7 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
       setImportResultOpen(true);
       fetchLibrary();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to acknowledge import'));
+      toast.error(errorMessage(error, t('library.importAckFailed')));
     }
   };
 
@@ -98,7 +99,7 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
       const response = await api().get(`/bgg/search?query=${encodeURIComponent(bggSearchQuery)}`);      
       setBggResults(response.data.results);
     } catch {
-      toast.error('BGG search failed');
+      toast.error(t('library.bggSearchFailed'));
     } finally {
       setBggSearching(false);
     }
@@ -108,11 +109,11 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
     setImporting({ ...importing, [bggId]: true });
     try {
       await api().post(`/bgg/import/${bggId}`);
-      toast.success('Game imported!');
+      toast.success(t('library.imported'));
       fetchLibrary();
       setImportDialogOpen(false);
     } catch (error) {
-      toast.error(errorMessage(error, 'Import failed'));
+      toast.error(errorMessage(error, t('library.importFailed')));
     } finally {
       setImporting({ ...importing, [bggId]: false });
     }
@@ -121,10 +122,10 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
   const handleRemoveFromLibrary = async (gameId: string) => {
     try {
       await api().delete(`/library/${gameId}`);
-      toast.success('Game removed from library');
+      toast.success(t('library.removed'));
       fetchLibrary();
     } catch {
-      toast.error('Failed to remove game');
+      toast.error(t('library.removeFailed'));
     }
   };
 
@@ -136,9 +137,9 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
       queryClient.setQueriesData<LibraryGame[]>({ queryKey: ['library'] }, (current) =>
         current ? withVisibility(current, game.id, visible) : current
       );
-      toast.success(visible ? 'Game will be offered for sessions' : 'Game hidden from sessions');
+      toast.success(visible ? t('library.visibleToast') : t('library.hiddenToast'));
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not change the visibility'));
+      toast.error(errorMessage(error, t('library.visibilityFailed')));
     }
   };
 
