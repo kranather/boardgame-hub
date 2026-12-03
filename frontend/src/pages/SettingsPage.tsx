@@ -19,6 +19,9 @@ import {
   AlertDialogTrigger,
 } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
+import { useTranslation } from 'react-i18next';
+import { LANGUAGES } from '@/i18n';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { DeleteAccountCard } from '../components/DeleteAccountCard';
 import { SignOutEverywhereCard } from '../components/SignOutEverywhereCard';
 import {
@@ -50,6 +53,7 @@ const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.crea
 const DEFAULT_GOOGLE_CALENDAR_NAME = 'BoardGameHub - Sessions';
 
 export const SettingsPage = () => {
+  const { t, i18n } = useTranslation();
   const { user, api, updateUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [saving, setSaving] = useState(false);
@@ -519,6 +523,25 @@ export const SettingsPage = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="font-medium text-foreground">{t('language.label')}</p>
+              <p className="text-sm text-muted-foreground">{t('language.description')}</p>
+            </div>
+            <Select value={i18n.resolvedLanguage} onValueChange={(code) => void i18n.changeLanguage(code)}>
+              <SelectTrigger className="w-36" data-testid="language-select" aria-label={t('language.label')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LANGUAGES.map((language) => (
+                  <SelectItem key={language.code} value={language.code}>{language.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Separator />
+
           <div className="flex items-center justify-between">
             <div>
               <p className="font-medium text-foreground">Dark Mode</p>

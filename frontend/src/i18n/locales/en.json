@@ -1,0 +1,32 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "groups": "Groups",
+    "sessions": "Sessions",
+    "library": "Library",
+    "settings": "Settings",
+    "logout": "Logout",
+    "privacy": "Privacy",
+    "menuTitle": "Navigation Menu",
+    "menuDescription": "Pages of the app and your account"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark all read",
+    "none": "No new notifications",
+    "viewAll": "View all notifications",
+    "accept": "Accept",
+    "decline": "Decline",
+    "invitationAccepted": "Invitation accepted",
+    "invitationDeclined": "Invitation declined",
+    "answerAccepted": "Accepted",
+    "answerDeclined": "Declined",
+    "errorGone": "This invitation is no longer valid.",
+    "errorAlreadyAnswered": "You have already answered this invitation.",
+    "errorGeneric": "Could not send your answer. Please try again."
+  },
+  "language": {
+    "label": "Language",
+    "description": "The language of the app. English is the reference: a text that is not translated yet shows in English."
+  }
+}

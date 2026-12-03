@@ -1,0 +1,32 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "groups": "Gruppi",
+    "sessions": "Sessioni",
+    "library": "Libreria",
+    "settings": "Impostazioni",
+    "logout": "Esci",
+    "privacy": "Privacy",
+    "menuTitle": "Menu di navigazione",
+    "menuDescription": "Le pagine dell'app e il tuo account"
+  },
+  "notifications": {
+    "title": "Notifiche",
+    "markAllRead": "Segna tutte come lette",
+    "none": "Nessuna nuova notifica",
+    "viewAll": "Vedi tutte le notifiche",
+    "accept": "Accetta",
+    "decline": "Rifiuta",
+    "invitationAccepted": "Invito accettato",
+    "invitationDeclined": "Invito rifiutato",
+    "answerAccepted": "Accettato",
+    "answerDeclined": "Rifiutato",
+    "errorGone": "Questo invito non è più valido.",
+    "errorAlreadyAnswered": "Hai già risposto a questo invito.",
+    "errorGeneric": "Non è stato possibile inviare la risposta. Riprova."
+  },
+  "language": {
+    "label": "Lingua",
+    "description": "La lingua dell'app. L'inglese è il riferimento: un testo non ancora tradotto resta in inglese."
+  }
+}
