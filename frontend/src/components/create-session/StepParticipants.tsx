@@ -1,4 +1,5 @@
 // Step 2: who is invited. Renders the state of useCreateSessionForm (F5-03).
+import { t } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
@@ -10,10 +11,10 @@ export const StepParticipants = ({ canProceedStep2, groupMemberDetails, selected
   <Card className="bg-card border-border">
     <CardHeader>
       <CardTitle className="text-xl flex items-center gap-2">
-        <Users className="h-5 w-5" /> Select Participants
+        <Users className="h-5 w-5" /> {t('wizard.participants.title')}
       </CardTitle>
       <CardDescription>
-        Choose who to invite — all members selected by default
+        {t('wizard.participants.description')}
       </CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
@@ -55,10 +56,10 @@ export const StepParticipants = ({ canProceedStep2, groupMemberDetails, selected
                     {member.display_name || member.nickname}
                   </p>
                   {member.role === 'admin' && (
-                    <p className="text-xs text-muted-foreground">Admin</p>
+                    <p className="text-xs text-muted-foreground">{t('groupDetail.admin')}</p>
                   )}
                 </div>
-                {isMe && <span className="text-xs text-muted-foreground shrink-0">You</span>}
+                {isMe && <span className="text-xs text-muted-foreground shrink-0">{t('groupDetail.you')}</span>}
               </div>
             );
           })}
@@ -70,7 +71,7 @@ export const StepParticipants = ({ canProceedStep2, groupMemberDetails, selected
           onClick={() => setStep(1)}
           className="rounded-full gap-2"
         >
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> {t('common.back')}
         </Button>
         <Button
           onClick={() => setStep(3)}
@@ -78,7 +79,7 @@ export const StepParticipants = ({ canProceedStep2, groupMemberDetails, selected
           className="rounded-full gap-2"
           data-testid="step2-next-btn"
         >
-          Next <ArrowRight className="h-4 w-4" />
+          {t('common.next')} <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
     </CardContent>

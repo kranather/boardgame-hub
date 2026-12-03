@@ -1,4 +1,5 @@
 // Step 1: the play group. Renders the state of useCreateSessionForm (F5-03).
+import { t } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
@@ -11,19 +12,19 @@ export const StepGroup = ({ canProceedStep1, groups, selectedGroup, setSelectedG
   <Card className="bg-card border-border">
     <CardHeader>
       <CardTitle className="text-xl flex items-center gap-2">
-        <Users className="h-5 w-5" /> Select Play Group
+        <Users className="h-5 w-5" /> {t('wizard.group.title')}
       </CardTitle>
       <CardDescription>
-        Choose which group this session is for
+        {t('wizard.group.description')}
       </CardDescription>
     </CardHeader>
     <CardContent className="space-y-4">
       {groups.length === 0 ? (
         <div className="text-center py-8">
           <Users className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
-          <p className="text-muted-foreground mb-4">You need to be in a group first</p>
+          <p className="text-muted-foreground mb-4">{t('wizard.group.needGroup')}</p>
           <Button onClick={() => navigate('/groups')} className="rounded-full">
-            Create or Join Group
+            {t('wizard.group.createOrJoin')}
           </Button>
         </div>
       ) : (
@@ -42,7 +43,7 @@ export const StepGroup = ({ canProceedStep1, groups, selectedGroup, setSelectedG
               <RadioGroupItem value={group.id} id={group.id} />
               <Label htmlFor={group.id} className="flex-1 cursor-pointer">
                 <p className="font-medium text-foreground">{group.name}</p>
-                <p className="text-sm text-muted-foreground">{group.members.length} members</p>
+                <p className="text-sm text-muted-foreground">{t('groups.memberCount', { count: group.members.length })}</p>
               </Label>
             </div>
           ))}
@@ -55,7 +56,7 @@ export const StepGroup = ({ canProceedStep1, groups, selectedGroup, setSelectedG
           className="rounded-full gap-2"
           data-testid="step1-next-btn"
         >
-          Next <ArrowRight className="h-4 w-4" />
+          {t('common.next')} <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
     </CardContent>

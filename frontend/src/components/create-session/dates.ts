@@ -1,4 +1,5 @@
 // Date and time helpers of the session creation wizard (F5-03).
+import i18n from '@/i18n';
 export const getRemainingCurrentWeek = () => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -44,7 +45,7 @@ export const formatTime = (timeStr: string | null | undefined) => {
     const [h, m] = timeStr.split(':').map(Number);
     const d = new Date();
     d.setHours(h, m, 0, 0);
-    return new Intl.DateTimeFormat(navigator.language, { hour: 'numeric', minute: '2-digit' }).format(d);
+    return new Intl.DateTimeFormat(i18n.resolvedLanguage ?? navigator.language, { hour: 'numeric', minute: '2-digit' }).format(d);
   } catch {
     return timeStr;
   }

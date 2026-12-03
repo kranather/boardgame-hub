@@ -32,7 +32,9 @@
   "common": {
     "cancel": "Cancel",
     "delete": "Delete",
-    "continue": "Continue"
+    "continue": "Continue",
+    "back": "Back",
+    "next": "Next"
   },
   "footer": {
     "poweredBy": "Powered by BoardGameGeek",
@@ -398,5 +400,82 @@
     "goneText": "This game session has been deleted or is no longer accessible. The link you followed (for example from a notification) may be out of date.",
     "backToSessions": "Back to sessions",
     "toDashboard": "Go to dashboard"
+  },
+  "wizard": {
+    "title": "Create Game Session",
+    "step": "Step {{step}} of 5 — {{label}}",
+    "steps": {
+      "group": "Group",
+      "participants": "Participants",
+      "date": "Date",
+      "games": "Games",
+      "review": "Review"
+    },
+    "created": "Session created!",
+    "createFailed": "Failed to create session",
+    "group": {
+      "title": "Select Play Group",
+      "description": "Choose which group this session is for",
+      "needGroup": "You need to be in a group first",
+      "createOrJoin": "Create or Join Group"
+    },
+    "participants": {
+      "title": "Select Participants",
+      "description": "Choose who to invite — all members selected by default"
+    },
+    "date": {
+      "title": "Date Selection",
+      "description": "Set a fixed date or create a poll",
+      "fixed": "Fixed Date",
+      "fixedHint": "Set a specific date",
+      "poll": "Date Poll",
+      "pollHint": "Let members vote",
+      "select": "Select Date",
+      "gameTime": "Game time",
+      "addTime": "Add time (optional)",
+      "tapDays": "Tap the days to add them to the poll",
+      "selectedCount_one": "{{count}} selected",
+      "selectedCount_other": "{{count}} selected",
+      "currentWeek": "Current Week",
+      "nextWeek": "Next Week",
+      "timeAll": "Time for all days",
+      "setTimeAll": "Set a time for all days (optional)",
+      "hidePerDay": "Hide per-day times",
+      "showPerDay": "Set different times per day"
+    },
+    "games": {
+      "title": "Game Selection",
+      "description": "Choose a game or let members vote",
+      "single": "Single Game",
+      "singleHint": "Pick one game",
+      "poll": "Game Poll",
+      "none": "No games available",
+      "addToLibrary": "Add Games to Library",
+      "bestIn": "Best in",
+      "sort": "Sort:",
+      "weight": "Weight",
+      "rating": "Rating",
+      "selectMany": "Select Games",
+      "selectOne": "Select Game",
+      "search": "Search games...",
+      "ownedBy": "Owned by {{owners}}",
+      "hideEditions": "Hide editions",
+      "editions_one": "{{count}} edition",
+      "editions_other": "{{count}} editions",
+      "source": "Game source",
+      "sourceMine": "My Library Only",
+      "sourceGroup": "All Group Members",
+      "change": "change"
+    },
+    "review": {
+      "title": "Review & Create",
+      "description": "Review your session details before creating",
+      "notSet": "Not set",
+      "pollWith_one": "Poll with {{count}} option",
+      "pollWith_other": "Poll with {{count}} options",
+      "deadline": "Response Deadline (Optional)",
+      "proposedDay": "Proposed session day",
+      "proposedDays": "Proposed poll days"
+    }
   }
 }

@@ -1,5 +1,6 @@
 // State and logic of the session creation wizard (F5-03): the page and the
 // step components only render it.
+import { t } from 'i18next';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
@@ -12,8 +13,6 @@ import { queryKeys } from '../../lib/queryClient';
 import type { AvailableGame, AvailableGamesResponse, PlayGroup } from '../../lib/types';
 
 const NO_GROUPS: PlayGroup[] = [];
-
-export const STEP_LABELS = ['Group', 'Participants', 'Date', 'Games', 'Review'];
 
 interface CreateSessionFormOptions {
   preselectedGroup?: string | null;
@@ -64,7 +63,7 @@ export const useCreateSessionForm = ({ preselectedGroup, onCreated }: CreateSess
   });
   const groups = loadedGroups ?? NO_GROUPS;
   useEffect(() => {
-    if (groupsError) toast.error('Failed to load groups');
+    if (groupsError) toast.error(t('groups.loadFailed'));
   }, [groupsError]);
 
   // Pre-select the group and skip to step 2 when the choice is obvious. Done
@@ -180,10 +179,10 @@ export const useCreateSessionForm = ({ preselectedGroup, onCreated }: CreateSess
       payload.invited_user_ids = selectedParticipants;
 
       const response = await api().post('/gamesessions', payload);
-      toast.success('Session created!');
+      toast.success(t('wizard.created'));
       onCreated(response.data.id);
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to create session'));
+      toast.error(errorMessage(error, t('wizard.createFailed')));
     } finally {
       setCreating(false);
     }
