@@ -69,9 +69,8 @@ Ogni voce rimanda al task o alla decisione aperta del [piano](plans/IMPROVEMENT_
 | Inserimento manuale dei giochi disattivato nella UI | l'unica fonte di giochi è BoardGameGeek, che richiede il token BGG | Q7 |
 | UI solo in inglese | — | Q5, F6-04 |
 | Edizioni dello stesso gioco | compaiono come giochi distinti nella scelta | F5-15 |
-| Import BGG in memoria | un riavvio del backend perde lo stato dell'import in corso | F4-06 |
 | Notifiche | aggiornate con polling periodico, non in tempo reale | F5-02 |
-| Un solo processo backend | scheduler, limiti di frequenza e import BGG stanno in memoria: serve un solo worker ([ARCHITECTURE.md](ARCHITECTURE.md#un-solo-worker)) | F4-12 |
+| Un solo processo backend | scheduler e limiti di frequenza stanno in memoria, e il task dell'import BGG vive nel processo: serve un solo worker ([ARCHITECTURE.md](ARCHITECTURE.md#un-solo-worker)) | F4-12 |
 | Solo ambiente testing e solo Android | non c'è una pipeline di produzione né una build iOS | [`DEPLOYMENT.md`](DEPLOYMENT.md) |
 
 ## Backlog

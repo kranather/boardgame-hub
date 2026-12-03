@@ -109,7 +109,7 @@ sequenceDiagram
 |---|---|---|
 | `BackgroundTasks` di FastAPI | Dopo ogni modifica di una sessione, aggiorna o rimuove gli eventi Google Calendar dei partecipanti, dopo aver risposto al client. Usano repository senza sessione: quella della richiesta è già chiusa. | Nessun retry; errori solo nel log. |
 | APScheduler (`app/services/deadline_scheduler.py`) | Ogni `DEADLINE_SCHEDULER_INTERVAL_SECONDS` chiude le sessioni in `voting` con scadenza passata e sincronizza il calendario. Disattivabile con `DEADLINE_SCHEDULER_DISABLED=1`. | Presuppone **un solo worker** (F4-12). Come ripiego, la chiusura avviene anche alla lettura della sessione. |
-| `asyncio.create_task` (`bgg_router.py`) | Import asincrono della collezione BGG; stato del job in un dizionario in memoria (`_import_jobs`) interrogato dal frontend in polling. | Lo stato si perde al riavvio e non è condiviso tra worker (F4-06). |
+| `asyncio.create_task` (`bgg_router.py`) | Import asincrono della collezione BGG; lo stato del job è nella tabella `import_jobs` (F4-06), salvato dopo ogni blocco di 20 giochi, e il frontend lo legge in polling. Il riferimento al task è tenuto in `_running_imports`. | Il task vive nel processo: a un riavvio si interrompe, e all'avvio il job rimasto `running` diventa `error` con un messaggio (`mark_interrupted_imports`): l'utente lo vede e lo rilancia. |
 | `asyncio.to_thread` (`email_services.py`) | Le email (Resend, client sincrono) si inviano in un thread: la richiesta aspetta l'esito ma l'event loop resta libero (F4-07). | Il client Resend non ha un timeout impostato da noi: un Resend lento tiene occupata solo la richiesta che sta inviando. |
 
 ### Un solo worker
@@ -120,9 +120,9 @@ Il backend deve girare con **un solo worker** uvicorn: `backend.service` non pas
 |---|---|---|
 | Scheduler delle scadenze | `deadline_scheduler.py` (APScheduler) | ogni worker avrebbe il suo: lo stesso tick girerebbe più volte insieme, con sessioni chiuse due volte e notifiche doppie |
 | Limiti di frequenza (login, registrazione, inviti) | `rate_limit.py`, `_last_verification_sent` | ogni worker conta per conto suo: il limite effettivo diventa N volte più alto |
-| Import della collezione BGG | `_import_jobs` in `bgg_router.py` | il polling dello stato può arrivare a un worker che non conosce il job |
+| Import della collezione BGG | il task in `bgg_router.py` (lo **stato** è in `import_jobs`, F4-06) | lo stato si legge da qualsiasi worker; ma all'avvio un worker segnerebbe come interrotti gli import ancora vivi negli altri (`mark_interrupted_imports`) |
 
-Gli altri read-modify-write sono già sicuri: i `FOR UPDATE` sui JSONB (F4-02) sono nel database e valgono per tutti i worker. Finché c'è un solo utente non serve altro. Se un giorno servissero più worker: per lo scheduler si userebbe un advisory lock Postgres (`pg_try_advisory_lock`) all'inizio del tick, per i limiti e per l'import una tabella o una cache condivisa.
+Gli altri read-modify-write sono già sicuri: i `FOR UPDATE` sui JSONB (F4-02) sono nel database e valgono per tutti i worker. Finché c'è un solo utente non serve altro. Se un giorno servissero più worker: per lo scheduler si userebbe un advisory lock Postgres (`pg_try_advisory_lock`) all'inizio del tick, per i limiti una tabella o una cache condivisa, per l'import un controllo dell'ultimo aggiornamento al posto del segno all'avvio.
 
 ### CORS
 

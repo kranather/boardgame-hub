@@ -4,10 +4,12 @@ Each test checks the message template and the properties Seq receives,
 and that no email address ends up in the record.
 """
 import logging
+import uuid
 
 import httpx
 import pytest
 
+from app.repositories.postgresqldb.postgres_import_job_repository import PostgresImportJobRepository
 from tests.conftest import DEFAULT_PASSWORD, EMAIL_DOMAIN
 from tests.test_gamesession_state_machine import (  # noqa: F401  (fixtures)
     _day,
@@ -255,10 +257,7 @@ async def test_bgg_import_job_logs_start_failures_and_counters(make_user, monkey
     monkeypatch.setattr(bgg_router, "_fetch_bgg_collection", fetch_collection)
     monkeypatch.setattr(bgg_router, "_fetch_bgg_things_batch", failing_batch)
     monkeypatch.setattr(bgg_router, "BGG_IMPORT_THROTTLE_SECONDS", 0)
-    bgg_router._import_jobs[user.id] = {
-        "status": "running", "total": 0, "processed": 0, "imported": 0,
-        "skipped": 0, "errors": 0, "games": [], "error_message": None,
-    }
+    await _start_job(user.id)
 
     await bgg_router._run_collection_import(user.id, "some-bgg-user")
 
@@ -271,6 +270,11 @@ async def test_bgg_import_job_logs_start_failures_and_counters(make_user, monkey
     assert "some-bgg-user" not in " ".join(r.getMessage() for r in logs("BGG"))
 
 
+async def _start_job(user_id: str) -> None:
+    """The row of a running import, as POST /import-collection/start makes it (F4-06)."""
+    assert await PostgresImportJobRepository().start(uuid.UUID(user_id)) is not None
+
+
 async def test_bgg_import_job_failure_is_logged_with_traceback(make_user, monkeypatch, logs):
     from app.api import bgg_router
 
@@ -280,16 +284,14 @@ async def test_bgg_import_job_failure_is_logged_with_traceback(make_user, monkey
         return b"<not xml"
 
     monkeypatch.setattr(bgg_router, "_fetch_bgg_collection", fetch_collection)
-    bgg_router._import_jobs[user.id] = {
-        "status": "running", "total": 0, "processed": 0, "imported": 0,
-        "skipped": 0, "errors": 0, "games": [], "error_message": None,
-    }
+    await _start_job(user.id)
 
     await bgg_router._run_collection_import(user.id, "some-bgg-user")
 
     record = _only(logs("BGG import job for user %(UserId)s failed"))
     assert record.exc_info is not None
-    assert bgg_router._import_jobs[user.id]["status"] == "error"
+    job = await PostgresImportJobRepository().get(uuid.UUID(user.id))
+    assert job is not None and job.status == "error"
 
 
 # --- Google Calendar --------------------------------------------------------------------------
