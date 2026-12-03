@@ -86,4 +86,3 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 Variabili di build (non dell'app):
 
 - `CI`: lo step `frontend-build` la imposta a `true` per i test e per la build. Con `CI=true` la build di Create React App tratta **ogni warning ESLint come errore** (eccetto quelli delle source map) e Jest gira una volta sola. Lo step `build-apk` non ricompila React: riusa la build di `frontend-build`.
-- `ENABLE_HEALTH_CHECK`: plugin Emergent in `craco.config.js`, da rimuovere in F5-08.
