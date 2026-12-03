@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
@@ -8,6 +9,7 @@ import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalen
 import { groupSessions } from '../lib/sessionStatus';
 
 export const GameSessionsPage = () => {
+  const { t } = useTranslation();
   const { api } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [groups, setGroups] = useState([]);
@@ -51,14 +53,14 @@ export const GameSessionsPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Game Sessions</h1>
+          <h1 className="text-3xl font-bold text-foreground">{t('sessions.title')}</h1>
           <p className="text-muted-foreground mt-1">
-            Manage and track your game nights
+            {t('sessions.subtitle')}
           </p>
         </div>
         <Link to="/sessions/create">
           <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="create-session-btn">
-            <Plus className="h-4 w-4" /> New Session
+            <Plus className="h-4 w-4" /> {t('groupDetail.newSession')}
           </Button>
         </Link>
       </div>
@@ -67,13 +69,13 @@ export const GameSessionsPage = () => {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="active" data-testid="active-tab">
-            Active ({activeSessions.length})
+            {t('groupDetail.active', { count: activeSessions.length })}
           </TabsTrigger>
           <TabsTrigger value="closed" data-testid="closed-tab">
-            Completed ({closedSessions.length})
+            {t('groupDetail.completed', { count: closedSessions.length })}
           </TabsTrigger>
           <TabsTrigger value="cancelled" data-testid="cancelled-tab">
-            Cancelled ({cancelledSessions.length})
+            {t('groupDetail.cancelled', { count: cancelledSessions.length })}
           </TabsTrigger>
         </TabsList>
 
@@ -81,8 +83,8 @@ export const GameSessionsPage = () => {
           <SessionsCalendarView
             sessions={activeSessions}
             groups={groups}
-            emptyTitle="No Active Sessions"
-            emptyDescription="Create a new session to start planning your next game night."
+            emptyTitle={t('groupDetail.noActive')}
+            emptyDescription={t('sessions.noActiveHint')}
           />
         </TabsContent>
 
@@ -90,8 +92,8 @@ export const GameSessionsPage = () => {
           <SessionsCalendarView
             sessions={closedSessions}
             groups={groups}
-            emptyTitle="No Completed Sessions"
-            emptyDescription="Your past game nights will appear here."
+            emptyTitle={t('groupDetail.noCompleted')}
+            emptyDescription={t('sessions.noCompletedHint')}
           />
         </TabsContent>
 
@@ -99,8 +101,8 @@ export const GameSessionsPage = () => {
           <SessionsCalendarView
             sessions={cancelledSessions}
             groups={groups}
-            emptyTitle="No Cancelled Sessions"
-            emptyDescription="Cancelled sessions will appear here."
+            emptyTitle={t('groupDetail.noCancelled')}
+            emptyDescription={t('sessions.noCancelledHint')}
           />
         </TabsContent>
       </Tabs>

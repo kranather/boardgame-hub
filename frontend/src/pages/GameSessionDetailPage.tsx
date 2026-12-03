@@ -1,4 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/button';
 import { ArrowLeft, Ban } from 'lucide-react';
 import { useSessionDetail } from '../components/session-detail/useSessionDetail';
@@ -17,6 +18,7 @@ import { GamePickerSheet } from '../components/session-detail/GamePickerSheet';
 // out in the page. State and actions are in useSessionDetail (F5-04).
 export const GameSessionDetailPage = () => {
   const { sessionId } = useParams();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const detail = useSessionDetail({ sessionId, navigate });
   const { loading, notFound, session } = detail;
@@ -36,17 +38,17 @@ export const GameSessionDetailPage = () => {
           <Ban className="h-8 w-8 text-destructive" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Session no longer available</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t('session.gone')}</h1>
           <p className="text-muted-foreground mt-1 max-w-md">
-            This game session has been deleted or is no longer accessible. The link you followed (for example from a notification) may be out of date.
+            {t('session.goneText')}
           </p>
         </div>
         <div className="flex gap-3">
           <Button variant="outline" className="rounded-full gap-2" onClick={() => navigate('/sessions')}>
-            <ArrowLeft className="h-4 w-4" /> Back to sessions
+            <ArrowLeft className="h-4 w-4" /> {t('session.backToSessions')}
           </Button>
           <Button className="rounded-full" onClick={() => navigate('/')}>
-            Go to dashboard
+            {t('session.toDashboard')}
           </Button>
         </div>
       </div>

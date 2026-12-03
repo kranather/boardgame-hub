@@ -1,4 +1,5 @@
 // ActionBar of the session detail page (F5-04). Renders the state of useSessionDetail.
+import { t } from 'i18next';
 import { Button } from '../ui/button';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '../ui/alert-dialog';
 import { LogOut } from 'lucide-react';
@@ -11,20 +12,20 @@ export const ActionBar = ({ canSubmit, canVote, canWithdraw, handleSubmitVotes, 
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="outline" className="rounded-full gap-2 text-destructive border-destructive hover:bg-destructive/10">
-              <LogOut className="h-4 w-4" /> Withdraw
+              <LogOut className="h-4 w-4" /> {t('session.withdraw')}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Withdraw from Session</AlertDialogTitle>
+              <AlertDialogTitle>{t('session.withdrawTitle')}</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to withdraw? Your votes will no longer count.
+                {t('session.withdrawConfirm')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Stay</AlertDialogCancel>
+              <AlertDialogCancel>{t('session.stay')}</AlertDialogCancel>
               <AlertDialogAction onClick={handleWithdraw} className="bg-destructive hover:bg-destructive/90">
-                Withdraw
+                {t('session.withdraw')}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -37,7 +38,7 @@ export const ActionBar = ({ canSubmit, canVote, canWithdraw, handleSubmitVotes, 
           className="rounded-full px-8 sm:ml-auto"
           data-testid="submit-votes-btn"
         >
-          {voting ? 'Submitting...' : 'Submit Votes'}
+          {voting ? t('session.submitting') : t('session.submitVotes')}
         </Button>
       )}
     </div>

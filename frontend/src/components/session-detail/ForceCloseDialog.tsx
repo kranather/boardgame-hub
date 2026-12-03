@@ -1,23 +1,24 @@
 // ForceCloseDialog of the session detail page (F5-04). Renders the state of useSessionDetail.
+import { t } from 'i18next';
 import { Label } from '../ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
-import { format } from 'date-fns';
 import { cn } from '../../lib/utils';
 import type { SessionDetail } from './useSessionDetail';
+import { formatDate } from '@/i18n/dates';
 
 export const ForceCloseDialog = ({ forceCloseDateId, forceCloseGameId, forceCloseOpen, forceClosing, games, handleForceClose, hasTieOnDate, hasTieOnGame, session, setForceCloseDateId, setForceCloseGameId, setForceCloseOpen, tiedDateIds, tiedGameIds }: Pick<SessionDetail, 'forceCloseDateId' | 'forceCloseGameId' | 'forceCloseOpen' | 'forceClosing' | 'games' | 'handleForceClose' | 'hasTieOnDate' | 'hasTieOnGame' | 'session' | 'setForceCloseDateId' | 'setForceCloseGameId' | 'setForceCloseOpen' | 'tiedDateIds' | 'tiedGameIds'>) => (
   <AlertDialog open={forceCloseOpen} onOpenChange={setForceCloseOpen}>
     <AlertDialogContent className="max-w-lg">
       <AlertDialogHeader>
-        <AlertDialogTitle>Finalize Session</AlertDialogTitle>
+        <AlertDialogTitle>{t('session.finalizeTitle')}</AlertDialogTitle>
         <AlertDialogDescription>
-          Pick the final date and game. All participants will be notified and this cannot be changed.
+          {t('session.finalizeText')}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className="space-y-4 max-h-[50vh] overflow-y-auto">
         {session.date_poll && (
           <div className="space-y-2">
-            <Label className="text-sm font-medium">Date</Label>
+            <Label className="text-sm font-medium">{t('session.date')}</Label>
             {session.date_poll.options
               .slice()
               .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
@@ -39,11 +40,11 @@ export const ForceCloseDialog = ({ forceCloseDateId, forceCloseGameId, forceClos
                     )}
                   >
                     <span className="font-medium">
-                      {format(new Date(option.date), 'EEE, MMM d, yyyy')}
+                      {formatDate(new Date(option.date), 'dayShortYear')}
                       {option.time && <span className="ml-1 text-muted-foreground font-normal">· {option.time}</span>}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {voteCount} vote{voteCount !== 1 ? 's' : ''}{isTied ? ' · tied' : ''}
+                      {isTied ? t('session.votesTied', { count: voteCount }) : t('session.votes', { count: voteCount })}
                     </span>
                   </div>
                 );
@@ -52,7 +53,7 @@ export const ForceCloseDialog = ({ forceCloseDateId, forceCloseGameId, forceClos
         )}
         {session.game_poll && (
           <div className="space-y-2">
-            <Label className="text-sm font-medium">Game</Label>
+            <Label className="text-sm font-medium">{t('session.game')}</Label>
             {session.game_poll.options.map(option => {
               const voteCount = (session.game_poll?.votes || []).filter(v => v.option_id === option.id).length;
               const isSelected = forceCloseGameId === option.id;
@@ -71,9 +72,9 @@ export const ForceCloseDialog = ({ forceCloseDateId, forceCloseGameId, forceClos
                         : 'border-border hover:bg-secondary/50'
                   )}
                 >
-                  <span className="font-medium truncate">{game?.canonical_name || 'Unknown Game'}</span>
+                  <span className="font-medium truncate">{game?.canonical_name || t('session.unknownGame')}</span>
                   <span className="text-xs text-muted-foreground shrink-0 ml-2">
-                    {voteCount} vote{voteCount !== 1 ? 's' : ''}{isTied ? ' · tied' : ''}
+                    {isTied ? t('session.votesTied', { count: voteCount }) : t('session.votes', { count: voteCount })}
                   </span>
                 </div>
               );
@@ -82,7 +83,7 @@ export const ForceCloseDialog = ({ forceCloseDateId, forceCloseGameId, forceClos
         )}
       </div>
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={forceClosing}>Back</AlertDialogCancel>
+        <AlertDialogCancel disabled={forceClosing}>{t('session.back')}</AlertDialogCancel>
         <AlertDialogAction
           onClick={handleForceClose}
           disabled={
@@ -91,7 +92,7 @@ export const ForceCloseDialog = ({ forceCloseDateId, forceCloseGameId, forceClos
             (!!session.game_poll && !forceCloseGameId)
           }
         >
-          {forceClosing ? 'Finalizing...' : 'Finalize'}
+          {forceClosing ? t('session.finalizing') : t('session.finalize')}
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

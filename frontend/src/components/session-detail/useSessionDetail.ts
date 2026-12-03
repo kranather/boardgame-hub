@@ -1,5 +1,6 @@
 // State, loading and actions of the session detail page (F5-04): the page and
 // its sections only render what this returns.
+import { t } from 'i18next';
 import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
@@ -83,7 +84,7 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
 
   useEffect(() => {
     if (loadError && !notFound) {
-      toast.error('Failed to load session');
+      toast.error(t('session.loadFailed'));
       navigate('/sessions');
     }
   }, [loadError, notFound, navigate]);
@@ -118,10 +119,10 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
   const handleRespond = async (status: string) => {
     try {
       await api().post(`/gamesessions/${sessionId}/respond`, { status });
-      toast.success(status === 'accepted' ? "You're in!" : 'Response recorded');
+      toast.success(status === 'accepted' ? t('session.responseIn') : t('session.responseRecorded'));
       fetchSession();
     } catch {
-      toast.error('Failed to respond');
+      toast.error(t('session.respondFailed'));
     }
   };
 
@@ -142,10 +143,10 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
           ...(Object.keys(expansionVotes).length > 0 && { expansion_votes: expansionVotes }),
         });
       }
-      toast.success('Votes recorded!');
+      toast.success(t('session.votesRecorded'));
       fetchSession();
     } catch {
-      toast.error('Failed to submit votes');
+      toast.error(t('session.votesFailed'));
     } finally {
       setVoting(false);
     }
@@ -187,20 +188,20 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
   const handleCancel = async () => {
     try {
       await api().patch(`/gamesessions/${sessionId}/cancel`);
-      toast.success('Session cancelled');
+      toast.success(t('session.cancelled'));
       fetchSession();
     } catch {
-      toast.error('Failed to cancel session');
+      toast.error(t('session.cancelFailed'));
     }
   };
 
   const handleWithdraw = async () => {
     try {
       await api().post(`/gamesessions/${sessionId}/respond`, { status: 'declined' });
-      toast.success('You have withdrawn from the session');
+      toast.success(t('session.withdrawn'));
       fetchSession();
     } catch {
-      toast.error('Failed to withdraw');
+      toast.error(t('session.withdrawFailed'));
     }
   };
 
@@ -224,11 +225,11 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
           api().delete(`/gamesessions/${sessionId}/poll/date/options/${id}`)
         ),
       ]);
-      toast.success('Date poll updated');
+      toast.success(t('session.datePollUpdated'));
       cancelDateEdit();
       fetchSession();
     } catch {
-      toast.error('Failed to update date poll');
+      toast.error(t('session.datePollFailed'));
     }
   };
 
@@ -267,7 +268,7 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
         const res = await api().get(`/gamesessions/available-games/${session?.play_group_id}`);
         setAvailableGames(gamesFromAvailableResponse(res.data));
       } catch {
-        toast.error('Failed to load games');
+        toast.error(t('session.gamesFailed'));
       } finally {
         setLoadingGames(false);
       }
@@ -280,21 +281,21 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
         boardgame_id: game.id,
         expansion_ids: [],
       });
-      toast.success('Game option added');
+      toast.success(t('session.gameAdded'));
       setAddingGame(false);
       fetchSession();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to add game option'));
+      toast.error(errorMessage(error, t('session.gameAddFailed')));
     }
   };
 
   const handleRemoveGameOption = async (optionId: string) => {
     try {
       await api().delete(`/gamesessions/${sessionId}/poll/game/options/${optionId}`);
-      toast.success('Game option removed');
+      toast.success(t('session.gameRemoved'));
       fetchSession();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to remove option'));
+      toast.error(errorMessage(error, t('session.gameRemoveFailed')));
     }
   };
 
@@ -315,11 +316,11 @@ export const useSessionDetail = ({ sessionId, navigate }: { sessionId: string | 
         date_option_id: session?.date_poll ? forceCloseDateId : null,
         boardgame_option_id: session?.game_poll ? forceCloseGameId : null,
       });
-      toast.success('Session finalized');
+      toast.success(t('session.finalizedToast'));
       setForceCloseOpen(false);
       fetchSession();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to finalize session'));
+      toast.error(errorMessage(error, t('session.finalizeFailed')));
     } finally {
       setForceClosing(false);
     }

@@ -7,6 +7,7 @@ import { ArrowLeft, Check } from 'lucide-react';
 import { format, startOfDay } from 'date-fns';
 import { WEEK_STARTS_ON } from './dates';
 import type { CreateSessionForm } from './useCreateSessionForm';
+import { formatDate } from '@/i18n/dates';
 
 export const StepReview = ({ availableGames, creating, dateSelectionType, deadline, deadlineCalendarDefaultMonth, fixedDate, fixedGameId, gameSelectionType, groups, handleSubmit, latestSessionDateKey, selectedDates, selectedGameIds, selectedGroup, setDeadline, setStep }: Pick<CreateSessionForm, 'availableGames' | 'creating' | 'dateSelectionType' | 'deadline' | 'deadlineCalendarDefaultMonth' | 'fixedDate' | 'fixedGameId' | 'gameSelectionType' | 'groups' | 'handleSubmit' | 'latestSessionDateKey' | 'selectedDates' | 'selectedGameIds' | 'selectedGroup' | 'setDeadline' | 'setStep'>) => (
   <Card className="bg-card border-border">
@@ -32,7 +33,7 @@ export const StepReview = ({ availableGames, creating, dateSelectionType, deadli
           <p className="text-sm text-muted-foreground">Date</p>
           <p className="font-medium text-foreground">
             {dateSelectionType === 'fixed' 
-              ? (fixedDate ? format(fixedDate, "PPP") : 'Not set')
+              ? (fixedDate ? formatDate(fixedDate, 'PPP') : 'Not set')
               : `Poll with ${selectedDates.length} options`}
           </p>
         </div>
@@ -52,7 +53,7 @@ export const StepReview = ({ availableGames, creating, dateSelectionType, deadli
         <Label>
           Response Deadline (Optional)
           {deadline && (
-            <span className="ml-2 text-primary font-semibold">{format(deadline, 'EEE, MMM d')}</span>
+            <span className="ml-2 text-primary font-semibold">{formatDate(deadline, 'dayShort')}</span>
           )}
         </Label>
         <Calendar
