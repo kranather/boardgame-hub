@@ -1,0 +1,53 @@
+// Summary of a finished collection import (F5-05).
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+
+export const ImportResultDialog = ({ importResultOpen, setImportResultOpen, importJob, setImportJob }) => (
+  <Dialog open={importResultOpen} onOpenChange={setImportResultOpen}>
+    <DialogContent className="max-w-md">
+      <DialogHeader>
+        <DialogTitle>Import Complete</DialogTitle>
+        <DialogDescription>
+          Here's a summary of your BGG collection import.
+        </DialogDescription>
+      </DialogHeader>
+      {importJob && (
+        <div className="space-y-4 mt-4">
+          <div className="grid grid-cols-3 gap-4 text-center">
+            <div className="p-3 rounded-lg bg-green-500/10">
+              <p className="text-2xl font-bold text-green-400">{importJob.imported}</p>
+              <p className="text-xs text-muted-foreground">Imported</p>
+            </div>
+            <div className="p-3 rounded-lg bg-yellow-500/10">
+              <p className="text-2xl font-bold text-yellow-400">{importJob.skipped}</p>
+              <p className="text-xs text-muted-foreground">Already had</p>
+            </div>
+            <div className="p-3 rounded-lg bg-muted">
+              <p className="text-2xl font-bold text-muted-foreground">{importJob.total}</p>
+              <p className="text-xs text-muted-foreground">Total found</p>
+            </div>
+          </div>
+          {importJob.errors > 0 && (
+            <p className="text-sm text-destructive text-center">{importJob.errors} game(s) could not be imported</p>
+          )}
+          {importJob.games?.length > 0 && (
+            <div>
+              <p className="text-sm font-medium text-foreground mb-2">Games imported:</p>
+              <div className="max-h-40 overflow-y-auto space-y-1 scrollbar-thin">
+                {importJob.games.map((name, i) => (
+                  <p key={i} className="text-sm text-muted-foreground">• {name}</p>
+                ))}
+              </div>
+            </div>
+          )}
+          <Button
+            onClick={() => { setImportResultOpen(false); setImportJob(null); }}
+            className="w-full rounded-full"
+          >
+            Done
+          </Button>
+        </div>
+      )}
+    </DialogContent>
+  </Dialog>
+);
