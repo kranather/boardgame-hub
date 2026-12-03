@@ -25,6 +25,9 @@ export default defineConfig({
     globals: true,
     setupFiles: "./src/setupTests.js",
     css: false,
+    // the page tests render whole pages with Radix: on the CI, which runs
+    // other steps at the same time, they need more than the default 5 s
+    testTimeout: 30000,
     mockReset: true, // as Create React App did (resetMocks)
   },
 });
