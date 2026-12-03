@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -12,6 +13,7 @@ import { errorMessage } from '../lib/api';
  * after losing a phone.
  */
 export const SignOutEverywhereCard = () => {
+  const { t } = useTranslation();
   const { logoutAll } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -20,10 +22,10 @@ export const SignOutEverywhereCard = () => {
     setBusy(true);
     try {
       await logoutAll();
-      toast.success('Signed out of all devices');
+      toast.success(t('settings.signOutAll.done'));
       navigate('/auth');
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not sign out of all devices. Try again later.'));
+      toast.error(errorMessage(error, t('settings.signOutAll.failed')));
       setBusy(false);
     }
   };
@@ -31,10 +33,9 @@ export const SignOutEverywhereCard = () => {
   return (
     <Card className="bg-card border-border" data-testid="sign-out-everywhere-card">
       <CardHeader>
-        <CardTitle className="text-xl">Sessions</CardTitle>
+        <CardTitle className="text-xl">{t('settings.signOutAll.title')}</CardTitle>
         <CardDescription>
-          You stay signed in for 30 days from the last time you opened the app. Signing out of all
-          devices ends every session at once, this one included.
+          {t('settings.signOutAll.description')}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -44,7 +45,7 @@ export const SignOutEverywhereCard = () => {
           disabled={busy}
           data-testid="sign-out-everywhere-btn"
         >
-          {busy ? 'Signing out...' : 'Sign out of all devices'}
+          {busy ? t('settings.signOutAll.busy') : t('settings.signOutAll.button')}
         </Button>
       </CardContent>
     </Card>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -13,6 +14,7 @@ import { errorMessage } from '../lib/api';
  * happens to groups and sessions is told before, not after.
  */
 export const DeleteAccountCard = () => {
+  const { t } = useTranslation();
   const { user, deleteAccount } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -33,10 +35,10 @@ export const DeleteAccountCard = () => {
     setBusy(true);
     try {
       await deleteAccount(typed.trim(), hasCalendar && deleteCalendar);
-      toast.success('Your account has been deleted');
+      toast.success(t('settings.deleteAccount.done'));
       navigate('/');
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not delete the account. Try again later.'));
+      toast.error(errorMessage(error, t('settings.deleteAccount.failed')));
       setBusy(false);
     }
   };
@@ -44,9 +46,9 @@ export const DeleteAccountCard = () => {
   return (
     <Card className="bg-card border-destructive/40" data-testid="delete-account-card">
       <CardHeader>
-        <CardTitle className="text-xl text-destructive">Delete account</CardTitle>
+        <CardTitle className="text-xl text-destructive">{t('settings.deleteAccount.title')}</CardTitle>
         <CardDescription>
-          Permanently delete your account and all your data. This cannot be undone.
+          {t('settings.deleteAccount.description')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -56,22 +58,19 @@ export const DeleteAccountCard = () => {
             onClick={() => setOpen(true)}
             data-testid="delete-account-open-btn"
           >
-            Delete my account
+            {t('settings.deleteAccount.open')}
           </Button>
         ) : (
           <div className="space-y-4" data-testid="delete-account-confirm">
             <ul className="list-disc pl-5 text-sm text-muted-foreground space-y-1">
               <li>
-                Your profile, library, notifications and Google connection are deleted. Your votes
-                and your place in every session are removed.
+                {t('settings.deleteAccount.consequenceProfile')}
               </li>
               <li>
-                Groups where you are the only member are deleted with their sessions. In the others,
-                if you are the only admin, the member who has been there longest becomes admin.
+                {t('settings.deleteAccount.consequenceGroups')}
               </li>
               <li>
-                Sessions you created that are still open are cancelled and the participants are told.
-                Closed ones stay in the group history, without you.
+                {t('settings.deleteAccount.consequenceSessions')}
               </li>
             </ul>
             {hasCalendar && (
@@ -83,12 +82,12 @@ export const DeleteAccountCard = () => {
                   onChange={(e) => setDeleteCalendar(e.target.checked)}
                   data-testid="delete-account-calendar"
                 />
-                <span>Also delete the BoardGameHub calendar from my Google Calendar</span>
+                <span>{t('settings.deleteAccount.alsoCalendar')}</span>
               </label>
             )}
             <div className="space-y-2">
               <Label htmlFor="delete-account-nickname">
-                Type your nickname <span className="font-semibold">{user?.nickname}</span> to confirm
+                <Trans i18nKey="settings.deleteAccount.typeNickname" values={{ nickname: user?.nickname }} components={{ strong: <span className="font-semibold" /> }} />
               </Label>
               <Input
                 id="delete-account-nickname"
@@ -100,7 +99,7 @@ export const DeleteAccountCard = () => {
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={close} disabled={busy}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="destructive"
@@ -108,7 +107,7 @@ export const DeleteAccountCard = () => {
                 disabled={!matches || busy}
                 data-testid="delete-account-confirm-btn"
               >
-                {busy ? 'Deleting...' : 'Delete everything'}
+                {busy ? t('settings.deleteAccount.busy') : t('settings.deleteAccount.confirm')}
               </Button>
             </div>
           </div>

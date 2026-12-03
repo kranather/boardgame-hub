@@ -37,16 +37,16 @@ import {
 import { errorMessage } from '../lib/api';
 
 const PRESET_COLORS = [
-  { value: '#8b5cf6', label: 'Purple'  },
-  { value: '#3b82f6', label: 'Blue'    },
-  { value: '#06b6d4', label: 'Cyan'    },
-  { value: '#22c55e', label: 'Green'   },
-  { value: '#f59e0b', label: 'Amber'   },
-  { value: '#f97316', label: 'Orange'  },
-  { value: '#ef4444', label: 'Red'     },
-  { value: '#ec4899', label: 'Pink'    },
-  { value: '#64748b', label: 'Slate'   },
-];
+  { value: '#8b5cf6', label: 'settings.colors.purple' },
+  { value: '#3b82f6', label: 'settings.colors.blue' },
+  { value: '#06b6d4', label: 'settings.colors.cyan' },
+  { value: '#22c55e', label: 'settings.colors.green' },
+  { value: '#f59e0b', label: 'settings.colors.amber' },
+  { value: '#f97316', label: 'settings.colors.orange' },
+  { value: '#ef4444', label: 'settings.colors.red' },
+  { value: '#ec4899', label: 'settings.colors.pink' },
+  { value: '#64748b', label: 'settings.colors.slate' },
+] as const;
 
 const BACKEND_URL = import.meta.env.REACT_APP_BACKEND_URL;
 const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
@@ -77,9 +77,9 @@ export const SettingsPage = () => {
     const reauth = searchParams.get('google_reauth');
     const err = searchParams.get('google_error');
     if (reauth === 'ok') {
-      toast.success('Google Calendar authorized');
+      toast.success(t('settings.calendar.authorized'));
     } else if (err === 'denied') {
-      toast.error('Google Calendar authorization denied');
+      toast.error(t('settings.calendar.denied'));
     }
     if (reauth || err) {
       // Clear the query so the toast doesn't re-fire on re-render.
@@ -87,7 +87,7 @@ export const SettingsPage = () => {
       searchParams.delete('google_error');
       setSearchParams(searchParams, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, t]);
 
   const googleAccount = useMemo(
     () => user?.oauth_accounts?.find((a) => a.provider === 'google'),
@@ -116,9 +116,9 @@ export const SettingsPage = () => {
         google_calendar_integration_enabled: googleCalendarEnabled,
       });
       updateUser(response.data);
-      toast.success('Settings saved!');
+      toast.success(t('settings.saved'));
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to save settings'));
+      toast.error(errorMessage(error, t('settings.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -136,9 +136,9 @@ export const SettingsPage = () => {
       const token = await ensureCalendarToken();
       const url = `${BACKEND_URL}/api/calendars/feed.ics?token=${token}`;
       await navigator.clipboard.writeText(url);
-      toast.success('Calendar link copied');
+      toast.success(t('settings.feed.copied'));
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to copy calendar link'));
+      toast.error(errorMessage(error, t('settings.feed.copyFailed')));
     }
   };
 
@@ -149,7 +149,7 @@ export const SettingsPage = () => {
       const webcalUrl = httpsUrl.replace(/^https?/, 'webcal');
       window.open(webcalUrl, '_blank', 'noopener');
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to open calendar'));
+      toast.error(errorMessage(error, t('settings.feed.openFailed')));
     }
   };
 
@@ -157,9 +157,9 @@ export const SettingsPage = () => {
     try {
       const response = await api().post('/users/me/calendar-token');
       updateUser(response.data);
-      toast.success('Calendar token regenerated');
+      toast.success(t('settings.feed.regenerated'));
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to regenerate token'));
+      toast.error(errorMessage(error, t('settings.feed.regenerateFailed')));
     }
   };
 
@@ -169,10 +169,10 @@ export const SettingsPage = () => {
       const response = await api().post('/users/me/google-calendar/delete-past-events');
       const deleted = response.data?.deleted ?? 0;
       toast.success(
-        deleted === 0 ? 'No past events to delete' : `Deleted ${deleted} past event${deleted === 1 ? '' : 's'}`,
+        deleted === 0 ? t('settings.calendar.noPastEvents') : t('settings.calendar.deletedPast', { count: deleted }),
       );
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to delete past events'));
+      toast.error(errorMessage(error, t('settings.calendar.deletePastFailed')));
     } finally {
       setCalendarBusy(false);
     }
@@ -183,9 +183,9 @@ export const SettingsPage = () => {
     try {
       const response = await api().delete('/users/me/google-calendar');
       updateUser(response.data);
-      toast.success('Google Calendar deleted');
+      toast.success(t('settings.calendar.deleted'));
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to delete calendar'));
+      toast.error(errorMessage(error, t('settings.calendar.deleteFailed')));
     } finally {
       setCalendarBusy(false);
     }
@@ -199,9 +199,9 @@ export const SettingsPage = () => {
     <div className="max-w-2xl mx-auto space-y-8 animate-fade-in" data-testid="settings-page">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Settings</h1>
+        <h1 className="text-3xl font-bold text-foreground">{t('nav.settings')}</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your account preferences
+          {t('settings.subtitle')}
         </p>
       </div>
 
@@ -209,37 +209,37 @@ export const SettingsPage = () => {
       <Card className="bg-card border-border">
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            <User className="h-5 w-5" /> Profile
+            <User className="h-5 w-5" /> {t('settings.profile.title')}
           </CardTitle>
           <CardDescription>
-            Your public profile information
+            {t('settings.profile.description')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{t('auth.email')}</Label>
             <Input
               id="email"
               value={user?.email || ''}
               disabled
               className="bg-secondary/50"
             />
-            <p className="text-xs text-muted-foreground">Email cannot be changed</p>
+            <p className="text-xs text-muted-foreground">{t('settings.profile.emailLocked')}</p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="nickname">Nickname</Label>
+            <Label htmlFor="nickname">{t('settings.profile.nickname')}</Label>
             <Input
               id="nickname"
               value={user?.nickname || ''}
               disabled
               className="bg-secondary/50"
             />
-            <p className="text-xs text-muted-foreground">Nickname is permanent and cannot be changed</p>
+            <p className="text-xs text-muted-foreground">{t('settings.profile.nicknameLocked')}</p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="avatarUrl">Avatar URL</Label>
+            <Label htmlFor="avatarUrl">{t('settings.profile.avatarUrl')}</Label>
             <Input
               id="avatarUrl"
               value={avatarUrl}
@@ -251,11 +251,11 @@ export const SettingsPage = () => {
               <div className="flex items-center gap-3 mt-2">
                 <img
                   src={avatarUrl}
-                  alt="Avatar preview"
+                  alt={t('settings.profile.avatarPreview')}
                   className="h-12 w-12 rounded-full object-cover border border-border"
                   onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 />
-                <span className="text-sm text-muted-foreground">Preview</span>
+                <span className="text-sm text-muted-foreground">{t('settings.appearance.preview')}</span>
               </div>
             )}
           </div>
@@ -269,21 +269,21 @@ export const SettingsPage = () => {
             <ExternalLink className="h-5 w-5" /> BoardGameGeek
           </CardTitle>
           <CardDescription>
-            Link your BGG account to import your collection
+            {t('settings.bgg.description')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="bggUsername">BGG Username</Label>
+            <Label htmlFor="bggUsername">{t('settings.bgg.username')}</Label>
             <Input
               id="bggUsername"
               value={bggUsername}
               onChange={(e) => setBggUsername(e.target.value)}
-              placeholder="Your BoardGameGeek username"
+              placeholder={t('settings.bgg.usernamePlaceholder')}
               data-testid="bgg-username-input"
             />
             <p className="text-xs text-muted-foreground">
-              Used to import your collection from BoardGameGeek
+              {t('settings.bgg.usernameHint')}
             </p>
           </div>
         </CardContent>
@@ -293,11 +293,10 @@ export const SettingsPage = () => {
       <Card className="bg-card border-border" data-testid="ics-feed-card">
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            <CalendarDays className="h-5 w-5" /> Calendar Feed (ICS)
+            <CalendarDays className="h-5 w-5" /> {t('settings.feed.title')}
           </CardTitle>
           <CardDescription>
-            Subscribe to this link from any calendar app (Apple Calendar, Google Calendar, Outlook…).
-            The feed aggregates sessions from every group you belong to.
+            {t('settings.feed.description')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -308,7 +307,7 @@ export const SettingsPage = () => {
               className="gap-2"
               data-testid="ics-open-btn"
             >
-              <ExternalLink className="h-4 w-4" /> Open in calendar app
+              <ExternalLink className="h-4 w-4" /> {t('settings.feed.open')}
             </Button>
             <Button
               variant="outline"
@@ -316,13 +315,13 @@ export const SettingsPage = () => {
               className="gap-2"
               data-testid="ics-copy-btn"
             >
-              <Copy className="h-4 w-4" /> Copy link
+              <Copy className="h-4 w-4" /> {t('settings.feed.copy')}
             </Button>
           </div>
 
           {feedUrl && (
             <div className="space-y-2">
-              <Label htmlFor="feedUrl" className="text-xs">Feed URL</Label>
+              <Label htmlFor="feedUrl" className="text-xs">{t('settings.feed.url')}</Label>
               <Input
                 id="feedUrl"
                 value={feedUrl}
@@ -336,9 +335,9 @@ export const SettingsPage = () => {
 
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="font-medium text-foreground text-sm">Regenerate token</p>
+              <p className="font-medium text-foreground text-sm">{t('settings.feed.regenerateTitle')}</p>
               <p className="text-xs text-muted-foreground">
-                Invalidates the current link. Existing calendar subscriptions will stop receiving updates.
+                {t('settings.feed.regenerateHint')}
               </p>
             </div>
             <Button
@@ -348,7 +347,7 @@ export const SettingsPage = () => {
               className="gap-2 shrink-0"
               data-testid="ics-regen-btn"
             >
-              <RefreshCw className="h-3.5 w-3.5" /> Regenerate
+              <RefreshCw className="h-3.5 w-3.5" /> {t('settings.feed.regenerate')}
             </Button>
           </div>
         </CardContent>
@@ -362,31 +361,30 @@ export const SettingsPage = () => {
               <CalendarDays className="h-5 w-5" /> Google Calendar
             </CardTitle>
             <CardDescription>
-              Push sessions directly to a dedicated calendar on your Google account.
+              {t('settings.calendar.description')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             {!hasCalendarScope ? (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Grant access to let BoardGameHub create and manage a dedicated calendar on
-                  your Google account. The app never reads or writes any other calendar.
+                  {t('settings.calendar.grant')}
                 </p>
                 <Button
                   onClick={handleReauthorize}
                   className="gap-2"
                   data-testid="google-cal-authorize-btn"
                 >
-                  <ExternalLink className="h-4 w-4" /> Authorize now
+                  <ExternalLink className="h-4 w-4" /> {t('settings.calendar.authorize')}
                 </Button>
               </div>
             ) : (
               <>
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-medium text-foreground">Enable integration</p>
+                    <p className="font-medium text-foreground">{t('settings.calendar.enable')}</p>
                     <p className="text-sm text-muted-foreground">
-                      When off, no new events are pushed. Existing events are left untouched.
+                      {t('settings.calendar.enableHint')}
                     </p>
                   </div>
                   <Switch
@@ -399,7 +397,7 @@ export const SettingsPage = () => {
                 <Separator />
 
                 <div className="space-y-2">
-                  <Label htmlFor="gcal-name">Calendar name</Label>
+                  <Label htmlFor="gcal-name">{t('settings.calendar.name')}</Label>
                   <Input
                     id="gcal-name"
                     value={googleCalendarName}
@@ -408,7 +406,7 @@ export const SettingsPage = () => {
                     data-testid="google-cal-name-input"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Shown in Google Calendar. Saving the settings propagates the rename.
+                    {t('settings.calendar.nameHint')}
                   </p>
                 </div>
 
@@ -423,21 +421,20 @@ export const SettingsPage = () => {
                         className="gap-2 border-destructive/40 text-destructive hover:text-destructive"
                         data-testid="google-cal-delete-past-btn"
                       >
-                        Delete past events
+                        {t('settings.calendar.deletePast')}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Delete past events?</AlertDialogTitle>
+                        <AlertDialogTitle>{t('settings.calendar.deletePastTitle')}</AlertDialogTitle>
                         <AlertDialogDescription>
-                          Every event already ended on your BoardGameHub calendar will be removed.
-                          Future sessions are not touched.
+                          {t('settings.calendar.deletePastText')}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeletePastEvents}>
-                          Delete
+                          {t('common.delete')}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -451,21 +448,20 @@ export const SettingsPage = () => {
                         className="gap-2"
                         data-testid="google-cal-delete-btn"
                       >
-                        Delete calendar
+                        {t('settings.calendar.deleteCalendar')}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Delete the BoardGameHub calendar?</AlertDialogTitle>
+                        <AlertDialogTitle>{t('settings.calendar.deleteCalendarTitle')}</AlertDialogTitle>
                         <AlertDialogDescription>
-                          The entire calendar (and every event in it) will be removed from your Google account.
-                          A fresh calendar is recreated on the next session you participate in.
+                          {t('settings.calendar.deleteCalendarText')}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
                         <AlertDialogAction onClick={handleDeleteCalendar}>
-                          Delete calendar
+                          {t('settings.calendar.deleteCalendar')}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -481,17 +477,17 @@ export const SettingsPage = () => {
       <Card className="bg-card border-border">
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            <Bell className="h-5 w-5" /> Notifications
+            <Bell className="h-5 w-5" /> {t('notifications.title')}
           </CardTitle>
           <CardDescription>
-            Configure how you want to be notified
+            {t('settings.notifications.description')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-foreground">In-App Notifications</p>
-              <p className="text-sm text-muted-foreground">Always enabled for important updates</p>
+              <p className="font-medium text-foreground">{t('settings.notifications.inApp')}</p>
+              <p className="text-sm text-muted-foreground">{t('settings.notifications.inAppHint')}</p>
             </div>
             <Switch checked disabled />
           </div>
@@ -500,8 +496,8 @@ export const SettingsPage = () => {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-foreground">Email Notifications</p>
-              <p className="text-sm text-muted-foreground">Receive updates via email (MOCK)</p>
+              <p className="font-medium text-foreground">{t('settings.notifications.email')}</p>
+              <p className="text-sm text-muted-foreground">{t('settings.notifications.emailHint')}</p>
             </div>
             <Switch
               checked={emailNotifications}
@@ -516,10 +512,10 @@ export const SettingsPage = () => {
       <Card className="bg-card border-border">
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            <Palette className="h-5 w-5" /> Appearance
+            <Palette className="h-5 w-5" /> {t('settings.appearance.title')}
           </CardTitle>
           <CardDescription>
-            Customize how the app looks
+            {t('settings.appearance.description')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -544,8 +540,8 @@ export const SettingsPage = () => {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-medium text-foreground">Dark Mode</p>
-              <p className="text-sm text-muted-foreground">Use dark theme</p>
+              <p className="font-medium text-foreground">{t('settings.appearance.darkMode')}</p>
+              <p className="text-sm text-muted-foreground">{t('settings.appearance.darkModeHint')}</p>
             </div>
             <Switch
               checked={themePreference === 'dark'}
@@ -554,22 +550,22 @@ export const SettingsPage = () => {
             />
           </div>
           <p className="text-xs text-muted-foreground -mt-4">
-            Note: Light mode is not fully implemented yet. Dark mode is recommended.
+            {t('settings.appearance.lightModeNote')}
           </p>
 
           <Separator />
 
           <div className="space-y-3">
             <div>
-              <p className="font-medium text-foreground">Player Color</p>
-              <p className="text-sm text-muted-foreground">It’s your favorite color! It will make you stand out in game groups!</p>
+              <p className="font-medium text-foreground">{t('settings.appearance.color')}</p>
+              <p className="text-sm text-muted-foreground">{t('settings.appearance.colorHint')}</p>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
               {PRESET_COLORS.map((color) => (
                 <button
                   key={color.value}
                   type="button"
-                  title={color.label}
+                  title={t(color.label)}
                   onClick={() => setPreferredColor(color.value)}
                   className="h-8 w-8 rounded-full transition-transform hover:scale-110 focus:outline-none"
                   style={{
@@ -583,14 +579,14 @@ export const SettingsPage = () => {
               <div
                 className="h-8 w-8 rounded-full border-2 border-dashed border-border flex items-center justify-center overflow-hidden"
                 style={{ backgroundColor: PRESET_COLORS.some(c => c.value === preferredColor) ? 'transparent' : preferredColor }}
-                title="Custom color"
+                title={t('settings.appearance.customColor')}
               >
                 <input
                   type="color"
                   value={preferredColor}
                   onChange={(e) => setPreferredColor(e.target.value)}
                   className="opacity-0 absolute w-8 h-8 cursor-pointer"
-                  title="Pick a custom color"
+                  title={t('settings.appearance.pickColor')}
                 />
                 <Palette className="h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
               </div>
@@ -602,7 +598,7 @@ export const SettingsPage = () => {
               >
                 {(user?.nickname || '?')[0].toUpperCase()}
               </div>
-              <span className="text-xs text-muted-foreground">Preview</span>
+              <span className="text-xs text-muted-foreground">{t('settings.appearance.preview')}</span>
             </div>
           </div>
         </CardContent>
@@ -617,7 +613,7 @@ export const SettingsPage = () => {
           data-testid="save-settings-btn"
         >
           <Save className="h-4 w-4" />
-          {saving ? 'Saving...' : 'Save Changes'}
+          {saving ? t('settings.saving') : t('settings.save')}
         </Button>
       </div>
 

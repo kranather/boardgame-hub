@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -14,6 +15,7 @@ export const RESEND_WAIT_SECONDS = 60;
  * (someone who logged in with a nickname) it asks for the address.
  */
 export const ResendVerification = ({ email = '' }) => {
+  const { t } = useTranslation();
   const { resendVerification } = useAuth();
   const [typed, setTyped] = useState('');
   const [sending, setSending] = useState(false);
@@ -35,7 +37,7 @@ export const ResendVerification = ({ email = '' }) => {
       setWait(RESEND_WAIT_SECONDS);
     } catch (error) {
       // 429: the backend says how long to wait (rate limit, F4-11)
-      toast.error(errorMessage(error, 'Could not send the email. Try again later.'));
+      toast.error(errorMessage(error, t('auth.resendFailed')));
     } finally {
       setSending(false);
     }
@@ -46,7 +48,7 @@ export const ResendVerification = ({ email = '' }) => {
       {!email && (
         <Input
           type="email"
-          placeholder="Your email address"
+          placeholder={t('auth.yourEmail')}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
           autoComplete="email"
@@ -61,7 +63,7 @@ export const ResendVerification = ({ email = '' }) => {
         disabled={sending || wait > 0 || !address}
         data-testid="resend-verification-btn"
       >
-        {wait > 0 ? `Resend email (${wait}s)` : sending ? 'Sending...' : 'Resend verification email'}
+        {wait > 0 ? t('auth.resendWait', { seconds: wait }) : sending ? t('auth.sending') : t('auth.resend')}
       </Button>
     </div>
   );

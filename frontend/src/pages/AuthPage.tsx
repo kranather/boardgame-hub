@@ -8,6 +8,7 @@ import { Label } from '../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from 'sonner';
+import { Trans, useTranslation } from 'react-i18next';
 import { Dice6, Mail, Lock, User, AtSign, CalendarDays } from 'lucide-react';
 import { AppFooter } from '../components/AppFooter';
 import { PRIVACY_POLICY_URL } from '../lib/legal';
@@ -28,18 +29,22 @@ const GoogleIcon = () => (
   </svg>
 );
 
-const GoogleDivider = () => (
+const GoogleDivider = () => {
+  const { t } = useTranslation();
+  return (
   <div className="relative my-5">
     <div className="absolute inset-0 flex items-center">
       <span className="w-full border-t border-border" />
     </div>
     <div className="relative flex justify-center text-xs uppercase">
-      <span className="bg-card px-2 text-muted-foreground">or</span>
+      <span className="bg-card px-2 text-muted-foreground">{t('auth.or')}</span>
     </div>
   </div>
-);
+  );
+};
 
 const GoogleButton = ({ label }: { label: string }) => {
+  const { t } = useTranslation();
   const native = isNativeApp();
   const { loginViaGoogleMobile } = useAuth();
   const navigate = useNavigate();
@@ -55,10 +60,10 @@ const GoogleButton = ({ label }: { label: string }) => {
     try {
       const credentials = await signInWithGoogleNative();
       await loginViaGoogleMobile(credentials);
-      toast.success('Signed in with Google!');
+      toast.success(t('auth.googleSignedIn'));
       navigate('/dashboard');
     } catch (error) {
-      const message = errorMessage(error, (error as Error)?.message || 'Google sign-in failed');
+      const message = errorMessage(error, (error as Error)?.message || t('auth.googleFailed'));
       toast.error(message);
     } finally {
       setBusy(false);
@@ -74,21 +79,20 @@ const GoogleButton = ({ label }: { label: string }) => {
         onClick={handleClick}
         disabled={busy}
       >
-        <GoogleIcon /> {busy ? 'Signing in...' : label}
+        <GoogleIcon /> {busy ? t('auth.signingIn') : label}
       </Button>
       {/* Scope consent info — same calendar.app.created scope on web and mobile */}
       <div className="rounded-lg bg-secondary/40 p-3 space-y-1.5">
         <p className="text-xs font-medium text-foreground flex items-center gap-1.5">
-          <CalendarDays className="h-3.5 w-3.5 text-primary" /> Google Calendar permission
+          <CalendarDays className="h-3.5 w-3.5 text-primary" /> {t('auth.calendarPermissionTitle')}
         </p>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Google will ask for one optional calendar permission. You can grant it or skip it —
-          sign-in works either way.
+          {t('auth.calendarPermissionIntro')}
         </p>
         <ul className="text-xs text-muted-foreground space-y-1 pl-3">
           <li className="flex items-start gap-1.5">
             <span className="text-primary mt-0.5">●</span>
-            <span><span className="text-foreground font-medium">Dedicated calendar</span> — lets BoardGameHub create and manage its own "BoardGame Hub" calendar on your Google account. The app never reads or writes any other calendar.</span>
+            <span><span className="text-foreground font-medium">{t('auth.calendarDedicated')}</span> — {t('auth.calendarDedicatedText')}</span>
           </li>
         </ul>
       </div>
@@ -97,6 +101,7 @@ const GoogleButton = ({ label }: { label: string }) => {
 };
 
 export const AuthPage = () => {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const defaultTab = searchParams.get('mode') === 'register' ? 'register' : 'login';
   const [activeTab, setActiveTab] = useState(defaultTab);
@@ -120,10 +125,10 @@ export const AuthPage = () => {
             <span className="text-2xl font-bold text-foreground">BoardGame Hub</span>
           </div>
           <h1 className="text-4xl font-bold text-foreground mb-4">
-            Your Game Nights,<br />Organized
+            <Trans i18nKey="auth.heroTitle" components={{ br: <br /> }} />
           </h1>
           <p className="text-lg text-muted-foreground max-w-md">
-            Create groups, schedule sessions, and manage your board game collection with ease.
+            {t('auth.heroText')}
           </p>
         </div>
       </div>
@@ -140,19 +145,19 @@ export const AuthPage = () => {
           <Card className="bg-card border-border">
             <CardHeader className="space-y-1">
               <CardTitle className="text-2xl font-bold text-center">
-                {activeTab === 'login' ? 'Welcome Back' : 'Create Account'}
+                {activeTab === 'login' ? t('auth.welcomeBack') : t('auth.createAccount')}
               </CardTitle>
               <CardDescription className="text-center">
                 {activeTab === 'login' 
-                  ? 'Sign in to continue to your account' 
-                  : 'Sign up to start organizing game nights'}
+                  ? t('auth.signInSubtitle')
+                  : t('auth.signUpSubtitle')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Tabs value={activeTab} onValueChange={setActiveTab}>
                 <TabsList className="grid w-full grid-cols-2 mb-6">
-                  <TabsTrigger value="login" data-testid="login-tab">Login</TabsTrigger>
-                  <TabsTrigger value="register" data-testid="register-tab">Register</TabsTrigger>
+                  <TabsTrigger value="login" data-testid="login-tab">{t('auth.login')}</TabsTrigger>
+                  <TabsTrigger value="register" data-testid="register-tab">{t('auth.register')}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="login">
                   <LoginForm />
@@ -162,8 +167,7 @@ export const AuthPage = () => {
                 </TabsContent>
               </Tabs>
               <p className="mt-6 text-center text-xs text-muted-foreground" data-testid="auth-privacy-notice">
-                By signing in you agree to our{' '}
-                <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground">Privacy policy</a>.
+                <Trans i18nKey="auth.privacyNotice" components={{ policy: <a href={PRIVACY_POLICY_URL} className="underline hover:text-foreground" /> }} />
               </p>
             </CardContent>
           </Card>
@@ -175,17 +179,19 @@ export const AuthPage = () => {
   );
 };
 
-const RegistrationClosed = () => (
+const RegistrationClosed = () => {
+  const { t } = useTranslation();
+  return (
   <div className="text-center space-y-4 py-6">
     <div className="flex justify-center">
       <Dice6 className="h-12 w-12 text-primary opacity-60" />
     </div>
-    <h3 className="text-lg font-semibold text-foreground">We're in Beta</h3>
+    <h3 className="text-lg font-semibold text-foreground">{t('auth.betaTitle')}</h3>
     <p className="text-sm text-muted-foreground leading-relaxed">
-      BoardGame Hub is currently in closed beta. Public registration is not open yet.
+      {t('auth.betaText')}
     </p>
     <p className="text-sm text-muted-foreground leading-relaxed">
-      Interested in joining? Send us an email and we'll add you to the list.
+      {t('auth.betaContact')}
     </p>
     <a
       href="mailto:kantotaster@gmail.com"
@@ -195,9 +201,11 @@ const RegistrationClosed = () => (
       kantotaster@gmail.com
     </a>
   </div>
-);
+  );
+};
 
 const LoginForm = () => {
+  const { t } = useTranslation();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -212,11 +220,11 @@ const LoginForm = () => {
     setNotVerified(false);
     try {
       await login(identifier, password);
-      toast.success('Welcome back!');
+      toast.success(t('auth.welcomeBackToast'));
       navigate('/dashboard');
     } catch (error) {
       setNotVerified((error as HttpError).response?.status === 403);
-      toast.error(errorMessage(error, 'Login failed'));
+      toast.error(errorMessage(error, t('auth.loginFailed')));
     } finally {
       setLoading(false);
     }
@@ -225,13 +233,13 @@ const LoginForm = () => {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="identifier">Email or Nickname</Label>
+        <Label htmlFor="identifier">{t('auth.identifier')}</Label>
         <div className="relative">
           <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             id="identifier"
             type="text"
-            placeholder="name@example.com or nickname"
+            placeholder={t('auth.identifierPlaceholder')}
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             className="pl-10"
@@ -242,7 +250,7 @@ const LoginForm = () => {
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{t('auth.password')}</Label>
         <div className="relative">
           <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -263,18 +271,19 @@ const LoginForm = () => {
         disabled={loading}
         data-testid="login-submit-btn"
       >
-        {loading ? 'Signing in...' : 'Sign In'}
+        {loading ? t('auth.signingIn') : t('auth.signIn')}
       </Button>
       {notVerified && (
         <ResendVerification email={identifier.includes('@') ? identifier.trim() : ''} />
       )}
       <GoogleDivider />
-      <GoogleButton label="Continue with Google" />
+      <GoogleButton label={t('auth.continueGoogle')} />
     </form>
   );
 };
 
 const RegisterForm = () => {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
@@ -288,11 +297,11 @@ const RegisterForm = () => {
     setLoading(true);
     try {
       await register(email, password, nickname);
-      toast.success('Account created successfully!');
+      toast.success(t('auth.accountCreated'));
       //navigate('/dashboard');
       setRegistered(true);
     } catch (error) {
-      toast.error(errorMessage(error, 'Registration failed'));
+      toast.error(errorMessage(error, t('auth.registrationFailed')));
     } finally {
       setLoading(false);
     }
@@ -305,13 +314,12 @@ const RegisterForm = () => {
         <div className="flex justify-center">
           <Mail className="h-12 w-12 text-primary" />
         </div>
-        <h3 className="text-lg font-semibold">Check your email!</h3>
+        <h3 className="text-lg font-semibold">{t('auth.checkEmail')}</h3>
         <p className="text-sm text-muted-foreground">
-          We've sent a verification link to <span className="font-medium text-foreground">{email}</span>.
-          Click the link in the email to activate your account.
+          <Trans i18nKey="auth.verificationSent" values={{ email }} components={{ strong: <span className="font-medium text-foreground" /> }} />
         </p>
         <p className="text-xs text-muted-foreground">
-          Didn't receive it? Check your spam folder, or ask for a new one.
+          {t('auth.notReceived')}
         </p>
         <ResendVerification email={email} />
       </div>
@@ -321,7 +329,7 @@ const RegisterForm = () => {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="reg-email">Email</Label>
+        <Label htmlFor="reg-email">{t('auth.email')}</Label>
         <div className="relative">
           <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -337,7 +345,7 @@ const RegisterForm = () => {
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="nickname">Nickname (unique, cannot be changed)</Label>
+        <Label htmlFor="nickname">{t('auth.nickname')}</Label>
         <div className="relative">
           <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -353,7 +361,7 @@ const RegisterForm = () => {
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="reg-password">Password</Label>
+        <Label htmlFor="reg-password">{t('auth.password')}</Label>
         <div className="relative">
           <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -375,10 +383,10 @@ const RegisterForm = () => {
         disabled={loading}
         data-testid="register-submit-btn"
       >
-        {loading ? 'Creating account...' : 'Create Account'}
+        {loading ? t('auth.creatingAccount') : t('auth.createAccount')}
       </Button>
       <GoogleDivider />
-      <GoogleButton label="Sign up with Google" />
+      <GoogleButton label={t('auth.signUpGoogle')} />
     </form>
   );
 };
