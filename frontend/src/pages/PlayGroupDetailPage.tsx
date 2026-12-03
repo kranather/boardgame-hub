@@ -16,6 +16,7 @@ import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, P
 import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
 
 import { toMember } from '../lib/members';
+import { Trans, useTranslation } from 'react-i18next';
 import { errorMessage } from '../lib/api';
 import { queryKeys } from '../lib/queryClient';
 import { groupSessions } from '../lib/sessionStatus';
@@ -26,6 +27,7 @@ const PRESET_COLORS = [
 ];
 
 export const PlayGroupDetailPage = () => {
+  const { t } = useTranslation();
   const { groupId } = useParams();
   const navigate = useNavigate();
   const { user, api } = useAuth();
@@ -60,10 +62,10 @@ export const PlayGroupDetailPage = () => {
 
   useEffect(() => {
     if (loadError) {
-      toast.error('Failed to load group');
+      toast.error(t('groupDetail.loadFailed'));
       navigate('/groups');
     }
-  }, [loadError, navigate]);
+  }, [loadError, navigate, t]);
 
   // the name in the field follows the group, also after a reload
   const groupName = group?.name;
@@ -81,13 +83,13 @@ export const PlayGroupDetailPage = () => {
       setNewInviteCode(response.data.code);
       setInviteDialogOpen(true);
     } catch (error) {
-      toast.error('Failed to create invite');
+      toast.error(t('groupDetail.inviteCreateFailed'));
     }
   };
 
   const handleCopyInvite = () => {
     navigator.clipboard.writeText(newInviteCode);
-    toast.success('Invite code copied!');
+    toast.success(t('groupDetail.inviteCopied'));
   };
 
   const handleUpdateName = async () => {
@@ -103,29 +105,29 @@ export const PlayGroupDetailPage = () => {
       }));
       queryClient.invalidateQueries({ queryKey: queryKeys.groups, exact: true });
       setEditingName(false);
-      toast.success('Group name updated');
+      toast.success(t('groupDetail.nameUpdated'));
     } catch (error) {
-      toast.error('Failed to update group name');
+      toast.error(t('groupDetail.nameUpdateFailed'));
     }
   };
 
   const handleRemoveMember = async (userId: string) => {
     try {
       await api().delete(`/playgroups/${groupId}/members/${userId}`);
-      toast.success('Member removed');
+      toast.success(t('groupDetail.memberRemoved'));
       fetchGroup();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to remove member'));
+      toast.error(errorMessage(error, t('groupDetail.memberRemoveFailed')));
     }
   };
 
   const handlePromoteMember = async (userId: string) => {
     try {
       await api().patch(`/playgroups/${groupId}/members/${userId}/promote`);
-      toast.success('Member promoted to admin');
+      toast.success(t('groupDetail.memberPromoted'));
       fetchGroup();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to promote member'));
+      toast.error(errorMessage(error, t('groupDetail.memberPromoteFailed')));
     }
   };
 
@@ -137,10 +139,10 @@ export const PlayGroupDetailPage = () => {
         identifier: directInviteIdentifier.trim(),
       });
       setDirectInviteIdentifier('');
-      toast.success('Invite sent!');
+      toast.success(t('groupDetail.inviteSent'));
     } catch (error) {
       // the backend's message, e.g. how long to wait after too many (F4-11)
-      toast.error(errorMessage(error, 'Failed to send invite'));
+      toast.error(errorMessage(error, t('groupDetail.inviteSendFailed')));
     } finally {
       setDirectInviteSending(false);
     }
@@ -149,10 +151,10 @@ export const PlayGroupDetailPage = () => {
   const handleLeaveGroup = async () => {
     try {
       await api().post(`/playgroups/${groupId}/leave`);
-      toast.success('You left the group');
+      toast.success(t('groupDetail.left'));
       navigate('/groups');
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to leave group'));
+      toast.error(errorMessage(error, t('groupDetail.leaveFailed')));
     }
   };
 
@@ -165,10 +167,10 @@ export const PlayGroupDetailPage = () => {
     setDeleting(true);
     try {
       await api().delete(`/playgroups/${groupId}`);
-      toast.success('Group deleted');
+      toast.success(t('groupDetail.deleted'));
       navigate('/groups');
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to delete group'));
+      toast.error(errorMessage(error, t('groupDetail.deleteFailed')));
     } finally {
       setDeleting(false);
       closeDeleteDialog();
@@ -181,7 +183,7 @@ export const PlayGroupDetailPage = () => {
       setColorPickerOpen(false);
       fetchGroup();
     } catch (error) {
-      toast.error('Failed to update color');
+      toast.error(t('groupDetail.colorFailed'));
     }
   };
 
@@ -240,7 +242,7 @@ export const PlayGroupDetailPage = () => {
             onClick={() => navigate(`/sessions/create?group=${groupId}`)}
             data-testid="create-session-from-group-btn"
           >
-            <Plus className="h-4 w-4" /> New Session
+            <Plus className="h-4 w-4" /> {t('groupDetail.newSession')}
           </Button>
         </div>
       </div>
@@ -249,9 +251,9 @@ export const PlayGroupDetailPage = () => {
       <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Invite Code Created</DialogTitle>
+            <DialogTitle>{t('groupDetail.inviteCodeTitle')}</DialogTitle>
             <DialogDescription>
-              Share this code with friends to invite them to the group
+              {t('groupDetail.inviteCodeDescription')}
             </DialogDescription>
           </DialogHeader>
           <div className="mt-4">
@@ -267,7 +269,7 @@ export const PlayGroupDetailPage = () => {
               </Button>
             </div>
             <p className="text-sm text-muted-foreground mt-2">
-              This code can only be used once
+              {t('groupDetail.inviteCodeOnce')}
             </p>
           </div>
         </DialogContent>
@@ -278,14 +280,14 @@ export const PlayGroupDetailPage = () => {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <TabsList>
             <TabsTrigger value="active" data-testid="group-active-tab">
-              Active ({activeSessions.length})
+              {t('groupDetail.active', { count: activeSessions.length })}
             </TabsTrigger>
             <TabsTrigger value="closed" data-testid="group-closed-tab">
-              Completed ({closedSessions.length})
+              {t('groupDetail.completed', { count: closedSessions.length })}
             </TabsTrigger>
             {showCancelled && (
               <TabsTrigger value="cancelled" data-testid="group-cancelled-tab">
-                Cancelled ({cancelledSessions.length})
+                {t('groupDetail.cancelled', { count: cancelledSessions.length })}
               </TabsTrigger>
             )}
           </TabsList>
@@ -297,7 +299,7 @@ export const PlayGroupDetailPage = () => {
             data-testid="toggle-cancelled-btn"
           >
             {showCancelled ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            {showCancelled ? 'Hide cancelled' : `Show cancelled (${cancelledSessions.length})`}
+            {showCancelled ? t('groupDetail.hideCancelled') : t('groupDetail.showCancelled', { count: cancelledSessions.length })}
           </Button>
         </div>
 
@@ -305,8 +307,8 @@ export const PlayGroupDetailPage = () => {
           <SessionsCalendarView
             sessions={activeSessions}
             groups={[group]}
-            emptyTitle="No Active Sessions"
-            emptyDescription="Create a new session for this group."
+            emptyTitle={t('groupDetail.noActive')}
+            emptyDescription={t('groupDetail.noActiveHint')}
             createHref={`/sessions/create?group=${groupId}`}
           />
         </TabsContent>
@@ -315,8 +317,8 @@ export const PlayGroupDetailPage = () => {
           <SessionsCalendarView
             sessions={closedSessions}
             groups={[group]}
-            emptyTitle="No Completed Sessions"
-            emptyDescription="Past sessions of this group will appear here."
+            emptyTitle={t('groupDetail.noCompleted')}
+            emptyDescription={t('groupDetail.noCompletedHint')}
             createHref={`/sessions/create?group=${groupId}`}
           />
         </TabsContent>
@@ -326,8 +328,8 @@ export const PlayGroupDetailPage = () => {
             <SessionsCalendarView
               sessions={cancelledSessions}
               groups={[group]}
-              emptyTitle="No Cancelled Sessions"
-              emptyDescription="Cancelled sessions of this group will appear here."
+              emptyTitle={t('groupDetail.noCancelled')}
+              emptyDescription={t('groupDetail.noCancelledHint')}
               createHref={`/sessions/create?group=${groupId}`}
             />
           </TabsContent>
@@ -338,9 +340,9 @@ export const PlayGroupDetailPage = () => {
       <Card className="bg-card border-border">
         <CardHeader>
           <CardTitle className="text-xl flex items-center gap-2">
-            <Users className="h-5 w-5" /> Members ({members.length})
+            <Users className="h-5 w-5" /> {t('groupDetail.members', { count: members.length })}
           </CardTitle>
-          <CardDescription>People in this group</CardDescription>
+          <CardDescription>{t('groupDetail.membersHint')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
@@ -375,11 +377,11 @@ export const PlayGroupDetailPage = () => {
                       </p>
                       {member.role === 'admin' && (
                         <Badge variant="secondary" className="gap-1 shrink-0">
-                          <Shield className="h-3 w-3" /> Admin
+                          <Shield className="h-3 w-3" /> {t('groupDetail.admin')}
                         </Badge>
                       )}
                       {isMe && (
-                        <Badge variant="outline" className="shrink-0">You</Badge>
+                        <Badge variant="outline" className="shrink-0">{t('groupDetail.you')}</Badge>
                       )}
                     </div>
                     <p className="text-sm text-muted-foreground truncate">@{member.nickname}</p>
@@ -389,12 +391,12 @@ export const PlayGroupDetailPage = () => {
                   {isMe && (
                     <DropdownMenu open={colorPickerOpen} onOpenChange={setColorPickerOpen}>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="rounded-full" title="Change your group color">
+                        <Button variant="ghost" size="icon" className="rounded-full" title={t('groupDetail.colorChange')}>
                           <Palette className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="p-3 w-auto">
-                        <p className="text-xs text-muted-foreground mb-2 font-medium">Your group color</p>
+                        <p className="text-xs text-muted-foreground mb-2 font-medium">{t('groupDetail.colorYours')}</p>
                         <div className="flex gap-2 flex-wrap w-48">
                           {PRESET_COLORS.map((c) => (
                             <button
@@ -424,26 +426,26 @@ export const PlayGroupDetailPage = () => {
                       <DropdownMenuContent align="end">
                         {member.role !== 'admin' && (
                           <DropdownMenuItem onClick={() => handlePromoteMember(member.user_id)}>
-                            <Shield className="h-4 w-4 mr-2" /> Promote to Admin
+                            <Shield className="h-4 w-4 mr-2" /> {t('groupDetail.promote')}
                           </DropdownMenuItem>
                         )}
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive">
-                              <UserMinus className="h-4 w-4 mr-2" /> Remove Member
+                              <UserMinus className="h-4 w-4 mr-2" /> {t('groupDetail.remove')}
                             </DropdownMenuItem>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
-                              <AlertDialogTitle>Remove Member</AlertDialogTitle>
+                              <AlertDialogTitle>{t('groupDetail.remove')}</AlertDialogTitle>
                               <AlertDialogDescription>
-                                Are you sure you want to remove {member.display_name || member.nickname} from the group?
+                                {t('groupDetail.removeConfirm', { name: member.display_name || member.nickname })}
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
                               <AlertDialogAction onClick={() => handleRemoveMember(member.user_id)}>
-                                Remove
+                                {t('groupDetail.removeAction')}
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>
@@ -462,9 +464,9 @@ export const PlayGroupDetailPage = () => {
             <div className="mt-6 pt-6 border-t border-border space-y-3">
               <div className="flex gap-2 items-end">
                 <div className="flex-1 min-w-0">
-                  <Label className="text-sm text-muted-foreground mb-1 block">Invite by nickname or email</Label>
+                  <Label className="text-sm text-muted-foreground mb-1 block">{t('groupDetail.inviteBy')}</Label>
                   <Input
-                    placeholder="@nickname or email"
+                    placeholder={t('groupDetail.invitePlaceholder')}
                     value={directInviteIdentifier}
                     onChange={(e) => setDirectInviteIdentifier(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleDirectInvite()}
@@ -475,7 +477,7 @@ export const PlayGroupDetailPage = () => {
                   disabled={directInviteSending || !directInviteIdentifier.trim()}
                   className="rounded-full gap-2 shrink-0"
                 >
-                  <UserPlus className="h-4 w-4" /> Invite
+                  <UserPlus className="h-4 w-4" /> {t('groupDetail.invite')}
                 </Button>
               </div>
               <Button
@@ -484,7 +486,7 @@ export const PlayGroupDetailPage = () => {
                 onClick={handleCreateInvite}
                 data-testid="create-invite-btn"
               >
-                <Link2 className="h-4 w-4" /> Invite via code
+                <Link2 className="h-4 w-4" /> {t('groupDetail.inviteViaCode')}
               </Button>
             </div>
           )}
@@ -494,11 +496,11 @@ export const PlayGroupDetailPage = () => {
       {/* Danger zone */}
       <Card className="bg-card border-destructive/40">
         <CardHeader>
-          <CardTitle className="text-xl text-destructive">Danger zone</CardTitle>
+          <CardTitle className="text-xl text-destructive">{t('groupDetail.danger')}</CardTitle>
           <CardDescription>
             {isAdmin
-              ? 'Leave the group, or permanently delete it for everyone.'
-              : 'Leave this group.'}
+              ? t('groupDetail.dangerAdmin')
+              : t('groupDetail.dangerMember')}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
@@ -508,7 +510,7 @@ export const PlayGroupDetailPage = () => {
             onClick={() => setLeaveOpen(true)}
             data-testid="leave-group-btn"
           >
-            <LogOut className="h-4 w-4" /> Leave group
+            <LogOut className="h-4 w-4" /> {t('groupDetail.leave')}
           </Button>
           {isAdmin && (
             <Button
@@ -517,7 +519,7 @@ export const PlayGroupDetailPage = () => {
               onClick={() => setDeleteStep(1)}
               data-testid="delete-group-btn"
             >
-              <Trash2 className="h-4 w-4" /> Delete group
+              <Trash2 className="h-4 w-4" /> {t('groupDetail.delete')}
             </Button>
           )}
         </CardContent>
@@ -527,15 +529,15 @@ export const PlayGroupDetailPage = () => {
       <AlertDialog open={leaveOpen} onOpenChange={setLeaveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave this group?</AlertDialogTitle>
+            <AlertDialogTitle>{t('groupDetail.leaveTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to leave {group.name}? You'll lose access to its sessions.
+              {t('groupDetail.leaveConfirm', { name: group.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={handleLeaveGroup} data-testid="leave-group-confirm">
-              Leave
+              {t('groupDetail.leaveAction')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -545,18 +547,18 @@ export const PlayGroupDetailPage = () => {
       <AlertDialog open={deleteStep === 1} onOpenChange={(open) => { if (!open && deleteStep === 1) closeDeleteDialog(); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this group?</AlertDialogTitle>
+            <AlertDialogTitle>{t('groupDetail.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete {group.name}?
+              {t('groupDetail.deleteConfirm', { name: group.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={closeDeleteDialog}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel onClick={closeDeleteDialog}>{t('common.cancel')}</AlertDialogCancel>
             {/* Plain Button: AlertDialogAction auto-fires onOpenChange(false),
                 which would reset deleteStep to 0 before the state update to 2
                 could take effect. */}
             <Button onClick={() => setDeleteStep(2)} data-testid="delete-group-step1-confirm">
-              Continue
+              {t('common.continue')}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -566,10 +568,9 @@ export const PlayGroupDetailPage = () => {
       <AlertDialog open={deleteStep === 2} onOpenChange={(open) => { if (!open) closeDeleteDialog(); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Permanently delete {group.name}?</AlertDialogTitle>
+            <AlertDialogTitle>{t('groupDetail.deleteFinalTitle', { name: group.name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove everyone else's access to this group. Are you really sure?
-              Type the group name <span className="font-semibold text-foreground">{group.name}</span> to confirm.
+              <Trans i18nKey="groupDetail.deleteFinalText" values={{ name: group.name }} components={{ strong: <span className="font-semibold text-foreground" /> }} />
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Input
@@ -580,13 +581,13 @@ export const PlayGroupDetailPage = () => {
             data-testid="delete-group-name-input"
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteGroup}
               disabled={deleteNameInput !== group.name || deleting}
               data-testid="delete-group-final-confirm"
             >
-              {deleting ? 'Deleting…' : 'Delete group'}
+              {deleting ? t('groupDetail.deleting') : t('groupDetail.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
