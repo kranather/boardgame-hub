@@ -165,8 +165,6 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
             # Set JSONB nullable fields only when they have a value.
             # Passing None to the constructor would store JSON "null"
             # instead of SQL NULL (SQLAlchemy JSONB bind processor quirk).
-            if gamesession.date_options is not None:
-                row.date_options = [d.model_dump(mode="json") for d in gamesession.date_options]
             if gamesession.date_poll is not None:
                 row.date_poll = gamesession.date_poll.model_dump(mode="json")
             if gamesession.game_poll is not None:
