@@ -1,26 +1,23 @@
 // State, loading and actions of the session detail page (F5-04): the page and
 // its sections only render what this returns.
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import { isSameDay } from 'date-fns';
 import { toMember } from '../../lib/members';
 import { gamesFromAvailableResponse } from '../../lib/availableGames';
 import { errorMessage } from '../../lib/api';
+import { queryKeys } from '../../lib/queryClient';
 import { computeTopOptionIds, deriveSessionView } from './sessionView';
 
 export const useSessionDetail = ({ sessionId, navigate }) => {
   const { user, api } = useAuth();
-  const [session, setSession] = useState(null);
-  const [group, setGroup] = useState(null);
-  const [participants, setParticipants] = useState([]);
-  const [games, setGames] = useState({});
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [selectedDateOptions, setSelectedDateOptions] = useState(new Set());
   const [selectedGameOptions, setSelectedGameOptions] = useState(new Set());
   const [selectedExpansionVotesByOption, setSelectedExpansionVotesByOption] = useState({});
   const [voting, setVoting] = useState(false);
-  const [notFound, setNotFound] = useState(false);
 
   // Date poll admin edit mode
   const [dateEditMode, setDateEditMode] = useState(false);
@@ -39,76 +36,81 @@ export const useSessionDetail = ({ sessionId, navigate }) => {
   const [forceCloseGameId, setForceCloseGameId] = useState(null);
   const [forceClosing, setForceClosing] = useState(false);
 
-  const view = session ? deriveSessionView({ dateEditMode, group, participants, pendingAddDates, pendingRemoveDateIds, selectedDateOptions, selectedGameOptions, session, user, voting }) : {};
-  const { isAdmin, canVote } = view;
-
-  const fetchSession = async () => {
-    try {
-      const sessionRes = await api().get(`/gamesessions/${sessionId}`);
-      setSession(sessionRes.data);
-
-      const groupRes = await api().get(`/playgroups/${sessionRes.data.play_group_id}`);
-      setGroup(groupRes.data);
-
-      // The participants come with nickname, avatar and colour (F4-08, F5-06)
-      const participantDetails = sessionRes.data.participants.map(toMember);
-      setParticipants(participantDetails);
+  // The session with its group and the games it mentions, in one query: any
+  // change (vote, response, cancel...) invalidates it and it is loaded again.
+  const { data, isLoading: loading, error: loadError } = useQuery({
+    queryKey: queryKeys.session(sessionId),
+    queryFn: async () => {
+      const session = (await api().get(`/gamesessions/${sessionId}`)).data;
+      const group = (await api().get(`/playgroups/${session.play_group_id}`)).data;
 
       const gameIds = [];
-      if (sessionRes.data.fixed_boardgame_id) gameIds.push(sessionRes.data.fixed_boardgame_id);
-      if (sessionRes.data.fixed_expansion_ids) sessionRes.data.fixed_expansion_ids.forEach(eid => gameIds.push(eid));
-      if (sessionRes.data.game_poll?.options) {
-        sessionRes.data.game_poll.options.forEach(o => {
+      if (session.fixed_boardgame_id) gameIds.push(session.fixed_boardgame_id);
+      if (session.fixed_expansion_ids) session.fixed_expansion_ids.forEach(eid => gameIds.push(eid));
+      if (session.game_poll?.options) {
+        session.game_poll.options.forEach(o => {
           gameIds.push(o.boardgame_id);
           (o.expansion_ids || []).forEach(eid => gameIds.push(eid));
         });
       }
-      if (sessionRes.data.final_boardgame_id) gameIds.push(sessionRes.data.final_boardgame_id);
+      if (session.final_boardgame_id) gameIds.push(session.final_boardgame_id);
 
-      const uniqueGameIds = [...new Set(gameIds)];
-      const gamesMap = {};
+      const games = {};
       await Promise.all(
-        uniqueGameIds.map(async (gid) => {
+        [...new Set(gameIds)].map(async (gid) => {
           try {
-            const gameRes = await api().get(`/boardgames/${gid}`);
-            gamesMap[gid] = gameRes.data;
+            // the same cache as the details dialog of the library
+            games[gid] = await queryClient.fetchQuery({
+              queryKey: queryKeys.game(gid),
+              queryFn: async () => (await api().get(`/boardgames/${gid}`)).data,
+              staleTime: 60 * 1000,
+            });
           } catch {
-            gamesMap[gid] = { canonical_name: 'Unknown Game' };
+            games[gid] = { canonical_name: 'Unknown Game' };
           }
         })
       );
-      setGames(gamesMap);
-
-      const currentUserId = user?.id;
-      if (sessionRes.data.date_poll?.votes) {
-        const userVotes = sessionRes.data.date_poll.votes.filter(v => v.user_id === currentUserId);
-        setSelectedDateOptions(new Set(userVotes.map(v => v.option_id)));
-      }
-      if (sessionRes.data.game_poll?.votes) {
-        const userVotes = sessionRes.data.game_poll.votes.filter(v => v.user_id === currentUserId);
-        setSelectedGameOptions(new Set(userVotes.map(v => v.option_id)));
-        const expansionVotesInit = {};
-        userVotes.forEach(v => {
-          if (v.expansion_ids?.length > 0) expansionVotesInit[v.option_id] = new Set(v.expansion_ids);
-        });
-        setSelectedExpansionVotesByOption(expansionVotesInit);
-      }
-    } catch (error) {
-      if (error?.response?.status === 404) {
-        setNotFound(true);
-      } else {
-        toast.error('Failed to load session');
-        navigate('/sessions');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+      return { session, group, games };
+    },
+  });
+  const session = data?.session ?? null;
+  const group = data?.group ?? null;
+  const games = useMemo(() => data?.games ?? {}, [data]);
+  // The participants come with nickname, avatar and colour (F4-08, F5-06)
+  const participants = useMemo(() => (session ? session.participants.map(toMember) : []), [session]);
+  const notFound = loadError?.response?.status === 404;
 
   useEffect(() => {
-    fetchSession();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, api]);
+    if (loadError && !notFound) {
+      toast.error('Failed to load session');
+      navigate('/sessions');
+    }
+  }, [loadError, notFound, navigate]);
+
+  // What the user has voted so far, from the session: set again every time the
+  // session changes on the server (not when a reload brings the same data).
+  const currentUserId = user?.id;
+  useEffect(() => {
+    if (!session) return;
+    if (session.date_poll?.votes) {
+      const userVotes = session.date_poll.votes.filter(v => v.user_id === currentUserId);
+      setSelectedDateOptions(new Set(userVotes.map(v => v.option_id)));
+    }
+    if (session.game_poll?.votes) {
+      const userVotes = session.game_poll.votes.filter(v => v.user_id === currentUserId);
+      setSelectedGameOptions(new Set(userVotes.map(v => v.option_id)));
+      const expansionVotesInit = {};
+      userVotes.forEach(v => {
+        if (v.expansion_ids?.length > 0) expansionVotesInit[v.option_id] = new Set(v.expansion_ids);
+      });
+      setSelectedExpansionVotesByOption(expansionVotesInit);
+    }
+  }, [session, currentUserId]);
+
+  const view = session ? deriveSessionView({ dateEditMode, group, participants, pendingAddDates, pendingRemoveDateIds, selectedDateOptions, selectedGameOptions, session, user, voting }) : {};
+  const { isAdmin, canVote } = view;
+
+  const fetchSession = () => queryClient.invalidateQueries({ queryKey: queryKeys.session(sessionId) });
 
   const handleRespond = async (status) => {
     try {

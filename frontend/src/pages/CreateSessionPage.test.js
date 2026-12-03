@@ -1,9 +1,10 @@
 // The session creation wizard, end to end in the page (F5-11): the real page
 // and ui components, a fake API. The point is the request it sends at the end:
 // F5-03 will split this page, and these tests must keep passing.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
+import { renderWithClient } from '../test-utils';
 import { CreateSessionPage } from './CreateSessionPage';
 
 const mockNavigate = jest.fn();
@@ -71,7 +72,7 @@ const submit = async () => click(await screen.findByTestId('create-session-submi
 const sentPayload = () => mockApi.post.mock.calls[0][1];
 
 test('a single group is chosen by itself, and a fixed date and game are sent', async () => {
-  render(<CreateSessionPage />);
+  renderWithClient(<CreateSessionPage />);
 
   // one group: straight to the participants, everyone selected
   expect(await screen.findByText('bob')).toBeInTheDocument();
@@ -103,7 +104,7 @@ test('a single group is chosen by itself, and a fixed date and game are sent', a
 });
 
 test('a date poll and a game poll send their options', async () => {
-  render(<CreateSessionPage />);
+  renderWithClient(<CreateSessionPage />);
   await screen.findByText('bob');
   await next(2);
 
@@ -137,7 +138,7 @@ test('a date poll and a game poll send their options', async () => {
 
 test('with several groups the user picks one before going on', async () => {
   mockApi.get.mockImplementation(answer([GROUP, OTHER_GROUP]));
-  render(<CreateSessionPage />);
+  renderWithClient(<CreateSessionPage />);
 
   const nextButton = await screen.findByTestId('step1-next-btn');
   expect(nextButton).toBeDisabled();
@@ -155,13 +156,13 @@ test('with several groups the user picks one before going on', async () => {
 test('the preferred group of the user is chosen by itself', async () => {
   mockApi.get.mockImplementation(answer([GROUP, OTHER_GROUP]));
   mockUser = { ...mockUser, preferred_group_id: 'g1' };
-  render(<CreateSessionPage />);
+  renderWithClient(<CreateSessionPage />);
 
   expect(await screen.findByText('bob')).toBeInTheDocument();
 });
 
 test('a participant left out is not invited, and with nobody left one cannot go on', async () => {
-  render(<CreateSessionPage />);
+  renderWithClient(<CreateSessionPage />);
 
   await click(await screen.findByText('bob'));
   await next(2);
@@ -177,7 +178,7 @@ test('a participant left out is not invited, and with nobody left one cannot go 
 });
 
 test('nothing can be skipped: no date or no game, no next step', async () => {
-  render(<CreateSessionPage />);
+  renderWithClient(<CreateSessionPage />);
   await screen.findByText('bob');
   await next(2);
 
@@ -194,7 +195,7 @@ test('a refused creation shows the reason and stays on the page', async () => {
   mockApi.post.mockRejectedValue({
     response: { status: 422, data: { detail: [{ loc: ['body', 'deadline'], msg: 'Value error, deadline is in the past' }] } },
   });
-  render(<CreateSessionPage />);
+  renderWithClient(<CreateSessionPage />);
   await screen.findByText('bob');
   await next(2);
   await showNextMonth();

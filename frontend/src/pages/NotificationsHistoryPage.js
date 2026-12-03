@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Bell } from 'lucide-react';
@@ -7,6 +7,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { toast } from 'sonner';
+import { queryKeys } from '../lib/queryClient';
 import {
   inviteAnswerLabel,
   inviteResponseErrorMessage,
@@ -28,23 +29,14 @@ const targetPath = notificationTargetPath;
 export const NotificationsHistoryPage = () => {
   const { api } = useAuth();
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchNotifications = useCallback(async () => {
-    try {
-      const response = await api().get('/notifications?limit=200');
-      setNotifications(response.data);
-    } catch (error) {
-      console.error('Failed to fetch notifications:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [api]);
-
-  useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+  const queryClient = useQueryClient();
+  // always reloaded when the page opens: it is the full history
+  const { data: notifications = [], isLoading: loading } = useQuery({
+    queryKey: queryKeys.notificationsHistory,
+    queryFn: async () => (await api().get('/notifications?limit=200')).data,
+    staleTime: 0,
+  });
+  const fetchNotifications = () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
 
   const respondToInvite = async (notif, accepted) => {
     try {
@@ -66,9 +58,9 @@ export const NotificationsHistoryPage = () => {
     if (!notif.read) {
       try {
         await api().patch(`/notifications/${notif.id}/read`);
-        setNotifications(prev =>
-          prev.map(n => (n.id === notif.id ? { ...n, read: true } : n))
-        );
+        const markRead = (list = []) => list.map(n => (n.id === notif.id ? { ...n, read: true } : n));
+        queryClient.setQueryData(queryKeys.notificationsHistory, markRead);
+        queryClient.setQueryData(queryKeys.notificationsDropdown, markRead);
       } catch (error) {
         console.error('Failed to mark notification as read');
       }

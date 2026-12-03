@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -16,6 +17,7 @@ import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalen
 
 import { toMember } from '../lib/members';
 import { errorMessage } from '../lib/api';
+import { queryKeys } from '../lib/queryClient';
 import { groupSessions } from '../lib/sessionStatus';
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
@@ -26,10 +28,6 @@ export const PlayGroupDetailPage = () => {
   const { groupId } = useParams();
   const navigate = useNavigate();
   const { user, api } = useAuth();
-  const [group, setGroup] = useState(null);
-  const [members, setMembers] = useState([]);
-  const [sessions, setSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [newInviteCode, setNewInviteCode] = useState('');
   const [editingName, setEditingName] = useState(false);
@@ -43,31 +41,36 @@ export const PlayGroupDetailPage = () => {
   const [deleteNameInput, setDeleteNameInput] = useState('');
   const [deleting, setDeleting] = useState(false);
 
-  const fetchGroup = async () => {
-    try {
+  const queryClient = useQueryClient();
+  const { data, isLoading: loading, error: loadError } = useQuery({
+    queryKey: queryKeys.group(groupId),
+    queryFn: async () => {
       const [groupRes, sessionsRes] = await Promise.all([
         api().get(`/playgroups/${groupId}`),
         api().get(`/gamesessions?group_id=${groupId}&include_closed=true`),
       ]);
-      setGroup(groupRes.data);
-      setNewName(groupRes.data.name);
-      setSessions(sessionsRes.data);
-
-      // The members come with nickname, avatar and colour (F4-08, F5-06)
-      const memberDetails = groupRes.data.members.map(toMember);
-      setMembers(memberDetails);
-    } catch (error) {
-      toast.error('Failed to load group');
-      navigate('/groups');
-    } finally {
-      setLoading(false);
-    }
-  };
+      return { group: groupRes.data, sessions: sessionsRes.data };
+    },
+  });
+  const group = data?.group ?? null;
+  const sessions = data?.sessions ?? [];
+  // The members come with nickname, avatar and colour (F4-08, F5-06)
+  const members = useMemo(() => (group ? group.members.map(toMember) : []), [group]);
 
   useEffect(() => {
-    fetchGroup();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupId, api]);
+    if (loadError) {
+      toast.error('Failed to load group');
+      navigate('/groups');
+    }
+  }, [loadError, navigate]);
+
+  // the name in the field follows the group, also after a reload
+  const groupName = group?.name;
+  useEffect(() => {
+    if (groupName !== undefined) setNewName(groupName);
+  }, [groupName]);
+
+  const fetchGroup = () => queryClient.invalidateQueries({ queryKey: queryKeys.group(groupId) });
 
   const isAdmin = members.find(m => m.user_id === user?.id)?.role === 'admin';
 
@@ -93,7 +96,11 @@ export const PlayGroupDetailPage = () => {
     }
     try {
       await api().patch(`/playgroups/${groupId}`, { name: newName });
-      setGroup({ ...group, name: newName });
+      queryClient.setQueryData(queryKeys.group(groupId), (current) => ({
+        ...current,
+        group: { ...current.group, name: newName },
+      }));
+      queryClient.invalidateQueries({ queryKey: queryKeys.groups, exact: true });
       setEditingName(false);
       toast.success('Group name updated');
     } catch (error) {

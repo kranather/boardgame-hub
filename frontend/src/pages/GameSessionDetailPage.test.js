@@ -1,9 +1,10 @@
 // The session detail page, in the real page with the real calendar and a fake
 // API (F5-04). F5-04 splits this page: these tests check what the user sees and
 // the requests that leave the page, and must keep passing.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
+import { renderWithClient } from '../test-utils';
 import { GameSessionDetailPage } from './GameSessionDetailPage';
 
 const mockNavigate = jest.fn();
@@ -90,7 +91,7 @@ const pickDay = async (day) => click(await screen.findByRole('gridcell', { name:
 const lastPost = (url) => mockApi.post.mock.calls.filter((c) => c[0] === url).pop();
 
 test('shows the group, the status, the participants and the games of a vote', async () => {
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
 
   expect(await screen.findByText('Friday games')).toBeInTheDocument();
   expect(screen.getByText('voting')).toBeInTheDocument();
@@ -103,7 +104,7 @@ test('shows the group, the status, the participants and the games of a vote', as
 });
 
 test('votes for a date and a game, and sends both', async () => {
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await clickText('Catan');
   await pickDay(10);
   const submit = screen.getByTestId('submit-votes-btn');
@@ -124,7 +125,7 @@ test('the votes already cast come back selected, and expansions go with their ga
     },
     date_poll: { options: [{ id: 'd1', date: D1, time: null }], votes: [{ option_id: 'd1', user_id: 'u-me' }] },
   });
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await screen.findByText('Seafarers');
   await click(await screen.findByTestId('submit-votes-btn'));
 
@@ -139,7 +140,7 @@ test('a pending invitation can be accepted or declined', async () => {
   mockSession = baseSession({
     participants: [person('u-me', 'ann', 'pending'), person('u-bob', 'bob', 'accepted')],
   });
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
 
   expect(await screen.findByText("You've been invited to this session!")).toBeInTheDocument();
   expect(screen.queryByTestId('submit-votes-btn')).not.toBeInTheDocument();
@@ -150,7 +151,7 @@ test('a pending invitation can be accepted or declined', async () => {
 });
 
 test('a participant can withdraw after confirming', async () => {
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await clickButton(/^withdraw$/i);
   const dialog = await screen.findByRole('alertdialog');
   await click(within(dialog).getByRole('button', { name: 'Withdraw' }));
@@ -160,7 +161,7 @@ test('a participant can withdraw after confirming', async () => {
 
 test('the creator cannot withdraw from their own session', async () => {
   mockSession = baseSession({ created_by: 'u-me' });
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await screen.findByText('Friday games');
 
   expect(screen.queryByRole('button', { name: /^withdraw$/i })).not.toBeInTheDocument();
@@ -168,7 +169,7 @@ test('the creator cannot withdraw from their own session', async () => {
 });
 
 test('a member who did not create the session cannot cancel or finalize it', async () => {
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await screen.findByText('Friday games');
 
   expect(screen.queryByRole('button', { name: /cancel session/i })).not.toBeInTheDocument();
@@ -177,7 +178,7 @@ test('a member who did not create the session cannot cancel or finalize it', asy
 
 test('an admin cancels the session after confirming', async () => {
   mockGroupRole = 'admin';
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await clickButton(/cancel session/i);
   const dialog = await screen.findByRole('alertdialog');
   await click(within(dialog).getByRole('button', { name: 'Cancel Session' }));
@@ -188,7 +189,7 @@ test('an admin cancels the session after confirming', async () => {
 
 test('an admin finalizes: the only leading options are preselected', async () => {
   mockGroupRole = 'admin';
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await click(await screen.findByTestId('force-close-btn'));
 
   const dialog = await screen.findByRole('alertdialog');
@@ -212,7 +213,7 @@ test('with tied votes the admin must choose, and the banner says what is tied', 
       votes: [{ option_id: 'o1', user_id: 'u-bob', expansion_ids: [] }],
     },
   });
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
 
   expect(await screen.findByText('Votes are tied')).toBeInTheDocument();
   expect(screen.getByText(/The date vote is tied\./)).toBeInTheDocument();
@@ -232,7 +233,7 @@ test('with tied votes the admin must choose, and the banner says what is tied', 
 
 test('an admin adds a date to the poll and saves', async () => {
   mockGroupRole = 'admin';
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await clickButton(/edit/i);
   await pickDay(20);
   await clickButton(/save \(1\)/i);
@@ -244,7 +245,7 @@ test('an admin adds a date to the poll and saves', async () => {
 
 test('an admin adds a game to the poll from the list of the group', async () => {
   mockGroupRole = 'admin';
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await clickButton(/add game/i);
   await clickText('Azul');
 
@@ -255,7 +256,7 @@ test('an admin adds a game to the poll from the list of the group', async () => 
 
 test('an admin can remove only an option nobody voted for', async () => {
   mockGroupRole = 'admin';
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await screen.findByText('Catan');
 
   // o1 has no votes, o2 has one: a single remove button
@@ -272,7 +273,7 @@ test('a closed session shows the final date and game', async () => {
     final_date: D1,
     final_boardgame_id: 'game-a',
   });
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
 
   expect(await screen.findByText('Session Finalized')).toBeInTheDocument();
   expect(screen.getByText('Saturday, March 10, 2029')).toBeInTheDocument();
@@ -290,7 +291,7 @@ test('a fixed session shows its date and game', async () => {
     fixed_expansion_ids: ['exp-1'],
     game_poll: null,
   });
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
 
   expect(await screen.findByText('Saturday, March 10, 2029')).toBeInTheDocument();
   expect(await screen.findByText('Catan')).toBeInTheDocument();
@@ -299,13 +300,13 @@ test('a fixed session shows its date and game', async () => {
 
 test('a session that is gone says so, and one that fails to load goes back to the list', async () => {
   mockMissing = true;
-  const { unmount } = render(<GameSessionDetailPage />);
+  const { unmount } = renderWithClient(<GameSessionDetailPage />);
   expect(await screen.findByTestId('session-not-found')).toBeInTheDocument();
   unmount();
 
   mockMissing = false;
   mockApi.get.mockRejectedValue({ response: { status: 500 } });
-  render(<GameSessionDetailPage />);
+  renderWithClient(<GameSessionDetailPage />);
   await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sessions'));
   expect(toast.error).toHaveBeenCalledWith('Failed to load session');
 });

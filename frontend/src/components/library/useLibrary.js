@@ -1,16 +1,17 @@
 // State, loading and actions of the library page (F5-05).
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import { isGameVisible, withVisibility } from '../../lib/library';
 import { errorMessage } from '../../lib/api';
+import { queryKeys } from '../../lib/queryClient';
 
 const IMPORT_POLL_INTERVAL_MS = parseInt(process.env.REACT_APP_IMPORT_POLL_INTERVAL_MS, 10) || 5000;
 
 export const useLibrary = ({ navigate }) => {
   const { user, api } = useAuth();
-  const [games, setGames] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState({
     minPlayers: null,
@@ -27,57 +28,42 @@ export const useLibrary = ({ navigate }) => {
   const [bggResults, setBggResults] = useState([]);
   const [bggSearching, setBggSearching] = useState(false);
   const [importing, setImporting] = useState({});
-  const [importJob, setImportJob] = useState(null); // null | { status, total, processed, ... }
 
-  const fetchLibrary = async () => {
-    try {
-      const params = new URLSearchParams();
-      if (searchQuery) params.append('search', searchQuery);
-      if (filters.minPlayers) params.append('min_players', filters.minPlayers);
-      if (filters.maxPlayers) params.append('max_players', filters.maxPlayers);
-      
-      const response = await api().get(`/library?${params.toString()}`);
-      setGames(response.data.games);
-    } catch (error) {
-      toast.error('Failed to load library');
-    } finally {
-      setLoading(false);
+  // The list, for the search and filters in use. While they change, the previous
+  // list stays on screen: `loading` is only the first load.
+  const params = new URLSearchParams();
+  if (searchQuery) params.append('search', searchQuery);
+  if (filters.minPlayers) params.append('min_players', filters.minPlayers);
+  if (filters.maxPlayers) params.append('max_players', filters.maxPlayers);
+  const { data: games = [], isLoading: loading, error: loadError } = useQuery({
+    queryKey: queryKeys.library(params.toString()),
+    queryFn: async () => (await api().get(`/library?${params.toString()}`)).data.games,
+    placeholderData: keepPreviousData,
+  });
+  useEffect(() => {
+    if (loadError) toast.error('Failed to load library');
+  }, [loadError]);
+  const fetchLibrary = () => queryClient.invalidateQueries({ queryKey: ['library'] });
+
+  // The import job of the user: null | { status, total, processed, ... }.
+  // Asked again every time the page opens, and every few seconds while it runs.
+  const { data: importStatus = null } = useQuery({
+    queryKey: queryKeys.importStatus,
+    queryFn: async () => (await api().get('/bgg/import-collection/status')).data,
+    staleTime: 0,
+    refetchInterval: (query) => (query.state.data?.status === 'running' ? IMPORT_POLL_INTERVAL_MS : false),
+  });
+  const importJob = importStatus && importStatus.status !== 'idle' ? importStatus : null;
+  const setImportJob = (job) => queryClient.setQueryData(queryKeys.importStatus, job);
+
+  // a job that was running and is now done: its games are in the library
+  const previousJobStatus = useRef(null);
+  useEffect(() => {
+    if (previousJobStatus.current === 'running' && importJob?.status === 'done') {
+      queryClient.invalidateQueries({ queryKey: ['library'] });
     }
-  };
-
-  useEffect(() => {
-    fetchLibrary();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, searchQuery, filters]);
-
-  // Check for an ongoing import when the page first loads
-  useEffect(() => {
-    fetchImportStatus();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Poll every 2 s while an import is running
-  useEffect(() => {
-    if (importJob?.status !== 'running') return;
-    const interval = setInterval(async () => {
-      try {
-        const res = await api().get('/bgg/import-collection/status');
-        setImportJob(res.data);
-        if (res.data.status !== 'running') {
-          if (res.data.status === 'done') fetchLibrary();
-        }
-      } catch {}
-    }, IMPORT_POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [importJob?.status]);
-
-  const fetchImportStatus = async () => {
-    try {
-      const res = await api().get('/bgg/import-collection/status');
-      if (res.data.status !== 'idle') setImportJob(res.data);
-    } catch {}
-  };
+    previousJobStatus.current = importJob?.status ?? null;
+  }, [importJob?.status, queryClient]);
 
   const handleStartImport = async () => {
     if (!user?.bgg_username) {
@@ -146,7 +132,9 @@ export const useLibrary = ({ navigate }) => {
     const visible = !isGameVisible(game);
     try {
       await api().patch(`/library/${game.id}/visibility`, null, { params: { visible } });
-      setGames((current) => withVisibility(current, game.id, visible));
+      queryClient.setQueriesData({ queryKey: ['library'] }, (current) =>
+        current ? withVisibility(current, game.id, visible) : current
+      );
       toast.success(visible ? 'Game will be offered for sessions' : 'Game hidden from sessions');
     } catch (error) {
       toast.error(errorMessage(error, 'Could not change the visibility'));

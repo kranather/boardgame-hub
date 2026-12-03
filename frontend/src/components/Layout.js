@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/button';
@@ -8,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 import { Dice6, LayoutDashboard, Users, Calendar, BookOpen, Settings, Bell, LogOut, Menu, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
+import { queryKeys } from '../lib/queryClient';
 import { PRIVACY_POLICY_URL } from '../lib/legal';
 import {
   dropdownNotifications,
@@ -37,25 +39,19 @@ export const Layout = ({ children }) => {
   const navigate = useNavigate();
   // Everything the dropdown can show: unread notifications and pending group
   // invites, read or not (F5-12). The dropdown lists `visible`.
-  const [notifications, setNotifications] = useState([]);
+  const queryClient = useQueryClient();
+  // Polled every 30 s. TanStack Query stops polling while the tab is hidden and
+  // reloads as soon as it is shown again (F5-02).
+  const { data: notifications = [] } = useQuery({
+    queryKey: queryKeys.notificationsDropdown,
+    queryFn: async () => (await api().get('/notifications?limit=100')).data,
+    refetchInterval: 30000,
+  });
+  const setNotifications = (update) =>
+    queryClient.setQueryData(queryKeys.notificationsDropdown, (current = []) => update(current));
+  const reloadNotifications = () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
   const visible = dropdownNotifications(notifications);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const fetchNotifications = async () => {
-      try {
-        const apiInstance = api();
-        const response = await apiInstance.get('/notifications?limit=100');
-        setNotifications(response.data);
-      } catch (error) {
-        console.error('Failed to fetch notifications');
-      }
-    };
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleLogout = () => {
     logout();
@@ -73,12 +69,7 @@ export const Layout = ({ children }) => {
       toast.error(inviteResponseErrorMessage(error));
     }
     // Reload either way: after a 409 the invite shows as answered.
-    try {
-      const response = await api().get('/notifications?limit=100');
-      setNotifications(response.data);
-    } catch (error) {
-      console.error('Failed to reload notifications');
-    }
+    await reloadNotifications();
   };
 
   const handleMarkAllRead = async () => {
