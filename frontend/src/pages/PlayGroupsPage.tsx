@@ -9,11 +9,13 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
 import { toast } from 'sonner';
 import { Users, Plus, ArrowRight, UserPlus, Star } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../lib/api';
 import { queryKeys } from '../lib/queryClient';
 import type { PlayGroup } from '../lib/types';
 
 export const PlayGroupsPage = () => {
+  const { t } = useTranslation();
   const { api, user, updateUser } = useAuth();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
@@ -28,8 +30,8 @@ export const PlayGroupsPage = () => {
     queryFn: async () => (await api().get('/playgroups')).data,
   });
   useEffect(() => {
-    if (loadError) toast.error('Failed to load groups');
-  }, [loadError]);
+    if (loadError) toast.error(t('groups.loadFailed'));
+  }, [loadError, t]);
   const fetchGroups = () => queryClient.invalidateQueries({ queryKey: queryKeys.groups });
 
   const handleCreateGroup = async (e: FormEvent) => {
@@ -39,12 +41,12 @@ export const PlayGroupsPage = () => {
     setCreating(true);
     try {
       await api().post('/playgroups', { name: newGroupName });
-      toast.success('Group created!');
+      toast.success(t('groups.created'));
       setNewGroupName('');
       setCreateDialogOpen(false);
       fetchGroups();
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to create group'));
+      toast.error(errorMessage(error, t('groups.createFailed')));
     } finally {
       setCreating(false);
     }
@@ -57,12 +59,12 @@ export const PlayGroupsPage = () => {
     setJoining(true);
     try {
       await api().post(`/playgroups/join/${inviteCode.toUpperCase()}`);
-      toast.success('Joined group successfully!');
+      toast.success(t('groups.joined'));
       setInviteCode('');
       setJoinDialogOpen(false);
       fetchGroups();
     } catch (error) {
-      toast.error(errorMessage(error, 'Invalid invite code'));
+      toast.error(errorMessage(error, t('groups.joinFailed')));
     } finally {
       setJoining(false);
     }
@@ -81,28 +83,28 @@ export const PlayGroupsPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Play Groups</h1>
+          <h1 className="text-3xl font-bold text-foreground">{t('groups.title')}</h1>
           <p className="text-muted-foreground mt-1">
-            Manage your board game groups
+            {t('groups.subtitle')}
           </p>
         </div>
         <div className="flex gap-3">
           <Dialog open={joinDialogOpen} onOpenChange={setJoinDialogOpen}>
             <DialogTrigger asChild>
               <Button variant="outline" className="rounded-full gap-2" data-testid="join-group-btn">
-                <UserPlus className="h-4 w-4" /> Join Group
+                <UserPlus className="h-4 w-4" /> {t('groups.join')}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Join a Group</DialogTitle>
+                <DialogTitle>{t('groups.joinTitle')}</DialogTitle>
                 <DialogDescription>
-                  Enter the invite code shared with you
+                  {t('groups.joinDescription')}
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleJoinGroup} className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="inviteCode">Invite Code</Label>
+                  <Label htmlFor="inviteCode">{t('groups.inviteCode')}</Label>
                   <Input
                     id="inviteCode"
                     placeholder="ABCD1234"
@@ -118,7 +120,7 @@ export const PlayGroupsPage = () => {
                   disabled={joining}
                   data-testid="join-group-submit-btn"
                 >
-                  {joining ? 'Joining...' : 'Join Group'}
+                  {joining ? t('groups.joining') : t('groups.join')}
                 </Button>
               </form>
             </DialogContent>
@@ -127,22 +129,22 @@ export const PlayGroupsPage = () => {
           <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
             <DialogTrigger asChild>
               <Button className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2" data-testid="create-group-btn">
-                <Plus className="h-4 w-4" /> Create Group
+                <Plus className="h-4 w-4" /> {t('groups.create')}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Create New Group</DialogTitle>
+                <DialogTitle>{t('groups.createTitle')}</DialogTitle>
                 <DialogDescription>
-                  Create a new play group to organize game nights with friends
+                  {t('groups.createDescription')}
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleCreateGroup} className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="groupName">Group Name</Label>
+                  <Label htmlFor="groupName">{t('groups.name')}</Label>
                   <Input
                     id="groupName"
-                    placeholder="Friday Night Gamers"
+                    placeholder={t('groups.namePlaceholder')}
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
                     data-testid="group-name-input"
@@ -154,7 +156,7 @@ export const PlayGroupsPage = () => {
                   disabled={creating}
                   data-testid="create-group-submit-btn"
                 >
-                  {creating ? 'Creating...' : 'Create Group'}
+                  {creating ? t('groups.creating') : t('groups.create')}
                 </Button>
               </form>
             </DialogContent>
@@ -167,16 +169,16 @@ export const PlayGroupsPage = () => {
         <Card className="bg-card border-border">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Users className="h-16 w-16 text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold text-foreground mb-2">No Groups Yet</h3>
+            <h3 className="text-xl font-semibold text-foreground mb-2">{t('groups.none')}</h3>
             <p className="text-muted-foreground text-center max-w-md mb-6">
-              Create your first play group or join an existing one with an invite code.
+              {t('groups.noneHint')}
             </p>
             <div className="flex gap-3">
               <Button variant="outline" className="rounded-full" onClick={() => setJoinDialogOpen(true)}>
-                <UserPlus className="h-4 w-4 mr-2" /> Join Group
+                <UserPlus className="h-4 w-4 mr-2" /> {t('groups.join')}
               </Button>
               <Button className="rounded-full" onClick={() => setCreateDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Create Group
+                <Plus className="h-4 w-4 mr-2" /> {t('groups.create')}
               </Button>
             </div>
           </CardContent>
@@ -190,7 +192,7 @@ export const PlayGroupsPage = () => {
                 const response = await api().patch('/users/me', { preferred_group_id: newId });
                 updateUser(response.data);
               } catch {
-                toast.error('Failed to update preferred group');
+                toast.error(t('groups.preferredFailed'));
               }
             }} />
           ))}
@@ -201,6 +203,7 @@ export const PlayGroupsPage = () => {
 };
 
 const GroupCard = ({ group, index, preferredGroupId, onSetPreferred }: { group: PlayGroup; index: number; preferredGroupId?: string | null; onSetPreferred: (groupId: string) => void }) => {
+  const { t } = useTranslation();
   const adminCount = group.members.filter(m => m.role === 'admin').length;
   const isPreferred = preferredGroupId === group.id;
 
@@ -219,7 +222,7 @@ const GroupCard = ({ group, index, preferredGroupId, onSetPreferred }: { group: 
               <button
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); onSetPreferred(group.id); }}
                 className="p-1 rounded-full hover:bg-muted transition-colors"
-                title={isPreferred ? 'Remove preferred group' : 'Set as preferred group'}
+                title={isPreferred ? t('groups.preferredRemove') : t('groups.preferredSet')}
               >
                 <Star className={`h-5 w-5 ${isPreferred ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`} />
               </button>
@@ -228,7 +231,7 @@ const GroupCard = ({ group, index, preferredGroupId, onSetPreferred }: { group: 
           </div>
           <CardTitle className="text-xl mt-4">{group.name}</CardTitle>
           <CardDescription>
-            {group.members.length} member{group.members.length !== 1 ? 's' : ''} • {adminCount} admin{adminCount !== 1 ? 's' : ''}
+            {t('groups.memberCount', { count: group.members.length })} • {t('groups.adminCount', { count: adminCount })}
           </CardDescription>
         </CardHeader>
         <CardContent>
