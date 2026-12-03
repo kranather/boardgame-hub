@@ -1,9 +1,11 @@
 import React from 'react';
+import { t } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { useCreateSessionForm, STEP_LABELS } from '../components/create-session/useCreateSessionForm';
+import { useCreateSessionForm } from '../components/create-session/useCreateSessionForm';
 import { StepGroup } from '../components/create-session/StepGroup';
 import { StepParticipants } from '../components/create-session/StepParticipants';
 import { StepDate } from '../components/create-session/StepDate';
@@ -13,6 +15,7 @@ import { StepReview } from '../components/create-session/StepReview';
 // The wizard: header, progress bar and the step being shown. The state lives
 // in useCreateSessionForm, each step in its own component (F5-03).
 export const CreateSessionPage = () => {
+  useTranslation(); // draws again when the language changes
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const form = useCreateSessionForm({
@@ -20,7 +23,7 @@ export const CreateSessionPage = () => {
     onCreated: (id) => navigate(`/sessions/${id}`),
   });
   const { step, setStep, maxReachedStep, loading } = form;
-  const stepLabels = STEP_LABELS;
+  const stepLabels = [t('wizard.steps.group'), t('wizard.steps.participants'), t('wizard.steps.date'), t('wizard.steps.games'), t('wizard.steps.review')];
 
   if (loading) {
     return (
@@ -43,9 +46,9 @@ export const CreateSessionPage = () => {
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Create Game Session</h1>
+          <h1 className="text-3xl font-bold text-foreground">{t('wizard.title')}</h1>
           <p className="text-muted-foreground mt-1">
-            Step {step} of 5 — {stepLabels[step - 1]}
+            {t('wizard.step', { step, label: stepLabels[step - 1] })}
           </p>
         </div>
       </div>

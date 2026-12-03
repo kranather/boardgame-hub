@@ -1,4 +1,5 @@
 // Step 5: review and an optional response deadline. Renders the state of useCreateSessionForm (F5-03).
+import { t } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
@@ -13,37 +14,37 @@ export const StepReview = ({ availableGames, creating, dateSelectionType, deadli
   <Card className="bg-card border-border">
     <CardHeader>
       <CardTitle className="text-xl flex items-center gap-2">
-        <Check className="h-5 w-5" /> Review & Create
+        <Check className="h-5 w-5" /> {t('wizard.review.title')}
       </CardTitle>
       <CardDescription>
-        Review your session details before creating
+        {t('wizard.review.description')}
       </CardDescription>
     </CardHeader>
     <CardContent className="space-y-6">
       {/* Summary */}
       <div className="space-y-4">
         <div className="p-4 rounded-lg bg-secondary/50">
-          <p className="text-sm text-muted-foreground">Group</p>
+          <p className="text-sm text-muted-foreground">{t('wizard.steps.group')}</p>
           <p className="font-medium text-foreground">
             {groups.find(g => g.id === selectedGroup)?.name}
           </p>
         </div>
         
         <div className="p-4 rounded-lg bg-secondary/50">
-          <p className="text-sm text-muted-foreground">Date</p>
+          <p className="text-sm text-muted-foreground">{t('session.date')}</p>
           <p className="font-medium text-foreground">
             {dateSelectionType === 'fixed' 
-              ? (fixedDate ? formatDate(fixedDate, 'PPP') : 'Not set')
-              : `Poll with ${selectedDates.length} options`}
+              ? (fixedDate ? formatDate(fixedDate, 'PPP') : t('wizard.review.notSet'))
+              : t('wizard.review.pollWith', { count: selectedDates.length })}
           </p>
         </div>
         
         <div className="p-4 rounded-lg bg-secondary/50">
-          <p className="text-sm text-muted-foreground">Game</p>
+          <p className="text-sm text-muted-foreground">{t('session.game')}</p>
           <p className="font-medium text-foreground">
             {gameSelectionType === 'fixed' 
-              ? (availableGames.find(g => g.id === fixedGameId)?.canonical_name || 'Not set')
-              : `Poll with ${selectedGameIds.length} options`}
+              ? (availableGames.find(g => g.id === fixedGameId)?.canonical_name || t('wizard.review.notSet'))
+              : t('wizard.review.pollWith', { count: selectedGameIds.length })}
           </p>
         </div>
       </div>
@@ -51,7 +52,7 @@ export const StepReview = ({ availableGames, creating, dateSelectionType, deadli
       {/* Optional Deadline */}
       <div className="space-y-2">
         <Label>
-          Response Deadline (Optional)
+          {t('wizard.review.deadline')}
           {deadline && (
             <span className="ml-2 text-primary font-semibold">{formatDate(deadline, 'dayShort')}</span>
           )}
@@ -93,7 +94,7 @@ export const StepReview = ({ availableGames, creating, dateSelectionType, deadli
         />
         <p className="text-xs text-muted-foreground flex items-center gap-2">
           <span className="inline-block h-3 w-3 rounded-sm ring-2 ring-inset ring-amber-400/70" />
-          {dateSelectionType === 'fixed' ? 'Proposed session day' : 'Proposed poll days'}
+          {dateSelectionType === 'fixed' ? t('wizard.review.proposedDay') : t('wizard.review.proposedDays')}
         </p>
       </div>
 
@@ -103,7 +104,7 @@ export const StepReview = ({ availableGames, creating, dateSelectionType, deadli
           onClick={() => setStep(4)}
           className="rounded-full gap-2"
         >
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> {t('common.back')}
         </Button>
         <Button
           onClick={handleSubmit}
@@ -111,7 +112,7 @@ export const StepReview = ({ availableGames, creating, dateSelectionType, deadli
           className="rounded-full bg-primary hover:bg-primary/90 btn-hover gap-2"
           data-testid="create-session-submit-btn"
         >
-          {creating ? 'Creating...' : 'Create Session'}
+          {creating ? t('groups.creating') : t('session.createSession')}
         </Button>
       </div>
     </CardContent>

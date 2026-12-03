@@ -32,7 +32,9 @@
   "common": {
     "cancel": "Annulla",
     "delete": "Elimina",
-    "continue": "Continua"
+    "continue": "Continua",
+    "back": "Indietro",
+    "next": "Avanti"
   },
   "footer": {
     "poweredBy": "Con dati di BoardGameGeek",
@@ -398,5 +400,82 @@
     "goneText": "Questa sessione è stata eliminata o non è più accessibile. Il link che hai seguito (ad esempio da una notifica) potrebbe essere vecchio.",
     "backToSessions": "Torna alle sessioni",
     "toDashboard": "Vai alla dashboard"
+  },
+  "wizard": {
+    "title": "Crea una sessione di gioco",
+    "step": "Passo {{step}} di 5 — {{label}}",
+    "steps": {
+      "group": "Gruppo",
+      "participants": "Partecipanti",
+      "date": "Data",
+      "games": "Giochi",
+      "review": "Riepilogo"
+    },
+    "created": "Sessione creata!",
+    "createFailed": "Non è stato possibile creare la sessione",
+    "group": {
+      "title": "Scegli il gruppo",
+      "description": "Scegli per quale gruppo è questa sessione",
+      "needGroup": "Prima devi far parte di un gruppo",
+      "createOrJoin": "Crea o entra in un gruppo"
+    },
+    "participants": {
+      "title": "Scegli i partecipanti",
+      "description": "Scegli chi invitare — all'inizio sono selezionati tutti i membri"
+    },
+    "date": {
+      "title": "Scelta della data",
+      "description": "Fissa una data oppure crea un sondaggio",
+      "fixed": "Data fissa",
+      "fixedHint": "Scegli una data precisa",
+      "poll": "Sondaggio sulla data",
+      "pollHint": "I membri votano",
+      "select": "Scegli la data",
+      "gameTime": "Ora di gioco",
+      "addTime": "Aggiungi un'ora (facoltativo)",
+      "tapDays": "Tocca i giorni per aggiungerli al sondaggio",
+      "selectedCount_one": "{{count}} selezionato",
+      "selectedCount_other": "{{count}} selezionati",
+      "currentWeek": "Questa settimana",
+      "nextWeek": "Settimana prossima",
+      "timeAll": "Ora per tutti i giorni",
+      "setTimeAll": "Imposta un'ora per tutti i giorni (facoltativo)",
+      "hidePerDay": "Nascondi le ore dei singoli giorni",
+      "showPerDay": "Imposta ore diverse per giorno"
+    },
+    "games": {
+      "title": "Scelta del gioco",
+      "description": "Scegli un gioco oppure fai votare i membri",
+      "single": "Un solo gioco",
+      "singleHint": "Scegli un gioco",
+      "poll": "Sondaggio sul gioco",
+      "none": "Nessun gioco disponibile",
+      "addToLibrary": "Aggiungi giochi alla libreria",
+      "bestIn": "Ideale in",
+      "sort": "Ordina:",
+      "weight": "Peso",
+      "rating": "Voto",
+      "selectMany": "Scegli i giochi",
+      "selectOne": "Scegli il gioco",
+      "search": "Cerca giochi...",
+      "ownedBy": "Posseduto da {{owners}}",
+      "hideEditions": "Nascondi le edizioni",
+      "editions_one": "{{count}} edizione",
+      "editions_other": "{{count}} edizioni",
+      "source": "Origine dei giochi",
+      "sourceMine": "Solo la mia libreria",
+      "sourceGroup": "Tutti i membri del gruppo",
+      "change": "cambia"
+    },
+    "review": {
+      "title": "Riepilogo e creazione",
+      "description": "Controlla i dettagli della sessione prima di crearla",
+      "notSet": "Non impostato",
+      "pollWith_one": "Sondaggio con {{count}} opzione",
+      "pollWith_other": "Sondaggio con {{count}} opzioni",
+      "deadline": "Scadenza delle risposte (facoltativa)",
+      "proposedDay": "Giorno proposto per la sessione",
+      "proposedDays": "Giorni proposti nel sondaggio"
+    }
   }
 }

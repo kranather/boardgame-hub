@@ -1,4 +1,5 @@
 // Step 3: a fixed date or a poll of dates. Renders the state of useCreateSessionForm (F5-03).
+import { t } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Label } from '../ui/label';
@@ -16,10 +17,10 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
   <Card className="bg-card border-border">
     <CardHeader>
       <CardTitle className="text-xl flex items-center gap-2">
-        <CalendarIcon className="h-5 w-5" /> Date Selection
+        <CalendarIcon className="h-5 w-5" /> {t('wizard.date.title')}
       </CardTitle>
       <CardDescription>
-        Set a fixed date or create a poll
+        {t('wizard.date.description')}
       </CardDescription>
     </CardHeader>
     <CardContent className="space-y-6">
@@ -34,8 +35,8 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
           >
             <RadioGroupItem value="fixed" id="date-fixed" className="sr-only" />
             <Label htmlFor="date-fixed" className="cursor-pointer">
-              <p className="font-medium text-foreground">Fixed Date</p>
-              <p className="text-sm text-muted-foreground">Set a specific date</p>
+              <p className="font-medium text-foreground">{t('wizard.date.fixed')}</p>
+              <p className="text-sm text-muted-foreground">{t('wizard.date.fixedHint')}</p>
             </Label>
           </div>
           <div 
@@ -47,8 +48,8 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
           >
             <RadioGroupItem value="poll" id="date-poll" className="sr-only" />
             <Label htmlFor="date-poll" className="cursor-pointer">
-              <p className="font-medium text-foreground">Date Poll</p>
-              <p className="text-sm text-muted-foreground">Let members vote</p>
+              <p className="font-medium text-foreground">{t('wizard.date.poll')}</p>
+              <p className="text-sm text-muted-foreground">{t('wizard.date.pollHint')}</p>
             </Label>
           </div>
         </div>
@@ -57,7 +58,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
       {dateSelectionType === 'fixed' ? (
         <div className="space-y-3">
           <Label>
-            Select Date
+            {t('wizard.date.select')}
             {fixedDate && (
               <span className="ml-2 text-primary font-semibold">
                 {formatDate(fixedDate, 'dayShort')}
@@ -92,7 +93,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
             showFixedTime ? (
               <div className="flex items-center gap-2 p-3 rounded-lg bg-secondary/50">
                 <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="text-sm flex-1">Game time</span>
+                <span className="text-sm flex-1">{t('wizard.date.gameTime')}</span>
                 <TimeInput value={fixedTime} onChange={setFixedTime} />
                 <button
                   type="button"
@@ -108,7 +109,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
                 onClick={() => setShowFixedTime(true)}
                 className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
-                <Clock className="h-4 w-4" /> Add time (optional)
+                <Clock className="h-4 w-4" /> {t('wizard.date.addTime')}
               </button>
             )
           )}
@@ -117,15 +118,15 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <Label>
-              Tap the days to add them to the poll
+              {t('wizard.date.tapDays')}
               {selectedDates.length > 0 && (
-                <span className="ml-2 text-primary font-semibold">{selectedDates.length} selected</span>
+                <span className="ml-2 text-primary font-semibold">{t('wizard.date.selectedCount', { count: selectedDates.length })}</span>
               )}
             </Label>
             <div className="flex items-center gap-2">
               {[
-                { label: 'Current Week', getDays: getRemainingCurrentWeek },
-                { label: 'Next Week',    getDays: getNextWeek },
+                { label: t('wizard.date.currentWeek'), getDays: getRemainingCurrentWeek },
+                { label: t('wizard.date.nextWeek'),    getDays: getNextWeek },
               ].map(({ label, getDays }) => {
                 const days = getDays();
                 const keys = days.map(d => format(d, 'yyyy-MM-dd'));
@@ -193,7 +194,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
                   {/* Global time input */}
                   <div className="flex items-center gap-2 p-3 rounded-lg bg-secondary/50">
                     <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <span className="text-sm flex-1">Time for all days</span>
+                    <span className="text-sm flex-1">{t('wizard.date.timeAll')}</span>
                     <TimeInput value={globalPollTime} onChange={setGlobalPollTime} />
                     <button
                       type="button"
@@ -247,7 +248,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
                     onClick={() => setShowPerDayTimes(!showPerDayTimes)}
                     className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
                   >
-                    {showPerDayTimes ? 'Hide per-day times' : 'Set different times per day'}
+                    {showPerDayTimes ? t('wizard.date.hidePerDay') : t('wizard.date.showPerDay')}
                   </button>
                 </>
               ) : (
@@ -256,7 +257,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
                   onClick={() => setShowGlobalPollTime(true)}
                   className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <Clock className="h-4 w-4" /> Set a time for all days (optional)
+                  <Clock className="h-4 w-4" /> {t('wizard.date.setTimeAll')}
                 </button>
               )}
             </div>
@@ -270,7 +271,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
           onClick={() => setStep(2)}
           className="rounded-full gap-2"
         >
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> {t('common.back')}
         </Button>
         <Button
           onClick={() => setStep(4)}
@@ -278,7 +279,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
           className="rounded-full gap-2"
           data-testid="step3-next-btn"
         >
-          Next <ArrowRight className="h-4 w-4" />
+          {t('common.next')} <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
     </CardContent>

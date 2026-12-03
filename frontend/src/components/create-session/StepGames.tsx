@@ -1,4 +1,5 @@
 // Step 4: a fixed game or a poll of games. Renders the state of useCreateSessionForm (F5-03).
+import { t } from 'i18next';
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
@@ -18,10 +19,10 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
   <Card className="bg-card border-border">
     <CardHeader>
       <CardTitle className="text-xl flex items-center gap-2">
-        <Dice6 className="h-5 w-5" /> Game Selection
+        <Dice6 className="h-5 w-5" /> {t('wizard.games.title')}
       </CardTitle>
       <CardDescription>
-        Choose a game or let members vote
+        {t('wizard.games.description')}
       </CardDescription>
     </CardHeader>
     <CardContent className="space-y-6">
@@ -36,8 +37,8 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
           >
             <RadioGroupItem value="fixed" id="game-fixed" className="sr-only" />
             <Label htmlFor="game-fixed" className="cursor-pointer">
-              <p className="font-medium text-foreground">Single Game</p>
-              <p className="text-sm text-muted-foreground">Pick one game</p>
+              <p className="font-medium text-foreground">{t('wizard.games.single')}</p>
+              <p className="text-sm text-muted-foreground">{t('wizard.games.singleHint')}</p>
             </Label>
           </div>
           <div 
@@ -49,8 +50,8 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
           >
             <RadioGroupItem value="poll" id="game-poll" className="sr-only" />
             <Label htmlFor="game-poll" className="cursor-pointer">
-              <p className="font-medium text-foreground">Game Poll</p>
-              <p className="text-sm text-muted-foreground">Let members vote</p>
+              <p className="font-medium text-foreground">{t('wizard.games.poll')}</p>
+              <p className="text-sm text-muted-foreground">{t('wizard.date.pollHint')}</p>
             </Label>
           </div>
         </div>
@@ -59,9 +60,9 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
       {availableGames.length === 0 ? (
         <div className="text-center py-8">
           <Dice6 className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
-          <p className="text-muted-foreground mb-4">No games available</p>
+          <p className="text-muted-foreground mb-4">{t('wizard.games.none')}</p>
           <Button onClick={() => navigate('/library')} className="rounded-full">
-            Add Games to Library
+            {t('wizard.games.addToLibrary')}
           </Button>
         </div>
       ) : (
@@ -70,7 +71,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
           <div className="flex items-center gap-2">
             {groupSize > 0 && (
               <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">Best in</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">{t('wizard.games.bestIn')}</span>
                 {Array.from({ length: groupSize }, (_, i) => i + 1).map(n => {
                   const active = playerFilters.includes(n);
                   return (
@@ -94,7 +95,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
               </div>
             )}
             <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sort:</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t('wizard.games.sort')}</span>
               <button
                 type="button"
                 onClick={() => setSortBy(sortBy === 'weight' ? null : 'weight')}
@@ -105,7 +106,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                     : "border-border text-muted-foreground hover:border-yellow-400/50 hover:text-foreground"
                 )}
               >
-                Weight
+                {t('wizard.games.weight')}
               </button>
               <button
                 type="button"
@@ -117,7 +118,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                     : "border-border text-muted-foreground hover:border-blue-400/50 hover:text-foreground"
                 )}
               >
-                Rating
+                {t('wizard.games.rating')}
               </button>
             </div>
           </div>
@@ -126,13 +127,13 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
           <div className="space-y-1.5">
             <span className="text-sm font-medium text-foreground">
               {gameSelectionType === 'poll'
-                ? `Select Games${selectedGameIds.length > 0 ? ` (${selectedGameIds.length})` : ''}`
-                : 'Select Game'}
+                ? `${t('wizard.games.selectMany')}${selectedGameIds.length > 0 ? ` (${selectedGameIds.length})` : ''}`
+                : t('wizard.games.selectOne')}
             </span>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search games..."
+                placeholder={t('wizard.games.search')}
                 value={gameSearch}
                 onChange={(e) => setGameSearch(e.target.value)}
                 className="pl-9"
@@ -194,7 +195,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                     <GameRichItem game={game} />
                     {gameSource === 'group' && entry.owners.length > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground" data-testid="game-owners">
-                        Owned by {ownersLabel(entry.owners)}
+                        {t('wizard.games.ownedBy', { owners: ownersLabel(entry.owners) })}
                       </p>
                     )}
                     {hasEditions && (
@@ -204,7 +205,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                         className="mt-1 text-xs text-primary hover:underline"
                         data-testid="game-editions-toggle"
                       >
-                        {isEditionsOpen ? 'Hide editions' : `${entry.editions.length} editions`}
+                        {isEditionsOpen ? t('wizard.games.hideEditions') : t('wizard.games.editions', { count: entry.editions.length })}
                       </button>
                     )}
                   </div>
@@ -363,7 +364,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
       <div>
         {showGameSourcePicker ? (
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground flex-1">Game source</span>
+            <span className="text-sm text-muted-foreground flex-1">{t('wizard.games.source')}</span>
             <Select
               value={gameSource}
               onValueChange={(v) => { setGameSource(v); setShowGameSourcePicker(false); }}
@@ -373,8 +374,8 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="creator">My Library Only</SelectItem>
-                <SelectItem value="group">All Group Members</SelectItem>
+                <SelectItem value="creator">{t('wizard.games.sourceMine')}</SelectItem>
+                <SelectItem value="group">{t('wizard.games.sourceGroup')}</SelectItem>
               </SelectContent>
             </Select>
             <button
@@ -392,7 +393,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
             className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <Users className="h-4 w-4" />
-            {gameSource === 'group' ? 'All Group Members' : 'My Library Only'} · change
+            {gameSource === 'group' ? t('wizard.games.sourceGroup') : t('wizard.games.sourceMine')} · {t('wizard.games.change')}
           </button>
         )}
       </div>
@@ -403,7 +404,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
           onClick={() => setStep(3)}
           className="rounded-full gap-2"
         >
-          <ArrowLeft className="h-4 w-4" /> Back
+          <ArrowLeft className="h-4 w-4" /> {t('common.back')}
         </Button>
         <Button
           onClick={() => setStep(5)}
@@ -411,7 +412,7 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
           className="rounded-full gap-2"
           data-testid="step4-next-btn"
         >
-          Next <ArrowRight className="h-4 w-4" />
+          {t('common.next')} <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
     </CardContent>
