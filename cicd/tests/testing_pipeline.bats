@@ -261,7 +261,7 @@ EOF
 
 @test "testing pipeline: the test database is made fast before pytest" {
   tune=$(grep -n 'cicd/ci/fast_test_database.py' "$YAML" | cut -d: -f1)
-  tests=$(grep -n 'python -m pytest' "$YAML" | cut -d: -f1)
+  tests=$(grep -n 'cicd/ci/run_backend_tests.py' "$YAML" | cut -d: -f1)
   [ -n "$tune" ] && [ -n "$tests" ]
   [ "$tune" -lt "$tests" ]
 }
