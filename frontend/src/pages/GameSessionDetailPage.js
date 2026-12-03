@@ -17,6 +17,7 @@ import { format, isSameDay, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
 import { gamesFromAvailableResponse } from '../lib/availableGames';
 import { errorMessage } from '../lib/api';
+import { statusClass } from '../lib/sessionStatus';
 
 const computeTopOptionIds = (poll) => {
   if (!poll) return new Set();
@@ -386,13 +387,6 @@ export const GameSessionDetailPage = () => {
     (!session.game_poll || selectedGameOptions.size > 0)
   );
 
-  const statusColors = {
-    proposed: 'status-proposed',
-    voting: 'status-voting',
-    tie_break: 'status-tie_break',
-    closed: 'status-closed',
-    cancelled: 'status-cancelled',
-  };
 
   const tiedDateIds = computeTopOptionIds(session.date_poll);
   const tiedGameIds = computeTopOptionIds(session.game_poll);
@@ -494,7 +488,7 @@ export const GameSessionDetailPage = () => {
           </div>
         </div>
         <div className="flex flex-col items-end gap-2 shrink-0">
-          <Badge variant="outline" className={`${statusColors[session.status]} border`}>
+          <Badge variant="outline" className={`${statusClass(session.status)} border`}>
             {session.status}
           </Badge>
           {canForceClose && (

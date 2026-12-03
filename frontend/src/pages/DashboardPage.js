@@ -6,6 +6,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Calendar, Users, Dice6, Plus, ArrowRight, Clock, CheckCircle2, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
+import { statusClass } from '../lib/sessionStatus';
 
 export const DashboardPage = () => {
   const { user, api } = useAuth();
@@ -224,13 +225,6 @@ const StatCard = ({ icon, title, value, description, linkTo }) => (
 
 const SessionCard = ({ session, groups }) => {
   const group = groups.find(g => g.id === session.play_group_id);
-  const statusColors = {
-    proposed: 'status-proposed',
-    voting: 'status-voting',
-    tie_break: 'status-tie_break',
-    closed: 'status-closed',
-    cancelled: 'status-cancelled',
-  };
 
   const acceptedCount = session.participants.filter(p => p.status === 'accepted').length;
   const pendingCount = session.participants.filter(p => p.status === 'pending').length;
@@ -242,7 +236,7 @@ const SessionCard = ({ session, groups }) => {
           <div>
             <p className="font-medium text-foreground">{group?.name || 'Unknown Group'}</p>
             <div className="flex items-center gap-2 mt-1">
-              <Badge variant="outline" className={`${statusColors[session.status]} border`}>
+              <Badge variant="outline" className={`${statusClass(session.status)} border`}>
                 {session.status}
               </Badge>
               {session.final_date && (

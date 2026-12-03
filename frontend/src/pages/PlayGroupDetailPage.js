@@ -16,6 +16,7 @@ import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalen
 
 import { toMember } from '../lib/members';
 import { errorMessage } from '../lib/api';
+import { groupSessions } from '../lib/sessionStatus';
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
   '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
@@ -186,14 +187,11 @@ export const PlayGroupDetailPage = () => {
 
   if (!group) return null;
 
-  const activeSessions = sessions.filter(s =>
-    s.status === 'proposed' ||
-    s.status === 'voting' ||
-    s.status === 'tie_break' ||
-    (s.status === 'closed' && !isSessionPast(s))
-  );
-  const closedSessions = sessions.filter(s => s.status === 'closed' && isSessionPast(s));
-  const cancelledSessions = sessions.filter(s => s.status === 'cancelled');
+  const {
+    active: activeSessions,
+    closed: closedSessions,
+    cancelled: cancelledSessions,
+  } = groupSessions(sessions, isSessionPast);
 
   return (
     <div className="space-y-8 animate-fade-in overflow-x-hidden" data-testid="playgroup-detail">

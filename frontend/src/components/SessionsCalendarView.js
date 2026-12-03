@@ -15,6 +15,7 @@ import {
   ArrowUpNarrowWide,
 } from 'lucide-react';
 import { format, isSameDay, startOfDay } from 'date-fns';
+import { statusClass } from '../lib/sessionStatus';
 
 // Priority: final_date → fixed_date → min(poll_options.date) → null
 export const getSessionDate = (session) => {
@@ -39,13 +40,6 @@ export const isSessionPast = (session) => {
 
 export const SessionCard = ({ session, groups, index }) => {
   const group = groups.find(g => g.id === session.play_group_id);
-  const statusColors = {
-    proposed: 'status-proposed',
-    voting: 'status-voting',
-    tie_break: 'status-tie_break',
-    closed: 'status-closed',
-    cancelled: 'status-cancelled',
-  };
 
   const acceptedCount = session.participants.filter(p => p.status === 'accepted').length;
   const pendingCount = session.participants.filter(p => p.status === 'pending').length;
@@ -62,7 +56,7 @@ export const SessionCard = ({ session, groups, index }) => {
         style={{ animationDelay: `${index * 50}ms` }}
       >
         <CardHeader>
-          <Badge variant="outline" className={`${statusColors[session.status]} border self-start`}>
+          <Badge variant="outline" className={`${statusClass(session.status)} border self-start`}>
             {session.status}
           </Badge>
           <CardTitle className="text-xl mt-3">{session.summary || group?.name || 'Game Session'}</CardTitle>
