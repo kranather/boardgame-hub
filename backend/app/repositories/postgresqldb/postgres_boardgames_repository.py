@@ -4,6 +4,7 @@ from typing import List
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.helpers.helper_game_service import normalize_game_name
 from app.repositories.postgresqldb.base import PostgresRepository
 from app.orm_models.boardgame import BoardGameTable
 from app.repositories.abstractions.boardgame_repository import BoardgamesRepository
@@ -69,7 +70,7 @@ class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
             rows = result.scalars().all()
         return [_orm_to_pydantic(row) for row in rows]
 
-    async def list_name_entries(self) -> List[BoardGameNameEntry]:
+    async def find_by_normalized_name(self, normalized_name: str) -> List[BoardGameNameEntry]:
         async with self._db() as session:
             result = await session.execute(
                 select(
@@ -77,7 +78,7 @@ class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
                     BoardGameTable.canonical_name,
                     BoardGameTable.bgg_id,
                     BoardGameTable.year_released,
-                )
+                ).where(BoardGameTable.normalized_name == normalized_name)
             )
             rows = result.all()
         return [BoardGameNameEntry.model_validate(row._asdict()) for row in rows]
@@ -98,6 +99,7 @@ class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
             stmt = pg_insert(BoardGameTable).values(
                 id=boardgame.id,
                 canonical_name=boardgame.canonical_name,
+                normalized_name=normalize_game_name(boardgame.canonical_name),
                 min_players=boardgame.min_players,
                 max_players=boardgame.max_players,
                 player_count=_serialize_player_count(boardgame.player_count),

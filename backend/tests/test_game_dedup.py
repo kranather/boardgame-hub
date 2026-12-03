@@ -110,8 +110,9 @@ async def test_dedup_works_beyond_the_first_1000_games(client, make_user):
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "INSERT INTO boardgames (id, canonical_name, genres, categories, metadata_sources, created_at) "
-                "VALUES (:id, :name, '{}', '{}', '[]'::jsonb, :now)"
+                "INSERT INTO boardgames (id, canonical_name, normalized_name, genres, categories, "
+                "metadata_sources, created_at) "
+                "VALUES (:id, :name, lower(:name), '{}', '{}', '[]'::jsonb, :now)"
             ),
             rows,
         )
