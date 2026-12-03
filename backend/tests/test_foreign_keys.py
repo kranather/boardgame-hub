@@ -1,5 +1,4 @@
 """Foreign keys (F4-14) and the migration that adds them."""
-import json
 import os
 import subprocess
 import sys
@@ -61,12 +60,18 @@ async def _insert_group(conn, created_by: str) -> str:
 
 async def _insert_session(conn, group_id: str, created_by: str) -> str:
     session_id = str(uuid.uuid4())
+    # before F6-01b the participants were a JSONB column
+    has_list = (await conn.execute(text(
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_name = 'gamesessions' AND column_name = 'participants'"
+    ))).scalar()
+    columns = "id, play_group_id, created_by, created_at, status, date_selection_type, game_selection_type"
+    values = ":id, :group, :by, :now, 'PROPOSED', 'FIXED', 'FIXED'"
+    if has_list:
+        columns += ", participants"
+        values += ", '[]'::jsonb"
     await conn.execute(
-        text(
-            "INSERT INTO gamesessions (id, play_group_id, created_by, created_at, status, "
-            "date_selection_type, game_selection_type, participants) "
-            "VALUES (:id, :group, :by, :now, 'PROPOSED', 'FIXED', 'FIXED', '[]'::jsonb)"
-        ),
+        text(f"INSERT INTO gamesessions ({columns}) VALUES ({values})"),
         {"id": session_id, "group": group_id, "by": created_by, "now": datetime.now(timezone.utc)},
     )
     return session_id
@@ -165,8 +170,8 @@ async def test_account_deletion_hands_over_a_session_its_creator_is_no_longer_in
     # the creator is normally a participant; here he is not
     async with engine.begin() as conn:
         await conn.execute(
-            text("UPDATE gamesessions SET participants = :p WHERE id = :id"),
-            {"p": json.dumps([p for p in session["participants"] if p["user_id"] != admin.id]), "id": session["id"]},
+            text("DELETE FROM session_participants WHERE gamesession_id = :id AND user_id = :u"),
+            {"id": session["id"], "u": admin.id},
         )
 
     response = await client.request(

@@ -34,7 +34,8 @@ erDiagram
     playgroups ||--o{ playgroup_members : "FK playgroup_id, ON DELETE CASCADE"
     users ||--o{ playgroup_members : "FK user_id, ON DELETE CASCADE"
     playgroups ||--o{ playgroup_invitations : "FK playgroup_id, ON DELETE CASCADE"
-    users }o--o{ gamesessions : "gamesessions.participants[] (JSONB)"
+    gamesessions ||--o{ session_participants : "FK gamesession_id, ON DELETE CASCADE"
+    users ||--o{ session_participants : "FK user_id, ON DELETE CASCADE"
     boardgames }o--o{ user_libraries : "user_libraries.games[] (JSONB)"
     users ||--o| email_verification_tokens : "email"
 
@@ -69,7 +70,6 @@ erDiagram
         uuid play_group_id
         uuid created_by
         enum status
-        jsonb participants
         jsonb date_poll
         jsonb game_poll
     }
@@ -178,10 +178,21 @@ Solo i membri **attuali**: chi esce o viene rimosso sparisce (e viene ritirato d
 | `fixed_expansion_ids` | jsonb array | sì | Id delle espansioni del gioco fisso |
 | `final_date`, `final_boardgame_id` | timestamptz / uuid | sì | Esito: valorizzati alla chiusura (o subito se `FIXED`) |
 | `summary` | text | sì | Titolo breve "Gruppo - Gioco" usato per il calendario |
-| `participants` | jsonb array | no | vedi sotto |
 | `date_poll`, `game_poll` | jsonb object | sì | Presenti solo se la selezione è `POLL` |
 
 Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SESSIONS.md).
+
+### `session_participants`
+
+I partecipanti di una sessione (F6-01b). Il creatore parte `accepted`, gli invitati `pending`. Le righe restano anche dopo l'uscita dal gruppo (storico), con `status` = `declined` nelle sessioni ancora aperte.
+
+| Colonna | Tipo | Null | Note |
+|---|---|---|---|
+| `gamesession_id` | uuid | no | PK, FK → `gamesessions.id` ON DELETE CASCADE |
+| `user_id` | uuid | no | PK, FK → `users.id` ON DELETE CASCADE (indice `ix_session_participants_user_id`: le sessioni di un utente) |
+| `position` | smallint | no | Ordine dell'elenco (quello dei membri del gruppo alla creazione) |
+| `status` | text | no | `pending`, `accepted` o `declined` (`CHECK`) |
+| `responded_at` | timestamptz | sì | |
 
 ### `boardgames`
 
@@ -239,13 +250,6 @@ Revisione corrente dello schema (`SELECT version_num FROM alembic_version;`).
 
 Dal 2026-04-15 ogni colonna JSONB ha un vincolo `CHECK` sul tipo (`<tabella>_<colonna>_jsonb_type_chk`: array o oggetto, oppure `null` dove la colonna è nullable), creato `NOT VALID`: vale per le scritture nuove, le righe preesistenti non sono state rivalidate. Il contenuto interno non è vincolato dal DB, solo dai modelli Pydantic. Gli UUID dentro il JSON sono stringhe, le date stringhe ISO 8601.
 
-### `gamesessions.participants[]`
-
-```json
-{"user_id": "uuid", "status": "pending | accepted | declined", "responded_at": "... | null"}
-```
-Il creatore parte `accepted`, gli invitati `pending`. Le voci restano anche dopo l'uscita dal gruppo (storico), con `status` = `declined` nelle sessioni ancora aperte.
-
 ### `gamesessions.date_poll` / `game_poll`
 
 ```json
@@ -287,5 +291,5 @@ Chiavi = numero di giocatori (stringa), valori = `Best`, `Recommended`, `Not Rec
 ## Note pratiche
 
 - **Enum nel DB vs nel JSON**: le colonne enum PostgreSQL salvano il **nome** in maiuscolo (`status = 'VOTING'`, `notification_type = 'GROUP_INVITE'`), mentre dentro il JSONB e nell'API si usano i valori minuscoli (`"status": "accepted"`, `"status": "voting"`). Nelle query a mano: `WHERE status = 'VOTING' AND p->>'status' = 'accepted'`.
-- **Query su JSONB**: gli elenchi per utente usano il contenimento, es. `participants @> '[{"user_id": "<uuid>"}]'`; un indice GIN (`jsonb_path_ops`, F4-15) lo rende veloce: `ix_gamesessions_participants_gin` (quelli di membri e inviti dei gruppi sono andati con le loro colonne, F6-01a). Una ricerca con `->>` o con `jsonb_array_elements` **non** li usa: va scritta con `@>`.
+- **Elenchi per utente**: i gruppi e le sessioni di un utente si cercano nelle tabelle `playgroup_members` e `session_participants` (indici su `user_id`). Gli indici GIN sul JSONB (F4-15) non ci sono più: sono andati con le colonne che servivano (F6-01a, F6-01b).
 - **Indici sulle query frequenti** (F4-16): `ix_gamesessions_play_group_id` (le sessioni di un gruppo, e la cascata della foreign key), `ix_gamesessions_status_deadline` (lo scheduler delle scadenze), `ix_notifications_user_id_created_at` (le notifiche di un utente, dalla più recente; sostituisce `ix_notifications_user_id`, di cui `user_id` è la prima colonna).
