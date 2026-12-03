@@ -35,6 +35,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE <migrazioni> IN SCHEMA public GRANT SELECT, IN
 
 `FOR ROLE` è indispensabile. Senza, i permessi di default valgono solo per gli oggetti creati da chi esegue il comando (di solito `postgres`), non per quelli creati da Alembic. Il vecchio modello di questo file non lo aveva. Una prova su un DB vuoto lo ha confermato: senza `FOR ROLE` la verifica trova 28 permessi mancanti su 8 tabelle, con `FOR ROLE` nessuno.
 
+Dalla migrazione `0f1a2b3c4d5e` (2026-12-04) è la pipeline stessa a impostarlo: la migrazione, eseguita dal ruolo delle migrazioni, lancia `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO <app>` (senza `FOR ROLE`, perché vale per chi la esegue), così ogni tabella creata dopo è già accessibile all'app. È nata perché il DB di testing non aveva i permessi di default e lo step `db-privileges` si è fermato sulle tabelle di F6-01a. Lo step `db-privileges` resta il controllo.
+
 La migrazione `20260418_add_oauth_tokens_table` concede comunque i permessi su `oauth_tokens` al ruolo di `DATABASE_URL_APP`. Lo fa per i DB creati prima di questa regola. Se la variabile manca, salta il `GRANT` senza errori. Per questo **lo step delle migrazioni deve ricevere anche `DATABASE_URL_APP`**: lo fa lo step `migrate` di Woodpecker ([`.woodpecker/production.yaml`](../../.woodpecker/production.yaml)).
 
 ## Nuovo ambiente
