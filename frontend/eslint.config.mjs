@@ -32,7 +32,7 @@ export default [
     },
   },
   {
-    files: ["**/*.test.{js,jsx,ts,tsx}", "src/setupTests.js"],
+    files: ["**/*.test.{js,jsx,ts,tsx}", "src/setupTests.ts"],
     languageOptions: { globals: { ...globals.vitest } },
   },
   {

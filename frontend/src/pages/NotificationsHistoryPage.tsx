@@ -14,8 +14,9 @@ import {
   isPendingGroupInvite,
   notificationTargetPath,
 } from '../lib/notifications';
+import type { AppNotification } from '../lib/types';
 
-const TYPE_LABELS = {
+const TYPE_LABELS: Record<string, string> = {
   session_invite: 'Session invite',
   session_cancelled: 'Session cancelled',
   session_tie_break: 'Session tie-break',
@@ -26,21 +27,24 @@ const TYPE_LABELS = {
 
 const targetPath = notificationTargetPath;
 
+// what the history page reads of a notification, besides the shared fields
+type HistoryNotification = AppNotification & { created_at: string; notification_type: string };
+
 export const NotificationsHistoryPage = () => {
   const { api } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // always reloaded when the page opens: it is the full history
-  const { data: notifications = [], isLoading: loading } = useQuery({
+  const { data: notifications = [], isLoading: loading } = useQuery<HistoryNotification[]>({
     queryKey: queryKeys.notificationsHistory,
     queryFn: async () => (await api().get('/notifications?limit=200')).data,
     staleTime: 0,
   });
   const fetchNotifications = () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
 
-  const respondToInvite = async (notif, accepted) => {
+  const respondToInvite = async (notif: HistoryNotification, accepted: boolean) => {
     try {
-      await api().post(`/playgroups/${notif.data.group_id}/invite-response`, {
+      await api().post(`/playgroups/${notif.data?.group_id}/invite-response`, {
         notification_id: notif.id,
         accepted,
       });
@@ -52,13 +56,13 @@ export const NotificationsHistoryPage = () => {
     await fetchNotifications();
   };
 
-  const openNotif = async (notif) => {
+  const openNotif = async (notif: HistoryNotification) => {
     const path = targetPath(notif);
     if (!path) return;
     if (!notif.read) {
       try {
         await api().patch(`/notifications/${notif.id}/read`);
-        const markRead = (list = []) => list.map(n => (n.id === notif.id ? { ...n, read: true } : n));
+        const markRead = (list: HistoryNotification[] = []) => list.map(n => (n.id === notif.id ? { ...n, read: true } : n));
         queryClient.setQueryData(queryKeys.notificationsHistory, markRead);
         queryClient.setQueryData(queryKeys.notificationsDropdown, markRead);
       } catch (error) {

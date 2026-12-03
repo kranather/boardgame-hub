@@ -1,6 +1,6 @@
 # Autenticazione
 
-Come si entra in BoardGame Hub, ricavato da `backend/app/api/auth_router.py`, `google_auth_router.py`, `app/helpers/helper_user_service.py` e `frontend/src/contexts/AuthContext.js` (task D3, 2026-11-23).
+Come si entra in BoardGame Hub, ricavato da `backend/app/api/auth_router.py`, `google_auth_router.py`, `app/helpers/helper_user_service.py` e `frontend/src/contexts/AuthContext.tsx` (task D3, 2026-11-23).
 
 ## Token dell'applicazione
 
@@ -77,7 +77,7 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 
 `AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Poi rinnova la sessione (`POST /auth/refresh`, F5-10).
 
-Tutte le chiamate passano da **un solo client** (`src/lib/api.js`, F5-01), che le pagine ottengono con `api()`:
+Tutte le chiamate passano da **un solo client** (`src/lib/api.ts`, F5-01), che le pagine ottengono con `api()`:
 
 - base URL, `withCredentials: true` e l'header CSRF `X-Requested-With: BoardGameHub` (F4-04);
 - il Bearer, letto dal `localStorage` a **ogni** richiesta: un token rinnovato o cancellato vale subito;

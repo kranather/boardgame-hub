@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Users, Calendar, Dice6, ArrowRight } from 'lucide-react';
@@ -132,7 +133,7 @@ export const LandingPage = () => {
   );
 };
 
-const FeatureCard = ({ icon, title, description, image }) => (
+const FeatureCard = ({ icon, title, description, image }: { icon: ReactNode; title: string; description: string; image: string }) => (
   <div className="group bg-card border border-border rounded-xl overflow-hidden card-hover">
     <div className="aspect-video overflow-hidden">
       <img 

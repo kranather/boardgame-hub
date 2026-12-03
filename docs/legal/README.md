@@ -59,7 +59,7 @@ Con queste due modifiche, Unsplash, Pexels e Google Fonts escono dall'informativ
   - non carica niente da terzi: niente script, font o immagini esterni;
   - nginx la serve così com'è, senza login e senza JavaScript; nell'app Android si apre dai file dell'APK.
   - È generata da [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md): quando cambi il testo, cambia entrambi. Un test Jest (`src/lib/legal.test.js`) controlla che la pagina esista, abbia le due lingue e non carichi risorse esterne.
-- **Link:** `PRIVACY_POLICY_URL` in `src/lib/legal.js`, usato da:
+- **Link:** `PRIVACY_POLICY_URL` in `src/lib/legal.ts`, usato da:
   - "Privacy" nel footer di `AppFooter.js` (landing e login) e di `Layout.js` (pagine dopo il login);
   - "By signing in you agree to our Privacy policy" sotto le schede di `AuthPage.js`.
   - È un `<a href>` normale, non un `<Link>` di React Router, perché la pagina non è una route di React.

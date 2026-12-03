@@ -23,7 +23,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    setupFiles: "./src/setupTests.js",
+    setupFiles: "./src/setupTests.ts",
     css: false,
     // the page tests render whole pages with Radix: on the CI, which runs
     // other steps at the same time, they need more than the default 5 s

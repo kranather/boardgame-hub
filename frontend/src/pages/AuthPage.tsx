@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import type { HttpError } from '../lib/types';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
@@ -38,7 +39,7 @@ const GoogleDivider = () => (
   </div>
 );
 
-const GoogleButton = ({ label }) => {
+const GoogleButton = ({ label }: { label: string }) => {
   const native = isNativeApp();
   const { loginViaGoogleMobile } = useAuth();
   const navigate = useNavigate();
@@ -57,7 +58,7 @@ const GoogleButton = ({ label }) => {
       toast.success('Signed in with Google!');
       navigate('/dashboard');
     } catch (error) {
-      const message = errorMessage(error, error?.message || 'Google sign-in failed');
+      const message = errorMessage(error, (error as Error)?.message || 'Google sign-in failed');
       toast.error(message);
     } finally {
       setBusy(false);
@@ -205,7 +206,7 @@ const LoginForm = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setNotVerified(false);
@@ -214,7 +215,7 @@ const LoginForm = () => {
       toast.success('Welcome back!');
       navigate('/dashboard');
     } catch (error) {
-      setNotVerified(error.response?.status === 403);
+      setNotVerified((error as HttpError).response?.status === 403);
       toast.error(errorMessage(error, 'Login failed'));
     } finally {
       setLoading(false);
@@ -282,7 +283,7 @@ const RegisterForm = () => {
   const [registered, setRegistered] = useState(false);
   const { register } = useAuth();
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
