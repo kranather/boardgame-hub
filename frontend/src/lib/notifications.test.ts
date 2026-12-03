@@ -5,8 +5,9 @@ import {
   isPendingGroupInvite,
   notificationTargetPath,
 } from './notifications';
+import type { NotificationData } from './types';
 
-const notif = (notification_type, data = {}) => ({ id: 'n1', notification_type, data });
+const notif = (notification_type: string, data: NotificationData = {}) => ({ id: 'n1', notification_type, data });
 
 describe('notificationTargetPath', () => {
   it('opens the group of a group invite response', () => {
@@ -44,7 +45,7 @@ describe('isPendingGroupInvite', () => {
 });
 
 describe('dropdownNotifications', () => {
-  const n = (id, type, read, data = { group_id: 'g1' }) => ({ id, notification_type: type, read, data });
+  const n = (id: string, type: string, read: boolean, data: NotificationData = { group_id: 'g1' }) => ({ id, notification_type: type, read, data });
 
   it('keeps unread notifications and drops read ones', () => {
     const list = [n('a', 'session_closed', false), n('b', 'session_closed', true)];
@@ -75,7 +76,7 @@ describe('inviteAnswerLabel', () => {
 });
 
 describe('inviteResponseErrorMessage', () => {
-  const err = (status) => ({ response: { status } });
+  const err = (status: number) => ({ response: { status } });
 
   it('explains a 404 and a 409', () => {
     expect(inviteResponseErrorMessage(err(404))).toMatch(/no longer valid/);

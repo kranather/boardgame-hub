@@ -17,7 +17,7 @@ describe('groupSessions', () => {
     { id: 'past', status: 'closed' },
     { id: 'x', status: 'cancelled' },
   ];
-  const isPast = (s) => s.id === 'past';
+  const isPast = (s: { id: string }) => s.id === 'past';
 
   it('splits active, closed and cancelled as the pages show them', () => {
     const { active, closed, cancelled } = groupSessions(sessions, isPast);

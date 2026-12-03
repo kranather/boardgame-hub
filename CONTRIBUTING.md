@@ -53,6 +53,7 @@ python -m pytest
 **Frontend** (da `frontend/`):
 
 ```
+pnpm typecheck
 pnpm lint
 pnpm test
 pnpm build

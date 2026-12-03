@@ -5,7 +5,8 @@
 // - a 401 while signed in (session expired or revoked, F5-10) ends the session
 //   in the app, through onUnauthorized, instead of leaving pages that only
 //   show errors until a reload.
-import axios from 'axios';
+import axios, { type AxiosAdapter, type AxiosError } from 'axios';
+import type { HttpError } from './types';
 
 export const API_URL = `${import.meta.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -15,10 +16,15 @@ export const CSRF_HEADER_VALUE = 'BoardGameHub';
 const TOKEN_KEY = 'token';
 
 export const getStoredToken = () => localStorage.getItem(TOKEN_KEY);
-export const storeToken = (token) => localStorage.setItem(TOKEN_KEY, token);
+export const storeToken = (token: string) => localStorage.setItem(TOKEN_KEY, token);
 export const clearStoredToken = () => localStorage.removeItem(TOKEN_KEY);
 
-export const createApiClient = ({ onUnauthorized, adapter } = {}) => {
+interface ApiClientOptions {
+  onUnauthorized?: (error: AxiosError) => void;
+  adapter?: AxiosAdapter;
+}
+
+export const createApiClient = ({ onUnauthorized, adapter }: ApiClientOptions = {}) => {
   const client = axios.create({
     baseURL: API_URL,
     withCredentials: true,
@@ -29,14 +35,14 @@ export const createApiClient = ({ onUnauthorized, adapter } = {}) => {
   client.interceptors.request.use((config) => {
     const token = getStoredToken();
     if (token) {
-      config.headers = { ...config.headers, Authorization: `Bearer ${token}` };
+      config.headers.set('Authorization', `Bearer ${token}`);
     }
     return config;
   });
 
   client.interceptors.response.use(
     (response) => response,
-    (error) => {
+    (error: AxiosError) => {
       if (error?.response?.status === 401 && onUnauthorized) {
         onUnauthorized(error);
       }
@@ -48,19 +54,20 @@ export const createApiClient = ({ onUnauthorized, adapter } = {}) => {
 };
 
 // "Value error, nickname too short" -> "nickname too short"
-const cleanValidationMessage = (msg) => String(msg).replace(/^Value error, /, '');
+const cleanValidationMessage = (msg: unknown) => String(msg).replace(/^Value error, /, '');
 
 /**
  * A message to show for a failed call. FastAPI's `detail` is a string for the
  * errors raised by the app, but a list of objects for a 422 (request
  * validation): toasting it as it is showed "[object Object]".
  */
-export const errorMessage = (error, fallback) => {
-  const detail = error?.response?.data?.detail;
+export const errorMessage = (error: unknown, fallback: string) => {
+  const failure = error as HttpError | null | undefined;
+  const detail = failure?.response?.data?.detail;
   if (typeof detail === 'string' && detail) return detail;
   if (Array.isArray(detail) && detail.length) {
     return detail
-      .map((item) => {
+      .map((item: { loc?: unknown[]; msg?: unknown } | null) => {
         if (!item || typeof item !== 'object') return String(item);
         const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : null;
         const msg = cleanValidationMessage(item.msg ?? 'invalid value');
@@ -68,7 +75,7 @@ export const errorMessage = (error, fallback) => {
       })
       .join('; ');
   }
-  if (error?.request && !error?.response) {
+  if (failure?.request && !failure?.response) {
     return 'The server cannot be reached. Check your connection and try again.';
   }
   return fallback;

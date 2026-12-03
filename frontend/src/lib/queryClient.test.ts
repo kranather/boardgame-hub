@@ -15,7 +15,7 @@ describe('shouldRetry', () => {
 
 describe('createQueryClient', () => {
   it('reloads when the user comes back to the tab, and never polls by itself', () => {
-    const options = createQueryClient().getDefaultOptions().queries;
+    const options = createQueryClient().getDefaultOptions().queries!;
     expect(options.refetchOnWindowFocus).toBe(true);
     expect(options.refetchInterval).toBeUndefined();
     expect(options.refetchIntervalInBackground).toBeUndefined(); // default: false

@@ -5,12 +5,15 @@ import js from "@eslint/js";
 import globals from "globals";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
+import tseslint from "typescript-eslint";
 
 export default [
   { ignores: ["build/**", "android/**", "node_modules/**"] },
   js.configs.recommended,
+  // TypeScript (F6-03): the recommended rules, for .ts and .tsx only
+  ...tseslint.configs.recommended.map((config) => ({ ...config, files: ["**/*.{ts,tsx}"] })),
   {
-    files: ["**/*.{js,jsx}"],
+    files: ["**/*.{js,jsx,ts,tsx}"],
     plugins: { react, "react-hooks": reactHooks },
     languageOptions: {
       ecmaVersion: "latest",
@@ -29,7 +32,7 @@ export default [
     },
   },
   {
-    files: ["**/*.test.{js,jsx}", "src/setupTests.js"],
+    files: ["**/*.test.{js,jsx,ts,tsx}", "src/setupTests.js"],
     languageOptions: { globals: { ...globals.vitest } },
   },
 ];
