@@ -1,7 +1,7 @@
 """Locks on the JSONB read-modify-write methods (F4-02).
 
-Participants, poll options and library games are JSONB columns (the members
-and invitations of the groups are tables since F6-01a): a method reads the whole value, changes it in Python and writes it
+Poll options and library games are JSONB columns (the members, invitations
+and participants are tables since F6-01a and F6-01b): a method reads the whole value, changes it in Python and writes it
 back. Two requests doing this on the same row at the same time used to lose
 one of the changes. Every such method now takes the row lock
 (SELECT ... FOR UPDATE) and works on the locked content.

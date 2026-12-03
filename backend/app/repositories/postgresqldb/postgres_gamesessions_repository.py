@@ -2,11 +2,11 @@ import uuid
 from datetime import datetime
 from typing import List
 
-from sqlalchemy import delete as sa_delete, select
+from sqlalchemy import delete as sa_delete, exists, select
 
 from app.repositories.postgresqldb.base import PostgresRepository
 from app.helpers.helper_service import now_iso, now_iso_str
-from app.orm_models.game_session import GameSessionTable
+from app.orm_models.game_session import GameSessionTable, SessionParticipantTable
 from app.repositories.abstractions.gamesession_repository import GameSessionsRepository
 from app.repositories.models.game_session_repo import (
     DateOptionDb,
@@ -18,6 +18,15 @@ from app.repositories.models.game_session_repo import (
     GameSessionState,
     GameSessionUpdateDb,
 )
+
+
+def _participant_row(position: int, participant) -> SessionParticipantTable:
+    return SessionParticipantTable(
+        user_id=participant.user_id,
+        position=position,
+        status=participant.status.value,
+        responded_at=participant.responded_at,
+    )
 
 
 def _orm_to_pydantic(row: GameSessionTable) -> GameSessionDb:
@@ -81,16 +90,11 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
         return [_orm_to_pydantic(row) for row in rows]
 
     async def find_all(self, filters: GameSessionFilter, limit: int = 500) -> List[GameSessionDb]:
-        # participants is a JSONB array of objects — use the @> operator to check
-        # if any element contains {"user_id": "<id>"} (containment query)
-        user_id_str = str(filters.user_id)
-
-        query = (
-            select(GameSessionTable)
-            .where(
-                GameSessionTable.participants.contains(
-                    [{"user_id": user_id_str}]
-                )
+        # the sessions the user takes part in (any status)
+        query = select(GameSessionTable).where(
+            exists().where(
+                SessionParticipantTable.gamesession_id == GameSessionTable.id,
+                SessionParticipantTable.user_id == filters.user_id,
             )
         )
 
@@ -158,7 +162,10 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
                 fixed_expansion_ids=[str(eid) for eid in gamesession.fixed_expansion_ids],
                 final_date=gamesession.final_date,
                 final_boardgame_id=gamesession.final_boardgame_id,
-                participants=[p.model_dump(mode="json") for p in gamesession.participants],
+                participants=[
+                    _participant_row(position, p)
+                    for position, p in enumerate(gamesession.participants)
+                ],
                 summary=gamesession.summary,
             )
 
@@ -190,18 +197,12 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
             row.status = GameSessionState.TIE_BREAK
 
     async def auto_decline_pending(self, gamesession_id: uuid.UUID) -> None:
-        from sqlalchemy.orm.attributes import flag_modified
-
         async with self._db() as session:
             row = await _get_or_404(session, gamesession_id, for_update=True)
-            changed = False
             for participant in row.participants:
-                if participant["status"] == GameSessionParticipantState.PENDING.value:
-                    participant["status"] = GameSessionParticipantState.DECLINED.value
-                    participant["responded_at"] = now_iso_str()
-                    changed = True
-            if changed:
-                flag_modified(row, "participants")
+                if participant.status == GameSessionParticipantState.PENDING.value:
+                    participant.status = GameSessionParticipantState.DECLINED.value
+                    participant.responded_at = now_iso()
 
     async def withdraw_participant(self, gamesession_id: uuid.UUID, user_id: uuid.UUID) -> bool:
         from sqlalchemy.orm.attributes import flag_modified
@@ -210,14 +211,11 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
             row = await _get_or_404(session, gamesession_id, for_update=True)
             user_id_str = str(user_id)
 
-            participant = next(
-                (p for p in row.participants if p["user_id"] == user_id_str), None
-            )
+            participant = next((p for p in row.participants if p.user_id == user_id), None)
             if participant is None:
                 return False
-            participant["status"] = GameSessionParticipantState.DECLINED.value
-            participant["responded_at"] = now_iso_str()
-            flag_modified(row, "participants")
+            participant.status = GameSessionParticipantState.DECLINED.value
+            participant.responded_at = now_iso()
 
             for column in ("date_poll", "game_poll"):
                 poll = getattr(row, column)
@@ -255,27 +253,13 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
         user_id: uuid.UUID,
         response: GameSessionParticipantState,
     ) -> None:
-        from sqlalchemy.orm.attributes import flag_modified
-
         async with self._db() as session:
             row = await _get_or_404(session, session_id, for_update=True)
-
-            # Mutate the participant entry inside the JSONB list
-            user_id_str = str(user_id)
-            updated = False
-            for participant in row.participants:
-                if participant["user_id"] == user_id_str:
-                    participant["status"] = response.value
-                    participant["responded_at"] = now_iso_str()
-                    updated = True
-                    break
-
-            if not updated:
+            participant = next((p for p in row.participants if p.user_id == user_id), None)
+            if participant is None:
                 raise ValueError(f"User {user_id} is not a participant of session {session_id}.")
-
-            # SQLAlchemy cannot automatically detect in-place mutations of JSONB
-            # lists/dicts — flag_modified tells it to include this column in the UPDATE
-            flag_modified(row, "participants")
+            participant.status = response.value
+            participant.responded_at = now_iso()
 
     async def replace_session_date_votes(
         self,
@@ -403,8 +387,8 @@ class PostgresGameSessionsRepository(PostgresRepository, GameSessionsRepository)
             row = await _get_or_404(session, gamesession_id, for_update=True)
             user_id_str = str(user_id)
 
-            row.participants = [p for p in row.participants if p["user_id"] != user_id_str]
-            flag_modified(row, "participants")
+            for participant in [p for p in row.participants if p.user_id == user_id]:
+                row.participants.remove(participant)
             for column in ("date_poll", "game_poll"):
                 poll = getattr(row, column)
                 if poll and any(v["user_id"] == user_id_str for v in poll["votes"]):
