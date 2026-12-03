@@ -113,7 +113,7 @@ export const AuthPage = () => {
       <div className="hidden lg:flex lg:w-1/2 relative">
         <div className="absolute inset-0">
           <img 
-            src="https://images.unsplash.com/photo-1698226929469-89f978943470?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwyfHxib2FyZCUyMGdhbWUlMjBjb2xsZWN0aW9uJTIwc2hlbGYlMjBtb2Rlcm58ZW58MHx8fHwxNzY5MzQxMDEyfDA&ixlib=rb-4.1.0&q=85"
+            src="/images/hero-shelf.jpg"
             alt={t('auth.heroAlt')}
             className="w-full h-full object-cover"
           />

@@ -33,17 +33,12 @@ Con soli cookie tecnici **il banner non serve** (Linee guida cookie del Garante,
 
 | Servizio | Dal server | Dal browser dell'utente |
 |---|---|---|
-| Google | OAuth (`accounts.google.com`, `oauth2.googleapis.com`), Calendar API (`www.googleapis.com`) | pagina di login Google, Google Fonts (`fonts.googleapis.com`, in `src/index.css`), foto del profilo (`*.googleusercontent.com`) |
+| Google | OAuth (`accounts.google.com`, `oauth2.googleapis.com`), Calendar API (`www.googleapis.com`) | pagina di login Google, foto del profilo (`*.googleusercontent.com`) |
 | Resend | invio delle email (`email_services.py`) | — |
 | Cloudflare | — | tutto il traffico verso l'app (TLS termina lì) |
 | BoardGameGeek | XML API (`config.py`) | immagini dei giochi e logo "Powered by BGG" (`cf.geekdo-images.com`) |
-| Unsplash, Pexels | — | immagini di `LandingPage.js` e `AuthPage.js` |
 
-Font e immagini esterni non impostano cookie, ma ogni volta comunicano l'IP dell'utente a Google, Unsplash e Pexels. Per ridurre i terzi (task piccolo, frontend):
-- caratteri **in locale** (`@fontsource/manrope`, `@fontsource/inter`, `@fontsource/jetbrains-mono`) al posto di Google Fonts;
-- immagini della landing e del login copiate in `frontend/public/`.
-
-Con queste due modifiche, Unsplash, Pexels e Google Fonts escono dall'informativa.
+Dal F6-07 (dicembre 2026) i caratteri (`@fontsource/manrope`, `@fontsource/inter`, `@fontsource/jetbrains-mono`, solo il sottoinsieme latino) e le quattro immagini della pagina iniziale e di accesso (`frontend/public/images/`, scaricate da Unsplash e Pexels, licenze che non chiedono attribuzione) sono nel bundle dell'app: Google Fonts, Unsplash e Pexels non vedono più l'IP dell'utente e sono fuori dall'informativa. Restano esterni le foto del profilo di Google, le immagini dei giochi e il logo di BoardGameGeek.
 
 ## Punti da decidere prima di pubblicare
 
@@ -68,4 +63,4 @@ Con queste due modifiche, Unsplash, Pexels e Google Fonts escono dall'informativ
 Ancora aperti:
 - regione di Resend, da verificare; il testo resta generico;
 - cancellazione dell'account dall'app (F6-06): quando ci sarà, l'informativa va aggiornata;
-- font e immagini in locale (F6-07): Google Fonts, Unsplash e Pexels escono dall'informativa.
+- font e immagini in locale: fatto (F6-07).
