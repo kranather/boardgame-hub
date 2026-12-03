@@ -138,7 +138,8 @@ Dentro il CORS c'è `RequestLoggingMiddleware`: una riga di log per richiesta, `
 | Stato di autenticazione | `src/contexts/AuthContext.js` | Token in `localStorage`, utente corrente, `api()` che crea un'istanza axios con il Bearer e `withCredentials`. Al caricamento prova sempre `GET /auth/me` (copre il login via cookie). |
 | Layout | `src/components/Layout.js` | Navigazione, menu utente, notifiche: polling di quelle non lette ogni 30 s. |
 | Pagine | `src/pages/` | Una per route; alcune molto grandi (creazione sessione, dettaglio sessione, libreria: F5-03…F5-05). |
-| Helper puri | `src/lib/` | Testati con Jest (giochi disponibili, destinazione delle notifiche). |
+| Helper puri | `src/lib/` | Testati con Jest (giochi disponibili, destinazione delle notifiche, client API, stati delle sessioni). |
+| Test delle pagine | `src/pages/*.test.js` | React Testing Library e user-event (F5-11): la pagina e i componenti ui veri, l'API finta. Jest risolve l'alias `@` e trasforma `date-fns` (configurazione in `craco.config.js`); `src/setupTests.js` carica `jest-dom` e i polyfill che servono ai componenti Radix in jsdom. Il primo è il wizard di creazione sessione (`CreateSessionPage.test.js`): controlla la richiesta che parte alla fine. |
 | Android | `capacitor.config.js`, `src/helpers/` | Google Sign-In nativo, deep link. Dettagli in [`ANDROID.md`](ANDROID.md). |
 
 Ogni pagina chiama l'API con `api()`, che restituisce **un solo client** (`src/lib/api.js`, F5-01): CSRF, Bearer, chiusura della sessione sul 401 e messaggi d'errore leggibili (`errorMessage`) stanno lì. Non c'è ancora una cache condivisa dei dati (F5-02). I profili di membri e partecipanti arrivano già dentro le risposte di gruppi e sessioni (nickname, avatar, colore: F4-08), e le pagine li usano con `toMember` (`src/lib/members.js`, F5-06): niente `GET /users/{id}` per persona.
