@@ -29,7 +29,9 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "")
 if JWT_SECRET in _INSECURE_JWT_SECRETS and ENVIRONMENT == "development":
     JWT_SECRET = "development-only-insecure-jwt-secret"
 JWT_ALGORITHM = "HS256"
-JWT_EXPIRATION_HOURS = 24
+# How long a login lasts (F5-10): the app renews it at every start
+# (POST /auth/refresh), so only who does not open it for this long logs in again.
+SESSION_DAYS: int = int(os.environ.get("SESSION_DAYS", 30))
 
 
 def check_required_settings() -> None:

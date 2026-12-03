@@ -39,6 +39,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 | `EMAIL_API_TOKEN` | sì, per inviare email | nessuno | API key di Resend. Se manca l'invio fallisce: la registrazione risponde comunque 200 (errore registrato nel log), il direct-invite ignora l'errore. In development la registrazione non invia nulla. |
 | `SENDER_EMAIL_FROM` | sì, per inviare email | nessuno | Mittente (dominio verificato su Resend). Se manca, ogni invio solleva un'eccezione. |
 | `TOKEN_EXPIRY_HOURS` | no | `24` | Validità in ore del link di verifica email. |
+| `SESSION_DAYS` | no | `30` | Durata in giorni di un accesso (token e cookie), da quando l'app è stata aperta l'ultima volta: si rinnova a ogni avvio (F5-10). |
 
 ### Integrazioni
 

@@ -22,10 +22,12 @@ module.exports = {
         'https://www.googleapis.com/auth/calendar.app.created',
       ],
       serverClientId: googleWebClientId,
-      // true => the plugin returns a serverAuthCode alongside the
-      // access_token, so the backend can exchange it for a refresh_token
-      // (Calendar offline access).
-      forceCodeForRefreshToken: true,
+      // false (F5-10): true made Google show the consent screen at every
+      // sign-in. The plugin still returns a serverAuthCode; Google adds a
+      // refresh_token to it the first time (when it asks for consent anyway),
+      // and the backend keeps the one it has when a later code brings none.
+      // Who lost it reconnects Google Calendar from the settings.
+      forceCodeForRefreshToken: false,
     },
   },
 };

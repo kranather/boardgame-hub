@@ -253,3 +253,79 @@ describe('AuthContext api client', () => {
     expect(config.headers.Authorization).toBe('Bearer abc');
   });
 });
+
+describe('AuthContext session renewal (F5-10)', () => {
+  let container;
+  let root;
+  let auth;
+  let instance;
+
+  const Probe = () => {
+    auth = useAuth();
+    return null;
+  };
+
+  const mount = async () => {
+    container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <AuthProvider>
+          <Probe />
+        </AuthProvider>
+      );
+    });
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    instance = {
+      get: jest.fn().mockResolvedValue({ data: { id: 'u1', nickname: 'ann' } }),
+      post: jest.fn().mockResolvedValue({ data: { access_token: 'renewed', user: { id: 'u1' } } }),
+    };
+    axios.create.mockReset().mockReturnValue(instance);
+    axios.post.mockReset().mockResolvedValue({});
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    localStorage.clear();
+  });
+
+  it('renews a stored token at start', async () => {
+    localStorage.setItem('token', 'old');
+    await mount();
+
+    expect(instance.post).toHaveBeenCalledWith('/auth/refresh');
+    expect(localStorage.getItem('token')).toBe('renewed');
+  });
+
+  it('with a cookie login renews but stores no token in the page', async () => {
+    await mount();
+
+    expect(instance.post).toHaveBeenCalledWith('/auth/refresh');
+    expect(localStorage.getItem('token')).toBeNull();
+  });
+
+  it('a failed renewal keeps the user signed in', async () => {
+    localStorage.setItem('token', 'old');
+    instance.post.mockRejectedValue({ response: { status: 500 } });
+    await mount();
+
+    expect(auth.user).toEqual({ id: 'u1', nickname: 'ann' });
+    expect(localStorage.getItem('token')).toBe('old');
+  });
+
+  it('sign out of all devices calls the backend, then signs out here', async () => {
+    localStorage.setItem('token', 'old');
+    await mount();
+
+    await act(async () => {
+      await auth.logoutAll();
+    });
+
+    expect(instance.post).toHaveBeenCalledWith('/auth/logout-all');
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(auth.user).toBeNull();
+  });
+});

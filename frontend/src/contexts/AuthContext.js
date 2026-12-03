@@ -42,6 +42,19 @@ export const AuthProvider = ({ children }) => {
       try {
         const response = await api().get('/auth/me');
         setUser(response.data);
+        // F5-10: renew the session at every start, so who uses the app never
+        // has to log in again (it lasts SESSION_DAYS from the last start).
+        // A cookie login (Google on the web) gets a new cookie from the
+        // backend; the token of the body is kept only where one was stored.
+        try {
+          const renewed = await api().post('/auth/refresh');
+          if (token && renewed.data?.access_token) {
+            localStorage.setItem('token', renewed.data.access_token);
+            setToken(renewed.data.access_token);
+          }
+        } catch (_) {
+          // the current session is still valid: renew at the next start
+        }
       } catch (error) {
         if (token) {
           localStorage.removeItem('token');
@@ -139,12 +152,19 @@ export const AuthProvider = ({ children }) => {
     await logout();
   };
 
+  // "Sign out of all devices" (F5-10): every token of the user stops working,
+  // this one included; then the local session goes too.
+  const logoutAll = async () => {
+    await api().post('/auth/logout-all');
+    await logout();
+  };
+
   const updateUser = (userData) => {
     setUser(userData);
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, resendVerification, deleteAccount, logout, updateUser, api }}>
+    <AuthContext.Provider value={{ user, token, loading, login, loginViaCookie, loginViaGoogleMobile, register, resendVerification, deleteAccount, logoutAll, logout, updateUser, api }}>
       {children}
     </AuthContext.Provider>
   );

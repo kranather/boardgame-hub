@@ -5,9 +5,8 @@ import time
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
-from app.config import COOKIE_DOMAIN
 from app.helpers import rate_limit
-from app.helpers.helper_user_service import AUTH_COOKIE_NAME
+from app.helpers.helper_user_service import clear_auth_cookie, set_auth_cookie
 from app.dependencies import (
     get_email_services,
     get_email_verification_repository,
@@ -258,7 +257,7 @@ async def login(
             detail="Email not verified. Check your inbox or request a new verification email.",
         )
 
-    token = create_token(user_dto.id, user_dto.email)
+    token = create_token(user_dto.id, user_dto.email, user_dto.token_version)
 
     return TokenResponse(
         access_token=token, user=UserResponse(**user_dto.model_dump(mode="json"))
@@ -274,11 +273,42 @@ async def get_me(current_user: UserResponse = Depends(get_current_user)):
 async def logout(response: Response):
     # Clears the HttpOnly auth cookie set by the Google OAuth flow. Returns 200
     # regardless of whether a cookie was actually present — idempotent on purpose.
-    # Must match the Domain used when setting the cookie, otherwise browsers
-    # treat the Set-Cookie and the delete as referring to different cookies.
-    cookie_domain = None if ENVIRONMENT == "development" else COOKIE_DOMAIN
-    response.delete_cookie(key=AUTH_COOKIE_NAME, path="/", domain=cookie_domain)
+    clear_auth_cookie(response)
     return BaseResponse(message="Logged out")
+
+
+@auth_router.post("/refresh", response_model=TokenResponse)
+async def refresh_session(
+    request: Request,
+    response: Response,
+    current_user: UserResponse = Depends(get_current_user),
+    users_repo: UserRepository = Depends(get_user_repository),
+):
+    """A new token, valid SESSION_DAYS from now (F5-10). The app calls it at
+    every start, so who uses it never has to log in again. A login with the
+    cookie (Google on the web) gets the new cookie too; the app keeps the token
+    of the body only if it had one."""
+    user = await users_repo.get_by_id(current_user.id)
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    token = create_token(user.id, user.email, user.token_version)
+    if not request.headers.get("authorization"):
+        set_auth_cookie(response, token)
+    return TokenResponse(access_token=token, user=current_user)
+
+
+@auth_router.post("/logout-all", response_model=BaseResponse)
+async def logout_everywhere(
+    response: Response,
+    current_user: UserResponse = Depends(get_current_user),
+    users_repo: UserRepository = Depends(get_user_repository),
+):
+    """Sign out of all devices (F5-10): every token issued so far, this one
+    included, stops working at once."""
+    await users_repo.increment_token_version(current_user.id)
+    logger.info("Signed out of all devices")
+    clear_auth_cookie(response)
+    return BaseResponse(message="Signed out of all devices")
 
 
 # ---------------------------------------------------------------------------
