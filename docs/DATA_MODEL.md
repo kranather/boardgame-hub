@@ -1,8 +1,8 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `8d9e0f1a2b3c`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `8d9e0f1a2b3c`; tabelle di F6-01 aggiunte il 2026-12-04, revisione `2b3c4d5e6f7a`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
-Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
+Membri e inviti dei gruppi, partecipanti e sondaggi delle sessioni sono **tabelle** (F6-01, dicembre 2026). Restano **JSONB** dentro una riga i giochi di una libreria, le espansioni del gioco fisso, i dati dei giochi presi da BGG, gli account OAuth e i dati delle notifiche.
 
 ## Diagramma
 
@@ -35,6 +35,10 @@ erDiagram
     users ||--o{ playgroup_members : "FK user_id, ON DELETE CASCADE"
     playgroups ||--o{ playgroup_invitations : "FK playgroup_id, ON DELETE CASCADE"
     gamesessions ||--o{ session_participants : "FK gamesession_id, ON DELETE CASCADE"
+    gamesessions ||--o{ session_polls : "FK gamesession_id, ON DELETE CASCADE"
+    session_polls ||--o{ poll_options : "FK poll_id, ON DELETE CASCADE"
+    poll_options ||--o{ poll_votes : "FK option_id, ON DELETE CASCADE"
+    users ||--o{ poll_votes : "FK user_id, ON DELETE CASCADE"
     users ||--o{ session_participants : "FK user_id, ON DELETE CASCADE"
     boardgames }o--o{ user_libraries : "user_libraries.games[] (JSONB)"
     users ||--o| email_verification_tokens : "email"
@@ -70,8 +74,6 @@ erDiagram
         uuid play_group_id
         uuid created_by
         enum status
-        jsonb date_poll
-        jsonb game_poll
     }
     boardgames {
         uuid id PK
@@ -178,7 +180,6 @@ Solo i membri **attuali**: chi esce o viene rimosso sparisce (e viene ritirato d
 | `fixed_expansion_ids` | jsonb array | sì | Id delle espansioni del gioco fisso |
 | `final_date`, `final_boardgame_id` | timestamptz / uuid | sì | Esito: valorizzati alla chiusura (o subito se `FIXED`) |
 | `summary` | text | sì | Titolo breve "Gruppo - Gioco" usato per il calendario |
-| `date_poll`, `game_poll` | jsonb object | sì | Presenti solo se la selezione è `POLL` |
 
 Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SESSIONS.md).
 
@@ -193,6 +194,19 @@ I partecipanti di una sessione (F6-01b). Il creatore parte `accepted`, gli invit
 | `position` | smallint | no | Ordine dell'elenco (quello dei membri del gruppo alla creazione) |
 | `status` | text | no | `pending`, `accepted` o `declined` (`CHECK`) |
 | `responded_at` | timestamptz | sì | |
+
+
+### `session_polls`, `poll_options`, `poll_votes`
+
+I sondaggi di una sessione (F6-01c): al più uno per tipo (`UNIQUE (gamesession_id, poll_type)`), presenti solo se la selezione è `POLL`.
+
+| Tabella | Colonne | Note |
+|---|---|---|
+| `session_polls` | `id` PK, `gamesession_id` (FK, CASCADE), `poll_type` | `date` o `boardgame` (`CHECK`) |
+| `poll_options` | `id` PK, `poll_id` (FK, CASCADE), `position`, `option_date` + `option_time` **oppure** `boardgame_id` (FK → `boardgames.id`) + `expansion_ids` (`uuid[]`) | Un giorno o un gioco, mai entrambi (`CHECK`); `position` è l'ordine in cui sono state aggiunte |
+| `poll_votes` | `option_id` + `user_id` PK (FK, CASCADE entrambe), `expansion_ids` (`uuid[]`), `voted_at` | Un utente può votare più opzioni dello stesso sondaggio, una volta ciascuna; indice `ix_poll_votes_user_id` |
+
+I voti di chi rifiuta o esce dal gruppo vengono rimossi (F1-19, F1-20). Il codice continua a leggere `date_poll` e `game_poll` della sessione nella forma di prima (`{id, poll_type, options, votes}`): sono proprietà di `GameSessionTable` costruite da queste tabelle.
 
 ### `boardgames`
 
@@ -249,18 +263,6 @@ Revisione corrente dello schema (`SELECT version_num FROM alembic_version;`).
 ## Colonne JSONB
 
 Dal 2026-04-15 ogni colonna JSONB ha un vincolo `CHECK` sul tipo (`<tabella>_<colonna>_jsonb_type_chk`: array o oggetto, oppure `null` dove la colonna è nullable), creato `NOT VALID`: vale per le scritture nuove, le righe preesistenti non sono state rivalidate. Il contenuto interno non è vincolato dal DB, solo dai modelli Pydantic. Gli UUID dentro il JSON sono stringhe, le date stringhe ISO 8601.
-
-### `gamesessions.date_poll` / `game_poll`
-
-```json
-{
-  "id": "uuid",
-  "poll_type": "date",
-  "options": [{"id": "uuid", "date": "2026-12-01T00:00:00+00:00", "time": "20:30:00 | null"}],
-  "votes":   [{"user_id": "uuid", "option_id": "uuid", "expansion_ids": [], "voted_at": "..."}]
-}
-```
-`game_poll` ha `poll_type: "boardgame"` e opzioni `{"id", "boardgame_id", "expansion_ids": [...]}`; nei voti `expansion_ids` contiene le espansioni votate per quell'opzione. Un utente può votare più opzioni (un voto per opzione); i voti di chi rifiuta o esce dal gruppo vengono rimossi (F1-19, F1-20).
 
 ### `boardgames.player_count`
 

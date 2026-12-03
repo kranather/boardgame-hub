@@ -16,7 +16,7 @@ from app.orm_models.base import Base
 from app.orm_models.boardgame import BoardGameTable  # noqa: F401
 from app.orm_models.user import UserTable            # noqa: F401
 from app.orm_models.email_verification_token import EmailVerificationTokenTable  # noqa: F401
-from app.orm_models.game_session import GameSessionTable, SessionParticipantTable  # noqa: F401
+from app.orm_models.game_session import GameSessionTable, SessionParticipantTable, SessionPollTable, PollOptionTable, PollVoteTable  # noqa: F401
 from app.orm_models.notification import NotificationTable                        # noqa: F401
 from app.orm_models.playgroup import PlayGroupTable, PlayGroupMemberTable, PlayGroupInvitationTable  # noqa: F401
 from app.orm_models.user_library import UserLibraryTable                        # noqa: F401
