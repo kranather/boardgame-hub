@@ -225,6 +225,8 @@ backend_step_env() {
   grep -qxF "SEQ_URL='http://192.168.1.169:5341'" "$env"
   grep -qxF "APP_VERSION='abc1234'" "$env"
   grep -qxF "DEADLINE_SCHEDULER_DISABLED='0'" "$env"
+  # closed unless the pipeline opens it (Q6)
+  grep -qxF "REGISTRATION_ENABLED='false'" "$env"
   # the migrations role never reaches the server
   ! grep -q "MIGRATIONS" "$env" || { echo "migrations URL in the server .env"; return 1; }
   if [[ "$OSTYPE" != msys* && "$OSTYPE" != cygwin* ]]; then

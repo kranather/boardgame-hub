@@ -35,7 +35,7 @@ sequenceDiagram
 - **Logout** (`POST /auth/logout`): cancella il cookie `auth_token`; il frontend cancella il token locale. Il JWT in sé resta valido fino alla scadenza (non c'è revoca).
 - In **development** la registrazione non invia email, segna l'account come verificato e non applica le regole sulla password.
 
-La registrazione è nascosta nel frontend in testing (`REACT_APP_ENABLE_REGISTRATION=false`) ma l'endpoint resta aperto (decisione aperta Q6 nel piano).
+La registrazione con email e password si apre e si chiude con **`REGISTRATION_ENABLED`** nel backend (Q6): se è spenta, `POST /auth/register` risponde 403 `Registration is closed` senza creare nulla né contare nel limite di richieste. Chiusa di default tranne in development; le pipeline la impostano allo stesso valore di `REACT_APP_ENABLE_REGISTRATION`, che nasconde il modulo nel frontend. L'accesso con Google crea l'account al primo accesso e non dipende dal flag.
 
 ## Google — web
 

@@ -54,6 +54,7 @@ Elenco completo, ricavato dal codice (ultimo controllo: 2026-11-26, task F7-06).
 
 | Variabile | Obbligatoria | Default | Note |
 |---|---|---|---|
+| `REGISTRATION_ENABLED` | no | `true` solo in development, altrimenti `false` | `true`, `1`, `yes` o `on` aprono `POST /auth/register`; altrimenti risponde 403 `Registration is closed`. Nascondere il modulo nel frontend (`REACT_APP_ENABLE_REGISTRATION`) non basta: l'endpoint è pubblico. Le pipeline lo impostano allo stesso valore del frontend. **Non chiude** l'accesso con Google, che crea l'account al primo accesso. |
 | `DEADLINE_SCHEDULER_DISABLED` | no | attivo | `1` disattiva lo scheduler che chiude le sessioni scadute. **Mettere `1` quando un backend locale punta a un DB condiviso** (dev/test): altrimenti due scheduler lavorano sulle stesse sessioni. La chiusura avviene comunque alla lettura della sessione. |
 | `DEADLINE_SCHEDULER_INTERVAL_SECONDS` | no | `300` | Intervallo del tick; minimo 30, valori non numerici → 300. In produzione: 600. |
 

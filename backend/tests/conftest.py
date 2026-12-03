@@ -90,6 +90,7 @@ os.environ.update(
         "DATABASE_URL_APP": DATABASE_URL,
         "DATABASE_URL_MIGRATIONS": DATABASE_URL,
         "ENVIRONMENT": "testing",
+        "REGISTRATION_ENABLED": "true",
         "JWT_SECRET": "test-jwt-secret-not-for-production",
         "APP_URL": "http://app.test",
         "API_URL": "http://api.test",

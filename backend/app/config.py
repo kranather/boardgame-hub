@@ -10,6 +10,14 @@ APP_URL = os.environ.get("APP_URL")
 API_URL = os.environ.get("API_URL")
 ENVIRONMENT = os.environ.get("ENVIRONMENT")
 
+# Who can open an account with POST /auth/register. Closed unless the variable
+# says otherwise (only development is open by default): hiding the form in the
+# frontend is not enough, the endpoint is public (Q6). Signing in with Google
+# creates an account too and is not affected.
+REGISTRATION_ENABLED = os.environ.get(
+    "REGISTRATION_ENABLED", "true" if ENVIRONMENT == "development" else "false"
+).strip().lower() in ("1", "true", "yes", "on")
+
 # Domain attribute for the auth cookie. In prod we serve the frontend and the
 # API from different subdomains of the same site (e.g. boardgamehub.kranather.eu
 # and api.kranather.eu): setting the cookie's Domain to the parent zone
