@@ -49,4 +49,25 @@ const webpackConfig = {
   },
 };
 
+// Jest resolves the same @ alias as webpack (F5-11): the ui components import
+// each other as "@/lib/utils", and tests can render them for real.
+webpackConfig.jest = {
+  // a function, not an object: craco would merge an object into the patterns
+  // of Create React App, which ignore every package in node_modules
+  configure: (jestConfig) => ({
+    ...jestConfig,
+    moduleNameMapper: {
+      ...jestConfig.moduleNameMapper,
+      "^@/(.*)$": "<rootDir>/src/$1",
+    },
+    // date-fns 4 (used by the calendar, react-day-picker) is shipped as ES
+    // modules: Jest must transform it like the app code. [/\\] matches the
+    // path separator on Windows too.
+    transformIgnorePatterns: [
+      "[/\\\\]node_modules[/\\\\](?!(date-fns|react-day-picker)[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$",
+      "^.+\\.module\\.(css|sass|scss)$",
+    ],
+  }),
+};
+
 module.exports = webpackConfig;

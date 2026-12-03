@@ -95,6 +95,8 @@ Gli stessi che esegue la pipeline Woodpecker prima del deploy.
 $env:CI = "true"; yarn test --watchAll=false; yarn build; Remove-Item Env:CI
 ```
 
+Per un solo file di test: `yarn test --watchAll=false src/pages/CreateSessionPage`. Nei test delle pagine, la funzione `api` del finto `AuthContext` deve essere **la stessa a ogni render**, come nell'app: altrimenti la pagina ricarica i dati a ogni render e i test si comportano in modo strano (vedi `CreateSessionPage.test.js`).
+
 In locale, senza `CI`, gli avvisi ESLint compaiono nel terminale di `yarn start` e `yarn build` ma non bloccano nulla. Nella pipeline fermano la build e il deploy: conviene correggerli prima del merge.
 
 I test del backend ignorano `backend/.env` (lo neutralizza `tests/conftest.py`): non toccano mai il tuo database.
