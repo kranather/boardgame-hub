@@ -106,6 +106,7 @@ steps:
       - pnpm install --frozen-lockfile
       # ESLint is its own step now (Vite's build does not run it): every
       # warning fails (F2-08)
+      - pnpm typecheck
       - pnpm lint
       - pnpm test
       - pnpm build

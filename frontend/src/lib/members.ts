@@ -7,7 +7,9 @@
 // The shape the pages draw from: `preferred_color` is the colour to draw
 // (the group's, else the global one: F5-13), and a user who no longer exists
 // shows as "unknown".
-export const toMember = (person) => ({
+import type { Person } from './types';
+
+export const toMember = <P extends Person>(person: P | null | undefined) => ({
   ...person,
   nickname: person?.nickname || 'unknown',
   preferred_color: person?.color || person?.preferred_color || null,

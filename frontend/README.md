@@ -33,6 +33,7 @@ REACT_APP_ENABLE_REGISTRATION=true
 | Comando | Cosa fa |
 |---|---|
 | `pnpm start` | Server di sviluppo con ricaricamento automatico |
+| `pnpm typecheck` | `tsc --noEmit`: controlla i file `.ts`/`.tsx` (strict); i `.js`/`.jsx` non ancora convertiti sono accettati ma non controllati |
 | `pnpm lint` | ESLint con `--max-warnings 0` (la build di Vite non lo esegue): in Woodpecker gira prima dei test |
 | `pnpm test` | Test Vitest una volta sola; `pnpm test:watch` li rilancia a ogni modifica |
 | `pnpm build` | Build di produzione in `build/` (la cartella che leggono gli script di deploy e di Capacitor). |

@@ -1,4 +1,5 @@
 import { gamesFromAvailableResponse, groupEditions, representativeEdition, ownersLabel } from './availableGames';
+import type { AvailableGame, Owner } from './types';
 
 describe('gamesFromAvailableResponse', () => {
   it('returns the games of a {group_size, games} response', () => {
@@ -21,8 +22,8 @@ describe('gamesFromAvailableResponse', () => {
 });
 
 describe('groupEditions (F5-15)', () => {
-  const owner = (id, nickname, is_me = false) => ({ user_id: id, nickname, is_me });
-  const game = (id, group, owners, extra = {}) => ({ id, canonical_name: id, edition_group: group, owners, ...extra });
+  const owner = (id: string, nickname: string, is_me = false) => ({ user_id: id, nickname, is_me });
+  const game = (id: string, group: string | undefined, owners: Owner[], extra: Partial<AvailableGame> = {}) => ({ id, canonical_name: id, edition_group: group, owners, ...extra });
 
   it('puts the editions of a game in one entry, each owner once', () => {
     const entries = groupEditions([
@@ -53,7 +54,7 @@ describe('groupEditions (F5-15)', () => {
 
     expect(representativeEdition(entry, () => false).id).toBe('small');
     expect(representativeEdition(entry, (g) => g.id === 'other').id).toBe('other');
-    expect(representativeEdition({ editions: [{ id: 'x', incompatible: true }] }, () => false).id).toBe('x');
+    expect(representativeEdition({ key: 'x', owners: [], editions: [{ id: 'x', incompatible: true }] }, () => false).id).toBe('x');
   });
 
   it('says who owns it, the user first', () => {

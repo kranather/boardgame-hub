@@ -1,11 +1,12 @@
+import type { InternalAxiosRequestConfig } from 'axios';
 import { clearStoredToken, createApiClient, errorMessage, storeToken } from './api';
 
 // An adapter that answers every request with `status` and records the config.
-const fakeAdapter = (status, seen) => async (config) => {
+const fakeAdapter = (status: number, seen: InternalAxiosRequestConfig[]) => async (config: InternalAxiosRequestConfig) => {
   seen.push(config);
   const response = { status, statusText: String(status), data: { ok: true }, headers: {}, config };
   if (status >= 400) {
-    const error = new Error(`HTTP ${status}`);
+    const error = new Error(`HTTP ${status}`) as Error & { config?: unknown; response?: unknown };
     error.config = config;
     error.response = response;
     throw error;
@@ -17,7 +18,7 @@ describe('createApiClient', () => {
   afterEach(() => clearStoredToken());
 
   it('sends the CSRF header and the stored token, read at every request', async () => {
-    const seen = [];
+    const seen: InternalAxiosRequestConfig[] = [];
     const client = createApiClient({ adapter: fakeAdapter(200, seen) });
 
     await client.get('/a');
@@ -48,7 +49,7 @@ describe('createApiClient', () => {
 });
 
 describe('errorMessage', () => {
-  const failed = (detail) => ({ response: { data: { detail } } });
+  const failed = (detail: unknown) => ({ response: { data: { detail } } });
 
   it('shows the message of the backend', () => {
     expect(errorMessage(failed('Group not found'), 'x')).toBe('Group not found');
