@@ -1,10 +1,12 @@
 // The details of a game, open from the library grid (F5-05).
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 import { Dice6, Clock, Loader2, ExternalLink } from 'lucide-react';
 import { PlayerCountBar } from '../PlayerCountBar';
+import { queryKeys } from '../../lib/queryClient';
 
 const weightColor = (w) => {
   if (w <= 2) return { bg: 'bg-green-500/15', text: 'text-green-400', label: 'text-green-400/70' };
@@ -26,29 +28,30 @@ const ratingColor = (r) => {
 };
 
 export const GameDetailDialog = ({ gameId, open, onClose, api }) => {
-  const [game, setGame] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // A game that cannot be loaded shows as "not found"
+  const { data: game = null, isLoading: loading } = useQuery({
+    queryKey: queryKeys.game(gameId),
+    queryFn: async () => (await api().get(`/boardgames/${gameId}`)).data,
+    enabled: !!gameId,
+  });
   const [descExpanded, setDescExpanded] = useState(false);
-
   useEffect(() => {
-    if (!gameId) return;
-    setLoading(true);
     setDescExpanded(false);
-    api().get(`/boardgames/${gameId}`)
-      .then((res) => setGame(res.data))
-      .catch(() => setGame(null))
-      .finally(() => setLoading(false));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId]);
+
+  // the latest onClose, for the listener below, which is set once per opening
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   // Intercept Android back gesture / browser back button to close the dialog
   useEffect(() => {
     if (!open) return;
     window.history.pushState({ gameDialog: true }, '');
-    const handlePopState = () => onClose();
+    const handlePopState = () => onCloseRef.current();
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   return (

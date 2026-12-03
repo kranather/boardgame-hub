@@ -1,9 +1,10 @@
 // The library page, in the real page with a fake API (F5-05). F5-05 splits this
 // page: these tests check what the user sees and the requests that leave it,
 // and must keep passing.
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
+import { renderWithClient } from '../test-utils';
 import { LibraryPage } from './LibraryPage';
 
 const mockNavigate = jest.fn();
@@ -53,7 +54,7 @@ const libraryCalls = () => mockApi.get.mock.calls.map((c) => c[0]).filter((u) =>
 
 test('shows the games, the count of games without expansions, and the hidden ones', async () => {
   mockLibrary = [CATAN, AZUL, SEAFARERS, { ...game('g3', 'Hidden one'), is_visible: false }];
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
 
   expect(await screen.findByText('Catan')).toBeInTheDocument();
   expect(screen.getByText('3 games in your collection')).toBeInTheDocument();
@@ -66,7 +67,7 @@ test('shows the games, the count of games without expansions, and the hidden one
 
 test('an empty library invites to import from BGG, and that opens the search', async () => {
   mockLibrary = [];
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
 
   expect(await screen.findByText('No Games Yet')).toBeInTheDocument();
   await click(screen.getByRole('button', { name: /import from bgg/i }));
@@ -74,7 +75,7 @@ test('an empty library invites to import from BGG, and that opens the search', a
 });
 
 test('typing in the search asks the library for it', async () => {
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   await userEvent.type(screen.getByTestId('library-search-input'), 'az');
 
@@ -82,7 +83,7 @@ test('typing in the search asks the library for it', async () => {
 });
 
 test('the players filter asks the library for games with at least that many players', async () => {
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   await click(screen.getByRole('combobox'));
   await click(await screen.findByRole('option', { name: '3+ players' }));
@@ -91,7 +92,7 @@ test('the players filter asks the library for games with at least that many play
 });
 
 test('a game is removed from the library', async () => {
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   const card = screen.getByText('Catan').closest('.group');
   await click(card.querySelector('button.top-2.right-2'));
@@ -101,7 +102,7 @@ test('a game is removed from the library', async () => {
 });
 
 test('a game can be hidden from sessions and offered again', async () => {
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   await click(screen.getByTestId('library-visibility-g1'));
 
@@ -119,7 +120,7 @@ test('a game can be hidden from sessions and offered again', async () => {
 });
 
 test('opening a game shows its details', async () => {
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await click(await screen.findByText('Catan'));
 
   const dialog = await screen.findByRole('dialog');
@@ -132,7 +133,7 @@ test('opening a game shows its details', async () => {
 });
 
 test('a single game is searched on BGG and imported', async () => {
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   await click(screen.getByTestId('import-bgg-btn'));
   await userEvent.type(await screen.findByTestId('bgg-search-input'), 'carc');
@@ -148,7 +149,7 @@ test('a single game is searched on BGG and imported', async () => {
 });
 
 test('the collection import starts, or asks for the BGG username first', async () => {
-  const { unmount } = render(<LibraryPage />);
+  const { unmount } = renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   mockApi.post.mockResolvedValue({ data: { status: 'running', processed: 0, total: 0 } });
   await click(screen.getByTestId('import-collection-btn'));
@@ -159,7 +160,7 @@ test('the collection import starts, or asks for the BGG username first', async (
 
   mockUser = { id: 'u-me', nickname: 'ann' };
   mockApi.post.mockClear();
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   await click(screen.getByTestId('import-collection-btn'));
   expect(toast.error).toHaveBeenCalledWith('Please set your BGG username in Settings first');
@@ -169,7 +170,7 @@ test('the collection import starts, or asks for the BGG username first', async (
 
 test('an import in progress when the page opens is shown with its progress', async () => {
   mockImportStatus = { status: 'running', processed: 3, total: 10, imported: 0, skipped: 0, errors: 0 };
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
 
   expect(await screen.findByText('Import in progress...')).toBeInTheDocument();
   expect(screen.getByText('Processing 3 / 10 games…')).toBeInTheDocument();
@@ -178,7 +179,7 @@ test('an import in progress when the page opens is shown with its progress', asy
 test('a finished import is acknowledged and its summary shown', async () => {
   mockImportStatus = { status: 'done', processed: 5, total: 5, imported: 4, skipped: 1, errors: 0, games: ['Wingspan'] };
   mockApi.post.mockResolvedValue({ data: { ...mockImportStatus } });
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
   await click(await screen.findByTestId('import-done-btn'));
 
   await waitFor(() => expect(mockApi.post).toHaveBeenCalledWith('/bgg/import-collection/acknowledge'));
@@ -192,7 +193,7 @@ test('a library that fails to load says so', async () => {
   mockApi.get.mockImplementation((url) =>
     url.startsWith('/library') ? Promise.reject(new Error('boom')) : Promise.resolve({ data: { status: 'idle' } })
   );
-  render(<LibraryPage />);
+  renderWithClient(<LibraryPage />);
 
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to load library'));
 });

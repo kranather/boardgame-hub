@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -9,11 +10,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { toast } from 'sonner';
 import { Users, Plus, ArrowRight, UserPlus, Star } from 'lucide-react';
 import { errorMessage } from '../lib/api';
+import { queryKeys } from '../lib/queryClient';
 
 export const PlayGroupsPage = () => {
   const { api, user, updateUser } = useAuth();
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -21,21 +21,15 @@ export const PlayGroupsPage = () => {
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
 
-  const fetchGroups = async () => {
-    try {
-      const response = await api().get('/playgroups');
-      setGroups(response.data);
-    } catch (error) {
-      toast.error('Failed to load groups');
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const queryClient = useQueryClient();
+  const { data: groups = [], isLoading: loading, error: loadError } = useQuery({
+    queryKey: queryKeys.groups,
+    queryFn: async () => (await api().get('/playgroups')).data,
+  });
   useEffect(() => {
-    fetchGroups();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
+    if (loadError) toast.error('Failed to load groups');
+  }, [loadError]);
+  const fetchGroups = () => queryClient.invalidateQueries({ queryKey: queryKeys.groups });
 
   const handleCreateGroup = async (e) => {
     e.preventDefault();

@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import axios from 'axios';
 import { AuthProvider, useAuth } from './AuthContext';
+import { queryClient } from '../lib/queryClient';
 
 jest.mock('axios', () => ({ create: jest.fn(), get: jest.fn(), post: jest.fn() }));
 jest.mock('../helpers/googleAuth', () => ({ signOutGoogleNative: jest.fn() }));
@@ -335,6 +336,28 @@ describe('AuthContext session renewal (F5-10)', () => {
 
     expect(auth.user).toEqual({ id: 'u1', nickname: 'ann' });
     expect(localStorage.getItem('token')).toBe('old');
+  });
+
+  it('sign out empties the cache of server data, so the next user does not see it (F5-02)', async () => {
+    localStorage.setItem('token', 'old');
+    await mount();
+    queryClient.setQueryData(['groups'], [{ id: 'g1' }]);
+
+    await act(async () => {
+      await auth.logout();
+    });
+
+    expect(queryClient.getQueryData(['groups'])).toBeUndefined();
+  });
+
+  it('a 401 while signed in also empties the cache', async () => {
+    localStorage.setItem('token', 'abc');
+    await mount();
+    queryClient.setQueryData(['groups'], [{ id: 'g1' }]);
+
+    await act(async () => mockClient.onUnauthorized());
+
+    expect(queryClient.getQueryData(['groups'])).toBeUndefined();
   });
 
   it('sign out of all devices calls the backend, then signs out here', async () => {

@@ -1,12 +1,16 @@
 // State and logic of the session creation wizard (F5-03): the page and the
 // step components only render it.
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'sonner';
 import { format, startOfDay } from 'date-fns';
 import { gamesFromAvailableResponse } from '../../lib/availableGames';
 import { toMember } from '../../lib/members';
 import { errorMessage } from '../../lib/api';
+import { queryKeys } from '../../lib/queryClient';
+
+const NO_GROUPS = [];
 
 export const STEP_LABELS = ['Group', 'Participants', 'Date', 'Games', 'Review'];
 
@@ -16,15 +20,11 @@ export const useCreateSessionForm = ({ preselectedGroup, onCreated }) => {
   const [step, _setStep] = useState(1);
   const [maxReachedStep, setMaxReachedStep] = useState(1);
 
-  const setStep = (s) => {
+  const setStep = useCallback((s) => {
     _setStep(s);
     setMaxReachedStep((prev) => Math.max(prev, s));
-  };
-  const [loading, setLoading] = useState(true);
+  }, []);
   const [creating, setCreating] = useState(false);
-  const [groups, setGroups] = useState([]);
-  const [availableGames, setAvailableGames] = useState([]);
-  const [groupSize, setGroupSize] = useState(0);
 
   // Form state
   const [selectedGroup, setSelectedGroup] = useState(preselectedGroup || '');
@@ -48,69 +48,75 @@ export const useCreateSessionForm = ({ preselectedGroup, onCreated }) => {
   const [openExpansions, setOpenExpansions] = useState(new Set());
   const [selectedExpansionsByGame, setSelectedExpansionsByGame] = useState({});
   const [showGameSourcePicker, setShowGameSourcePicker] = useState(false);
-  const [groupMemberDetails, setGroupMemberDetails] = useState([]);
   const [selectedParticipants, setSelectedParticipants] = useState([]);
 
+  // The groups of the user, asked again every time the wizard opens
+  const { data: loadedGroups, isLoading: loadingGroups, error: groupsError } = useQuery({
+    queryKey: queryKeys.groups,
+    queryFn: async () => (await api().get('/playgroups')).data,
+    staleTime: 0,
+  });
+  const groups = loadedGroups ?? NO_GROUPS;
   useEffect(() => {
-    const fetchGroups = async () => {
-      try {
-        const response = await api().get('/playgroups');
-        const fetchedGroups = response.data;
-        setGroups(fetchedGroups);
-        // Pre-select the group and skip to step 2 when the choice is obvious
-        if (preselectedGroup) {
-          setSelectedGroup(preselectedGroup);
-          setStep(2);
-        } else if (fetchedGroups.length === 1) {
-          setSelectedGroup(fetchedGroups[0].id);
-          setStep(2);
-        } else if (user?.preferred_group_id) {
-          const preferred = fetchedGroups.find(g => g.id === user.preferred_group_id);
-          if (preferred) {
-            setSelectedGroup(preferred.id);
-            setStep(2);
-          }
-        }
-      } catch (error) {
-        toast.error('Failed to load groups');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchGroups();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
+    if (groupsError) toast.error('Failed to load groups');
+  }, [groupsError]);
 
+  // Pre-select the group and skip to step 2 when the choice is obvious. Done
+  // once, when the groups first arrive: a later reload must not undo the user.
+  const [groupChosen, setGroupChosen] = useState(false);
+  const preselectionDone = useRef(false);
+  const preferredGroupId = user?.preferred_group_id;
   useEffect(() => {
-    if (selectedGroup) {
-      fetchAvailableGames();
+    if (!loadedGroups || preselectionDone.current) return;
+    preselectionDone.current = true;
+    if (preselectedGroup) {
+      setSelectedGroup(preselectedGroup);
+      setStep(2);
+    } else if (loadedGroups.length === 1) {
+      setSelectedGroup(loadedGroups[0].id);
+      setStep(2);
+    } else if (preferredGroupId) {
+      const preferred = loadedGroups.find(g => g.id === preferredGroupId);
+      if (preferred) {
+        setSelectedGroup(preferred.id);
+        setStep(2);
+      }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    setGroupChosen(true);
+  }, [loadedGroups, preselectedGroup, preferredGroupId, setStep]);
+  const loading = loadingGroups || (!!loadedGroups && !groupChosen);
+
+  // The games the group can play, for the source chosen (its own library or
+  // everyone's). Asked again every time: the owners may have hidden some.
+  const { data: availableResponse, error: gamesError } = useQuery({
+    queryKey: queryKeys.availableGames(selectedGroup, gameSource),
+    queryFn: async () =>
+      (await api().get(`/gamesessions/available-games/${selectedGroup}?source=${gameSource}`)).data,
+    enabled: !!selectedGroup,
+    staleTime: 0,
+  });
+  const availableGames = useMemo(() => gamesFromAvailableResponse(availableResponse), [availableResponse]);
+  const groupSize = availableResponse?.group_size ?? 0;
+  useEffect(() => {
+    if (gamesError) console.error('Failed to load games:', gamesError);
+  }, [gamesError]);
+  // another list of games: the search, filters and sorting start over
+  useEffect(() => {
+    setGameSearch('');
+    setPlayerFilters([]);
+    setSortBy(null);
   }, [selectedGroup, gameSource]);
 
+  // The members of the group already carry nickname, avatar and colour (F5-06)
+  const currentGroup = groups.find(g => g.id === selectedGroup);
+  const groupMemberDetails = useMemo(
+    () => (currentGroup ? currentGroup.members.map(toMember) : []),
+    [currentGroup]
+  );
+  // everyone is invited until the user leaves someone out
   useEffect(() => {
-    if (!selectedGroup || groups.length === 0) return;
-    const currentGroup = groups.find(g => g.id === selectedGroup);
-    if (!currentGroup) return;
-    // The members of the group already carry nickname, avatar and colour (F5-06)
-    const details = currentGroup.members.map(toMember);
-    setGroupMemberDetails(details);
-    setSelectedParticipants(details.map(d => d.user_id));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedGroup, groups]);
-
-  const fetchAvailableGames = async () => {
-    try {
-      const response = await api().get(`/gamesessions/available-games/${selectedGroup}?source=${gameSource}`);
-      setAvailableGames(gamesFromAvailableResponse(response.data));
-      setGroupSize(response.data?.group_size ?? 0);
-      setGameSearch('');
-      setPlayerFilters([]);
-      setSortBy(null);
-    } catch (error) {
-      console.error('Failed to load games:', error);
-    }
-  };
+    if (currentGroup) setSelectedParticipants(currentGroup.members.map(m => m.user_id));
+  }, [currentGroup]);
 
   const handleGameToggle = (game) => {
     const gameId = game.id;
@@ -209,8 +215,7 @@ export const useCreateSessionForm = ({ preselectedGroup, onCreated }) => {
         setDeadline(null);
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestSessionDateKey]);
+  }, [deadline, latestSessionDateKey]);
 
   const canProceedStep1 = selectedGroup;
   const canProceedStep2 = selectedParticipants.length > 0;

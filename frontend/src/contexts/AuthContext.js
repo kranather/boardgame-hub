@@ -10,6 +10,7 @@ import {
   getStoredToken,
   storeToken,
 } from '../lib/api';
+import { queryClient } from '../lib/queryClient';
 
 export { CSRF_HEADER_VALUE };
 
@@ -45,6 +46,7 @@ export const AuthProvider = ({ children }) => {
         if (!userRef.current) return;
         userRef.current = null;
         clearStoredToken();
+        queryClient.clear(); // nobody else must see the data of this session
         setToken(null);
         setUser(null);
         toast.info('Your session has ended. Please sign in again.');
@@ -147,6 +149,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     clearStoredToken();
+    queryClient.clear(); // the next user must not see this one's data
     setToken(null);
     setUser(null);
     // Fire-and-forget: the backend clears the HttpOnly cookie. Failures here
