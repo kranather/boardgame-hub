@@ -76,6 +76,43 @@ L'app usa il Google Sign-In nativo (Capacitor) e invia a `POST /api/auth/google/
 
 `AuthContext` tiene il token in `localStorage` e l'utente corrente. Al caricamento chiama sempre `GET /auth/me`, così riconosce anche il login Google web (solo cookie); se fallisce cancella il token locale. Ogni pagina usa `api()`, un'istanza axios con il Bearer e `withCredentials: true`.
 
+## Schermate di accesso e durata della sessione (analisi F5-10, 2026-12-03)
+
+Fotografia del comportamento **di oggi**, ricavata dal codice; le modifiche sono da decidere (piano, F5-10).
+
+### Le schermate del login Google
+
+| Passo | Web (`/auth` → "Continue with Google") | Android (app nativa) |
+|---|---|---|
+| 1 | Pagina `/auth` dell'app | Pagina `/auth` dell'app |
+| 2 | Google: **scelta dell'account** (se nel browser ce n'è più d'uno, o nessuno) | Google: **scelta dell'account** (foglio nativo; ricompare sempre dopo un logout, perché l'app chiama `signOut` del plugin) |
+| 3 | Google: **schermata di consenso, a ogni accesso**: il backend chiede `prompt=consent` in `/auth/google/login` | Google: **schermata di consenso, a ogni accesso**: `forceCodeForRefreshToken: true` in `capacitor.config.js` obbliga Google a richiederlo |
+| 4 | Pagina `/auth/google` dell'app ("Signing in with Google...", meno di un secondo) poi `/dashboard` | `/dashboard` |
+
+La schermata **di troppo** è quasi certamente la **3**: il consenso serve solo la prima volta (o quando cambiano i permessi), ma oggi lo si chiede **sempre**, sia sul web sia sull'app. Il motivo è tecnico: Google consegna il *refresh token* del calendario solo quando mostra il consenso, e l'app lo voleva a ogni accesso. Però il backend tiene già il refresh token salvato quando Google non ne manda uno nuovo (`_persist_google_tokens`), quindi chiederlo ogni volta non serve.
+
+Il consenso comprende sempre anche il **calendario** (`calendar.app.created`), anche per chi non lo userà mai: è nella lista degli scope del login (`GOOGLE_SCOPES` e `NATIVE_SCOPES`).
+
+### La sessione
+
+| | Web, login Google | Web, login con password | Android (Google o password) |
+|---|---|---|---|
+| Dove sta il token | cookie HttpOnly `auth_token` (dominio `COOKIE_DOMAIN`), mai leggibile da JavaScript | `localStorage` del browser, mandato come `Authorization: Bearer` | `localStorage` della WebView dell'app (resta tra un'apertura e l'altra) |
+| Quanto dura | **24 ore** dal login | **24 ore** | **24 ore** |
+| Rinnovo | nessuno | nessuno | nessuno |
+| Ogni quanto si rifà il login | ogni giorno | ogni giorno | **ogni giorno**, anche se l'app si usa di continuo |
+
+- La durata è la costante `JWT_EXPIRATION_HOURS = 24` in `app/config.py` (**non** configurabile: `TOKEN_EXPIRY_HOURS` riguarda il link di verifica dell'email, non la sessione). Il cookie ha la stessa durata (`max_age`).
+- Alla scadenza, durante l'uso, le chiamate rispondono 401 ma l'app **non** riporta al login: le pagine mostrano errori finché non si ricarica (allora `/auth/me` fallisce e si torna a `/auth`). Lo sistema F5-01 (client API unico con logout sul 401).
+- Il logout cancella cookie e `localStorage`, ma il JWT resta valido fino alla scadenza (nessuna revoca: vedi i limiti noti).
+
+### Proposte (da decidere)
+
+1. **Consenso solo la prima volta.** Web: togliere `prompt=consent` dal login (resta `prompt=select_account`, così la scelta dell'account rimane). Android: `forceCodeForRefreshToken: false`. Il refresh token già salvato resta valido. Rischio: chi non ha un refresh token salvato (revocato, o chiave cambiata) non ne riceve uno nuovo al login; il calendario si riattiva da Impostazioni → riconnetti Google, che usa `/reauthorize` e chiede il consenso.
+2. **Il calendario solo a chi lo attiva.** Il login chiede solo identità (email, profilo); il permesso del calendario si chiede quando l'utente attiva Google Calendar nelle impostazioni (il flusso `/reauthorize` esiste già). Consenso più corto e più comprensibile. Su Android va verificato come si comporta `/reauthorize` dentro l'app prima di farlo lì.
+3. **Sessione più lunga, con rinnovo.** Durata configurabile (per esempio 30 giorni) e rinnovo silenzioso a ogni apertura dell'app: chi la usa non deve mai rifare il login, chi non la apre per 30 giorni sì. Il prezzo: un token rubato resta valido più a lungo; per questo andrebbe con una **revoca** (un contatore per utente nel token: "esci da tutti i dispositivi" e cambio password invalidano i token vecchi).
+4. **Pagina intermedia `/auth/google`:** si può lasciare. Dura meno di un secondo e serve a leggere il profilo dopo il cookie.
+
 ## CSRF
 
 Il cookie `auth_token` (`SameSite=None`, dominio condiviso) il browser lo allega a qualsiasi richiesta all'API, anche se parte da un altro sito. Per questo (F4-04), in `get_current_user`, una richiesta **che modifica dati** (`POST`, `PUT`, `PATCH`, `DELETE`) e autenticata **solo dal cookie** deve avere l'header `X-Requested-With: BoardGameHub`, altrimenti risponde `403 "Missing CSRF header"`. Una pagina di un altro sito non può aggiungere un header personalizzato senza una richiesta preliminare CORS, e l'API la accetta solo dalle origini di `CORS_ORIGINS`.
