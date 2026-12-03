@@ -3,7 +3,7 @@ import type { AvailableGame, Owner } from './types';
 
 describe('gamesFromAvailableResponse', () => {
   it('returns the games of a {group_size, games} response', () => {
-    const games = [{ id: 'g1' }, { id: 'g2' }];
+    const games = [{ id: 'g1', canonical_name: 'G1' }, { id: 'g2', canonical_name: 'G2' }];
     expect(gamesFromAvailableResponse({ group_size: 3, games })).toBe(games);
   });
 
@@ -39,7 +39,7 @@ describe('groupEditions (F5-15)', () => {
   });
 
   it('a game without edition group is a group of its own', () => {
-    const entries = groupEditions([{ id: 'a' }, { id: 'b' }]);
+    const entries = groupEditions([{ id: 'a', canonical_name: 'A' }, { id: 'b', canonical_name: 'B' }]);
 
     expect(entries).toHaveLength(2);
     expect(entries[0].owners).toEqual([]);
@@ -54,7 +54,7 @@ describe('groupEditions (F5-15)', () => {
 
     expect(representativeEdition(entry, () => false).id).toBe('small');
     expect(representativeEdition(entry, (g) => g.id === 'other').id).toBe('other');
-    expect(representativeEdition({ key: 'x', owners: [], editions: [{ id: 'x', incompatible: true }] }, () => false).id).toBe('x');
+    expect(representativeEdition({ key: 'x', owners: [], editions: [{ id: 'x', canonical_name: 'X', incompatible: true }] }, () => false).id).toBe('x');
   });
 
   it('says who owns it, the user first', () => {

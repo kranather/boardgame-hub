@@ -9,7 +9,7 @@
 // shows as "unknown".
 import type { Person } from './types';
 
-export const toMember = <P extends Person>(person: P | null | undefined) => ({
+export const toMember = <P extends Person>(person: P): Omit<P, 'nickname' | 'preferred_color'> & { nickname: string; preferred_color: string | null } => ({
   ...person,
   nickname: person?.nickname || 'unknown',
   preferred_color: person?.color || person?.preferred_color || null,

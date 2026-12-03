@@ -35,4 +35,11 @@ export default [
     files: ["**/*.test.{js,jsx,ts,tsx}", "src/setupTests.js"],
     languageOptions: { globals: { ...globals.vitest } },
   },
+  {
+    // the same unused-variable options as for JavaScript
+    files: ["**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["warn", { args: "none", ignoreRestSiblings: true, caughtErrors: "none" }],
+    },
+  },
 ];
