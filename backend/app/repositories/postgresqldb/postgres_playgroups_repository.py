@@ -1,11 +1,14 @@
 import uuid
 from typing import List
 
-from sqlalchemy import or_, select
-from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy import exists, or_, select
 
 from app.repositories.postgresqldb.base import PostgresRepository
-from app.orm_models.playgroup import PlayGroupTable
+from app.orm_models.playgroup import (
+    PlayGroupInvitationTable,
+    PlayGroupMemberTable,
+    PlayGroupTable,
+)
 from app.repositories.abstractions.playgroups_repository import PlaygroupRepository
 from app.repositories.models.playgroup_repo import (
     NewPlayGroupDb,
@@ -22,17 +25,39 @@ def _orm_to_pydantic(row: PlayGroupTable) -> PlayGroupDb:
     return PlayGroupDb.model_validate(row, from_attributes=True)
 
 
+def _member_row(member: PlayGroupMemberDb) -> PlayGroupMemberTable:
+    return PlayGroupMemberTable(
+        user_id=member.user_id,
+        role=member.role.value,
+        joined_at=member.joined_at,
+        preferred_color=member.preferred_color,
+    )
+
+
+def _invitation_row(invitation: PlayGroupInvitationDb) -> PlayGroupInvitationTable:
+    return PlayGroupInvitationTable(
+        id=invitation.id,
+        code=invitation.code,
+        created_by=invitation.created_by,
+        created_at=invitation.created_at,
+        used=invitation.used,
+        used_by=invitation.used_by,
+    )
+
+
 async def _get_or_404(
     session, playgroup_id: uuid.UUID, for_update: bool = False
 ) -> PlayGroupTable:
     """Fetch a playgroup row by id, raising ValueError if not found.
 
-    With `for_update=True` the row is locked (SELECT ... FOR UPDATE) until the
-    surrounding transaction ends, so two requests changing the JSONB columns
-    (members, invitations) of the same group run one after the other and no
-    change is lost (F4-02). ``populate_existing`` reloads the row even if the
-    request's session already holds it: the change is applied to the content
-    just locked, not to the copy read earlier (see postgres_gamesessions)."""
+    With `for_update=True` the group row is locked (SELECT ... FOR UPDATE)
+    until the surrounding transaction ends, so two requests changing the
+    members or the invitations of the same group run one after the other: the
+    rules that look at the whole group (the last admin, a code used once) hold
+    even when they arrive together (F4-02). ``populate_existing`` reloads the
+    row and its members and invitations even if the request's session already
+    holds them: the change is applied to the content just locked, not to the
+    copy read earlier (see postgres_gamesessions)."""
     row = await session.get(
         PlayGroupTable,
         playgroup_id,
@@ -42,6 +67,16 @@ async def _get_or_404(
     if not row:
         raise ValueError(f"PlayGroup {playgroup_id} not found.")
     return row
+
+
+def _drop_invitations_of(row: PlayGroupTable, user_id: uuid.UUID) -> None:
+    """Forget a deleted user: the invitations they created go, the ones they
+    used stay, used by nobody."""
+    for invitation in list(row.invitations):
+        if invitation.created_by == user_id:
+            row.invitations.remove(invitation)
+        elif invitation.used_by == user_id:
+            invitation.used_by = None
 
 
 class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
@@ -56,14 +91,15 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         return _orm_to_pydantic(row) if row else None
 
     async def get_by_invite_code(self, invite_code: str) -> PlayGroupDb | None:
-        # JSONB containment: find a group that has an invitation with this code
-        # that has not been used yet
+        # a group that has an invitation with this code not used yet
         async with self._db() as session:
             result = await session.execute(
                 select(PlayGroupTable)
                 .where(
-                    PlayGroupTable.invitations.contains(
-                        [{"code": invite_code, "used": False}]
+                    exists().where(
+                        PlayGroupInvitationTable.playgroup_id == PlayGroupTable.id,
+                        PlayGroupInvitationTable.code == invite_code,
+                        PlayGroupInvitationTable.used.is_(False),
                     )
                 )
                 # two groups with the same code (8 random characters: rare, but
@@ -75,12 +111,14 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         return _orm_to_pydantic(row) if row else None
 
     async def get_user_playgroups(self, user_id: uuid.UUID, limit: int) -> List[PlayGroupDb]:
-        user_id_str = str(user_id)
         async with self._db() as session:
             result = await session.execute(
                 select(PlayGroupTable)
                 .where(
-                    PlayGroupTable.members.contains([{"user_id": user_id_str}])
+                    exists().where(
+                        PlayGroupMemberTable.playgroup_id == PlayGroupTable.id,
+                        PlayGroupMemberTable.user_id == user_id,
+                    )
                 )
                 .limit(limit)
             )
@@ -91,8 +129,18 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         async with self._db() as session:
             result = await session.execute(
                 select(PlayGroupTable.id)
-                .where(PlayGroupTable.members.contains([{"user_id": str(user_a)}]))
-                .where(PlayGroupTable.members.contains([{"user_id": str(user_b)}]))
+                .where(
+                    exists().where(
+                        PlayGroupMemberTable.playgroup_id == PlayGroupTable.id,
+                        PlayGroupMemberTable.user_id == user_a,
+                    )
+                )
+                .where(
+                    exists().where(
+                        PlayGroupMemberTable.playgroup_id == PlayGroupTable.id,
+                        PlayGroupMemberTable.user_id == user_b,
+                    )
+                )
                 .limit(1)
             )
             return result.first() is not None
@@ -108,8 +156,8 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
                 name=group.name,
                 created_by=group.created_by,
                 created_at=group.created_at,
-                members=[m.model_dump(mode="json") for m in group.members],
-                invitations=[i.model_dump(mode="json") for i in group.invitations],
+                members=[_member_row(m) for m in group.members],
+                invitations=[_invitation_row(i) for i in group.invitations],
             )
             session.add(row)
 
@@ -119,7 +167,7 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
             row.name = update_data.name
 
     # ------------------------------------------------------------------
-    # Nested JSONB mutations
+    # Members and invitations
     # ------------------------------------------------------------------
 
     async def add_invitation(
@@ -127,8 +175,7 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
     ) -> None:
         async with self._db() as session:
             row = await _get_or_404(session, group_id, for_update=True)
-            row.invitations.append(invitation.model_dump(mode="json"))
-            flag_modified(row, "invitations")
+            row.invitations.append(_invitation_row(invitation))
 
     async def add_playgroups_member(
         self,
@@ -141,70 +188,48 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
             row = await _get_or_404(session, group_id, for_update=True)
 
             # Mark the invitation as used
-            invitation_found = False
-            for invitation in row.invitations:
-                if invitation["code"] == invite_code and not invitation["used"]:
-                    invitation["used"] = True
-                    invitation["used_by"] = str(added_by_user_id)
-                    invitation_found = True
-                    break
-
-            if not invitation_found:
+            invitation = next(
+                (i for i in row.invitations if i.code == invite_code and not i.used), None
+            )
+            if invitation is None:
                 raise ValueError(f"Invite code '{invite_code}' not found or already used.")
+            invitation.used = True
+            invitation.used_by = added_by_user_id
 
             # Add the new member
-            row.members.append(member.model_dump(mode="json"))
-
-            flag_modified(row, "invitations")
-            flag_modified(row, "members")
+            row.members.append(_member_row(member))
 
     async def add_member_direct(self, group_id: uuid.UUID, member: PlayGroupMemberDb) -> None:
         async with self._db() as session:
             row = await _get_or_404(session, group_id, for_update=True)
-            row.members.append(member.model_dump(mode="json"))
-            flag_modified(row, "members")
+            row.members.append(_member_row(member))
 
     async def remove_playgroups_member(
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
         async with self._db() as session:
             row = await _get_or_404(session, group_id, for_update=True)
-            user_id_str = str(user_id)
-            row.members = [m for m in row.members if m["user_id"] != user_id_str]
-            flag_modified(row, "members")
+            for member in [m for m in row.members if m.user_id == user_id]:
+                row.members.remove(member)
 
     async def promote_admin_playgroups_member(
         self, group_id: uuid.UUID, user_id: uuid.UUID
     ) -> None:
         async with self._db() as session:
             row = await _get_or_404(session, group_id, for_update=True)
-            user_id_str = str(user_id)
-
-            promoted = False
-            for member in row.members:
-                if member["user_id"] == user_id_str:
-                    member["role"] = PlayGroupMemberRole.ROLE_ADMIN.value
-                    promoted = True
-                    break
-
-            if not promoted:
+            member = next((m for m in row.members if m.user_id == user_id), None)
+            if member is None:
                 raise ValueError(f"User {user_id} is not a member of group {group_id}.")
-
-            flag_modified(row, "members")
+            member.role = PlayGroupMemberRole.ROLE_ADMIN.value
 
     async def update_member_color(
         self, group_id: uuid.UUID, user_id: uuid.UUID, preferred_color: str
     ) -> None:
         async with self._db() as session:
             row = await _get_or_404(session, group_id, for_update=True)
-            user_id_str = str(user_id)
-
-            for member in row.members:
-                if member["user_id"] == user_id_str:
-                    member["preferred_color"] = preferred_color
-                    break
-
-            flag_modified(row, "members")
+            member = next((m for m in row.members if m.user_id == user_id), None)
+            if member is not None:
+                member.preferred_color = preferred_color
 
     async def delete(self, group_id: uuid.UUID) -> None:
         async with self._db() as session:
@@ -217,39 +242,37 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
     async def erase_user(self, group_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID | None:
         async with self._db() as session:
             row = await _get_or_404(session, group_id, for_update=True)
-            user_id_str = str(user_id)
 
-            row.members = [m for m in row.members if m["user_id"] != user_id_str]
-            row.invitations = [
-                {**i, "used_by": None} if i.get("used_by") == user_id_str else i
-                for i in row.invitations
-                if i.get("created_by") != user_id_str
-            ]
-            flag_modified(row, "members")
-            flag_modified(row, "invitations")
+            for member in [m for m in row.members if m.user_id == user_id]:
+                row.members.remove(member)
+            _drop_invitations_of(row, user_id)
 
             if not row.members:
                 return None
-            admins = [m for m in row.members if m["role"] == PlayGroupMemberRole.ROLE_ADMIN.value]
+            admins = [m for m in row.members if m.role == PlayGroupMemberRole.ROLE_ADMIN.value]
             if not admins:
-                # the longest-standing member takes over (joined_at is ISO text)
-                oldest = min(row.members, key=lambda m: m["joined_at"])
-                oldest["role"] = PlayGroupMemberRole.ROLE_ADMIN.value
+                # the longest-standing member takes over
+                oldest = min(row.members, key=lambda m: (m.joined_at, str(m.user_id)))
+                oldest.role = PlayGroupMemberRole.ROLE_ADMIN.value
                 admins = [oldest]
-            owner = uuid.UUID(admins[0]["user_id"])
+            owner = admins[0].user_id
             if row.created_by == user_id:
                 row.created_by = owner
             return owner
 
     async def scrub_user_traces(self, user_id: uuid.UUID) -> List[uuid.UUID]:
-        user_id_str = str(user_id)
         async with self._db() as session:
             result = await session.execute(
                 select(PlayGroupTable.id).where(
                     or_(
                         PlayGroupTable.created_by == user_id,
-                        PlayGroupTable.invitations.contains([{"created_by": user_id_str}]),
-                        PlayGroupTable.invitations.contains([{"used_by": user_id_str}]),
+                        exists().where(
+                            PlayGroupInvitationTable.playgroup_id == PlayGroupTable.id,
+                            or_(
+                                PlayGroupInvitationTable.created_by == user_id,
+                                PlayGroupInvitationTable.used_by == user_id,
+                            ),
+                        ),
                     )
                 )
             )
@@ -259,18 +282,13 @@ class PostgresPlaygroupRepository(PostgresRepository, PlaygroupRepository):
         for group_id in group_ids:
             async with self._db() as session:
                 row = await _get_or_404(session, group_id, for_update=True)
-                row.invitations = [
-                    {**i, "used_by": None} if i.get("used_by") == user_id_str else i
-                    for i in row.invitations
-                    if i.get("created_by") != user_id_str
-                ]
-                flag_modified(row, "invitations")
+                _drop_invitations_of(row, user_id)
                 if not row.members:
                     empty.append(group_id)
                 elif row.created_by == user_id:
                     admins = [
                         m for m in row.members
-                        if m["role"] == PlayGroupMemberRole.ROLE_ADMIN.value
+                        if m.role == PlayGroupMemberRole.ROLE_ADMIN.value
                     ]
-                    row.created_by = uuid.UUID((admins or row.members)[0]["user_id"])
+                    row.created_by = (admins or row.members)[0].user_id
         return empty

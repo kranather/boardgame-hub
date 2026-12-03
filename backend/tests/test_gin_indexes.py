@@ -1,4 +1,7 @@
-"""GIN indexes on the JSONB columns searched with @> (F4-15), and the migration."""
+"""GIN indexes on the JSONB columns searched with @> (F4-15), and the migration.
+
+The ones on the members and invitations of the groups went with those columns
+(F6-01a): what remains is on the participants of the sessions."""
 import os
 import subprocess
 import sys
@@ -12,8 +15,6 @@ from tests.conftest import BACKEND_DIR
 PREVIOUS_REVISION = "1c2d3e4f5a6b"
 
 INDEXES = {
-    "ix_playgroups_members_gin": "playgroups",
-    "ix_playgroups_invitations_gin": "playgroups",
     "ix_gamesessions_participants_gin": "gamesessions",
 }
 
@@ -42,10 +43,6 @@ async def test_the_planner_can_use_them_for_the_real_queries(client):
     """With a sequential scan forbidden, the containment searches of the
     repositories go through the index (they could not otherwise)."""
     queries = {
-        "ix_playgroups_members_gin":
-            "SELECT id FROM playgroups WHERE members @> '[{\"user_id\": \"x\"}]'::jsonb",
-        "ix_playgroups_invitations_gin":
-            "SELECT id FROM playgroups WHERE invitations @> '[{\"code\": \"x\", \"used\": false}]'::jsonb",
         "ix_gamesessions_participants_gin":
             "SELECT id FROM gamesessions WHERE participants @> '[{\"user_id\": \"x\"}]'::jsonb",
     }
@@ -92,9 +89,9 @@ async def test_downgrade_drops_the_indexes_and_upgrade_builds_them(one_revision_
 async def test_an_interrupted_build_left_invalid_is_rebuilt(one_revision_back):
     # what an interrupted CREATE INDEX CONCURRENTLY leaves: the index, marked invalid
     async with engine.begin() as conn:
-        await conn.execute(text("CREATE INDEX ix_playgroups_members_gin ON playgroups (name)"))
+        await conn.execute(text("CREATE INDEX ix_gamesessions_participants_gin ON gamesessions (created_by)"))
         await conn.execute(text(
-            "UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'ix_playgroups_members_gin'::regclass"
+            "UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'ix_gamesessions_participants_gin'::regclass"
         ))
     await engine.dispose()
 
@@ -103,5 +100,5 @@ async def test_an_interrupted_build_left_invalid_is_rebuilt(one_revision_back):
 
     assert result.returncode == 0, result.stderr
     found = await _index_info()
-    _table, valid, definition = found["ix_playgroups_members_gin"]
-    assert valid and "USING gin" in definition  # not the leftover btree on name
+    _table, valid, definition = found["ix_gamesessions_participants_gin"]
+    assert valid and "USING gin" in definition  # not the leftover btree on created_by
