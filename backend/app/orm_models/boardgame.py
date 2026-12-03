@@ -20,10 +20,14 @@ class BoardGameTable(Base):
             unique=True,
             postgresql_where=text("bgg_id IS NOT NULL"),
         ),
+        # the name deduplication looks games up by normalized name (F4-05)
+        Index("ix_boardgames_normalized_name", "normalized_name"),
     )
 
     id:                 Mapped[uuid.UUID]       = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     canonical_name:     Mapped[str]             = mapped_column(Text, nullable=False)
+    # normalize_game_name(canonical_name), written on create (F4-05)
+    normalized_name:    Mapped[str]             = mapped_column(Text, nullable=False)
     min_players:        Mapped[int | None]      = mapped_column(Integer, nullable=True)
     max_players:        Mapped[int | None]      = mapped_column(Integer, nullable=True)
     player_count:       Mapped[dict | None]      = mapped_column(JSONB, nullable=True, default=None)

@@ -14,7 +14,10 @@ from app.repositories.models.boardgame_repo import (
 
 
 def normalize_game_name(name: str) -> str:
-    """Normalize game name for deduplication matching."""
+    """Normalize game name for deduplication matching.
+
+    Stored in boardgames.normalized_name (F4-05): if you change it, add a
+    migration that recomputes the column, or old games stop matching."""
     # Convert to lowercase
     normalized = name.lower()
     # Remove accents
@@ -55,20 +58,17 @@ async def find_matching_game(
        - if several games still match, the name is ambiguous and nothing is
          merged (better a duplicate than merging two different games).
 
-    Name matching covers every game in the catalogue (previously only the
-    first 1000 rows were scanned, silently disabling dedup beyond that).
+    Name matching covers every game in the catalogue, through the indexed
+    column boardgames.normalized_name (F4-05). If this function changes, that
+    column must be recomputed with a migration.
     """
     if bgg_id:
         existing = await boardgames_repo.get_by_bgg_id(bgg_id=bgg_id)
         if existing:
             return existing
 
-    normalized_name = normalize_game_name(name)
-    candidates = [
-        entry
-        for entry in await boardgames_repo.list_name_entries()
-        if normalize_game_name(entry.canonical_name) == normalized_name
-    ]
+    # one indexed query on boardgames.normalized_name (F4-05)
+    candidates = await boardgames_repo.find_by_normalized_name(normalize_game_name(name))
     if bgg_id:
         candidates = [c for c in candidates if c.bgg_id is None]
     if year_released is not None:

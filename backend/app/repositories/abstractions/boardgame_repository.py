@@ -20,9 +20,9 @@ class BoardgamesRepository(ABC):
         pass
 
     @abstractmethod
-    async def list_name_entries(self) -> List[BoardGameNameEntry]:
-        """Every game's id, name, bgg_id and year (no limit): the input of
-        name-based deduplication."""
+    async def find_by_normalized_name(self, normalized_name: str) -> List[BoardGameNameEntry]:
+        """The games whose normalized name is `normalized_name` (indexed, F4-05):
+        the candidates of the name deduplication (helper_game_service)."""
         pass
 
     @abstractmethod

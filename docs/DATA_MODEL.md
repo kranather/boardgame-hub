@@ -1,6 +1,6 @@
 # Modello dati
 
-Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `5a6b7c8d9e0f`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
+Schema PostgreSQL di BoardGame Hub, ricavato da `backend/app/orm_models/`, dai DTO di `backend/app/repositories/models/` e dalle migrazioni Alembic (task D2, 2026-11-23; revisione `6b7c8d9e0f1a`). Lo schema si crea **solo** con `alembic upgrade head`; `alembic check` (anche nei test) garantisce che ORM e migrazioni coincidano.
 
 Molte relazioni non sono tabelle ma **array JSONB** dentro una riga (membri di un gruppo, partecipanti e voti di una sessione, giochi di una libreria). La normalizzazione è prevista in F6-01.
 
@@ -151,6 +151,7 @@ Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SE
 |---|---|---|---|
 | `id` | uuid | no | PK |
 | `canonical_name` | text | no | |
+| `normalized_name` | text | no | `normalize_game_name(canonical_name)`, scritto alla creazione; indice `ix_boardgames_normalized_name` per la deduplica (F4-05). Se la funzione cambia, serve una migrazione che lo ricalcoli |
 | `min_players`, `max_players`, `playing_time`, `year_released` | integer | sì | |
 | `player_count` | jsonb object | sì | Raccomandazione per numero di giocatori, vedi sotto |
 | `genres`, `categories` | text[] | sì | Meccaniche e categorie BGG; l'ORM scrive `[]` ma il DB non ha default: una riga con NULL si legge come lista vuota (validator di `BoardGameDb`, F4-13) |
@@ -162,7 +163,7 @@ Gli stati e le regole di chiusura sono descritti in [`GAME_SESSIONS.md`](GAME_SE
 | `parent_bgg_id` | varchar | sì | Per le espansioni: `bgg_id` del gioco base |
 | `created_at` | timestamptz | no | |
 
-Deduplica all'import: stesso `bgg_id` = stesso gioco; altrimenti confronto del nome normalizzato solo con i giochi manuali (F1-11).
+Deduplica all'import: stesso `bgg_id` = stesso gioco; altrimenti confronto del nome normalizzato solo con i giochi manuali (F1-11), con una query indicizzata su `normalized_name` (F4-05).
 
 ### `user_libraries`
 
