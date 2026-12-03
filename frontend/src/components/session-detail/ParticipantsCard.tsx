@@ -1,4 +1,5 @@
 // ParticipantsCard of the session detail page (F5-04). Renders the state of useSessionDetail.
+import { t } from 'i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Users, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import type { SessionDetail } from './useSessionDetail';
@@ -19,7 +20,7 @@ export const ParticipantsCard = ({ participants, session }: Pick<SessionDetail, 
     <Card className="bg-card border-border">
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2">
-          <Users className="h-5 w-5" /> Participants ({participants.length})
+          <Users className="h-5 w-5" /> {t('session.participants', { count: participants.length })}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -40,7 +41,7 @@ export const ParticipantsCard = ({ participants, session }: Pick<SessionDetail, 
                     {participant.display_name || participant.nickname}
                   </p>
                   {participant.user_id === session.created_by && (
-                    <p className="text-xs text-muted-foreground">Creator</p>
+                    <p className="text-xs text-muted-foreground">{t('session.creator')}</p>
                   )}
                 </div>
               </div>

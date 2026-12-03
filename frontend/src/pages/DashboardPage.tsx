@@ -6,8 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Calendar, Users, Dice6, Plus, ArrowRight, Clock, CheckCircle2, XCircle } from 'lucide-react';
-import { format } from 'date-fns';
 import { statusClass } from '../lib/sessionStatus';
+import { formatDate } from '@/i18n/dates';
 
 export const DashboardPage = () => {
   const { user, api } = useAuth();
@@ -243,7 +243,7 @@ const SessionCard = ({ session, groups }: { session: GameSession; groups: PlayGr
               {session.final_date && (
                 <span className="text-xs text-muted-foreground flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  {format(new Date(session.final_date), 'MMM d, yyyy')}
+                  {formatDate(new Date(session.final_date), 'medium')}
                 </span>
               )}
             </div>

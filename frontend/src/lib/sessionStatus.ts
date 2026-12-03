@@ -2,6 +2,7 @@
 // (defined in index.css) and how the session lists are split. They were
 // copied in three components and two pages.
 
+import { t } from 'i18next';
 import type { SessionStatus, SessionSummary } from './types';
 
 export const STATUS_CLASS: Record<SessionStatus, string> = {
@@ -10,6 +11,18 @@ export const STATUS_CLASS: Record<SessionStatus, string> = {
   tie_break: 'status-tie_break',
   closed: 'status-closed',
   cancelled: 'status-cancelled',
+};
+
+// The status as the user reads it; an unknown one shows as it came
+export const statusLabel = (status: string): string => {
+  switch (status as SessionStatus) {
+    case 'proposed': return t('status.proposed');
+    case 'voting': return t('status.voting');
+    case 'tie_break': return t('status.tie_break');
+    case 'closed': return t('status.closed');
+    case 'cancelled': return t('status.cancelled');
+    default: return status;
+  }
 };
 
 export const statusClass = (status: string) => STATUS_CLASS[status as SessionStatus] || '';

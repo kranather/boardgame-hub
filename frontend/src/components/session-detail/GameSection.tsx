@@ -1,4 +1,5 @@
 // GameSection of the session detail page (F5-04). Renders the state of useSessionDetail.
+import { t } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
@@ -11,10 +12,10 @@ export const GameSection = ({ acceptedCount, canVote, games, handleOpenGamePicke
   <Card className="bg-card border-border">
     <CardHeader>
       <CardTitle className="text-xl flex items-center gap-2">
-        <Dice6 className="h-5 w-5" /> Game
+        <Dice6 className="h-5 w-5" /> {t('session.game')}
       </CardTitle>
       <CardDescription>
-        {session.game_selection_type === 'fixed' ? 'Selected game' : 'Vote for your preferred game'}
+        {session.game_selection_type === 'fixed' ? t('session.selectedGame') : t('session.voteGame')}
       </CardDescription>
     </CardHeader>
     <CardContent>
@@ -26,7 +27,7 @@ export const GameSection = ({ acceptedCount, canVote, games, handleOpenGamePicke
             </div>
           ) : (
             <div className="p-4 rounded-lg bg-secondary/50">
-              <p className="font-medium text-foreground">No game selected</p>
+              <p className="font-medium text-foreground">{t('session.noGameSelected')}</p>
             </div>
           )}
           {(session.fixed_expansion_ids?.length ?? 0) > 0 && (
@@ -122,7 +123,7 @@ export const GameSection = ({ acceptedCount, canVote, games, handleOpenGamePicke
                     {game ? (
                       <GameRichItem game={game} acceptedCount={acceptedCount} voteCount={voteCount} />
                     ) : (
-                      <p className="font-medium text-foreground">Unknown Game</p>
+                      <p className="font-medium text-foreground">{t('session.unknownGame')}</p>
                     )}
                     {removeBtn}
                   </div>
@@ -139,12 +140,12 @@ export const GameSection = ({ acceptedCount, canVote, games, handleOpenGamePicke
               className="rounded-full gap-2"
               onClick={handleOpenGamePicker}
             >
-              <Plus className="h-3.5 w-3.5" /> Add Game
+              <Plus className="h-3.5 w-3.5" /> {t('session.addGame')}
             </Button>
           )}
         </div>
       ) : (
-        <p className="text-muted-foreground">No game poll configured</p>
+        <p className="text-muted-foreground">{t('session.noGamePoll')}</p>
       )}
     </CardContent>
   </Card>

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { format, formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow } from 'date-fns';
 import { Bell } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent } from '../components/ui/card';
@@ -15,6 +15,7 @@ import {
   notificationTargetPath,
 } from '../lib/notifications';
 import type { AppNotification } from '../lib/types';
+import { formatDate } from '@/i18n/dates';
 
 const TYPE_LABELS: Record<string, string> = {
   session_invite: 'Session invite',
@@ -162,7 +163,7 @@ export const NotificationsHistoryPage = () => {
                     </div>
                     <span
                       className="text-xs text-muted-foreground shrink-0"
-                      title={format(createdAt, 'PPpp')}
+                      title={formatDate(createdAt, 'PPpp')}
                     >
                       {formatDistanceToNow(createdAt, { addSuffix: true })}
                     </span>

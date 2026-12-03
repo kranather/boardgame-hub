@@ -1,11 +1,13 @@
 // DateSection of the session detail page (F5-04). Renders the state of useSessionDetail.
+import { t } from 'i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Calendar } from '../ui/calendar';
 import { Calendar as CalendarIcon, ChevronDown, Pencil } from 'lucide-react';
-import { format, startOfDay } from 'date-fns';
+import { startOfDay } from 'date-fns';
 import { cn } from '../../lib/utils';
 import type { SessionDetail } from './useSessionDetail';
+import { formatDate } from '@/i18n/dates';
 
 export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarModifierClassNames, calendarModifiers, cancelDateEdit, dateEditMode, dateVoteCountByDayKey, handleCalendarDayClick, handleSaveDateChanges, isAdmin, pendingAddDates, pendingChangeCount, pendingRemoveDateIds, pollOptions, selectedDateOptions, session, setDateEditMode, setShowDateList, showDateList }: Pick<SessionDetail, 'calendarDefaultMonth' | 'calendarDisabled' | 'calendarModifierClassNames' | 'calendarModifiers' | 'cancelDateEdit' | 'dateEditMode' | 'dateVoteCountByDayKey' | 'handleCalendarDayClick' | 'handleSaveDateChanges' | 'isAdmin' | 'pendingAddDates' | 'pendingChangeCount' | 'pendingRemoveDateIds' | 'pollOptions' | 'selectedDateOptions' | 'session' | 'setDateEditMode' | 'setShowDateList' | 'showDateList'>) => (
   <Card className="bg-card border-border">
@@ -13,14 +15,14 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
       <div className="flex items-start justify-between gap-2">
         <div>
           <CardTitle className="text-xl flex items-center gap-2">
-            <CalendarIcon className="h-5 w-5" /> Date
+            <CalendarIcon className="h-5 w-5" /> {t('session.date')}
           </CardTitle>
           <CardDescription className="mt-1">
             {session.date_selection_type === 'fixed'
-              ? 'Fixed date'
+              ? t('session.fixedDate')
               : dateEditMode
-                ? 'Tap a date to add it · tap a highlighted date to remove it'
-                : 'Tap a highlighted date to vote'}
+                ? t('session.tapEdit')
+                : t('session.tapVote')}
           </CardDescription>
         </div>
         {/* Admin: edit / save controls */}
@@ -33,12 +35,12 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
                 className="rounded-full gap-1.5"
                 onClick={() => setDateEditMode(true)}
               >
-                <Pencil className="h-3.5 w-3.5" /> Edit
+                <Pencil className="h-3.5 w-3.5" /> {t('session.edit')}
               </Button>
             ) : (
               <div className="flex gap-2">
                 <Button variant="ghost" size="sm" className="rounded-full" onClick={cancelDateEdit}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   size="sm"
@@ -46,7 +48,7 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
                   disabled={pendingChangeCount === 0}
                   onClick={handleSaveDateChanges}
                 >
-                  Save{pendingChangeCount > 0 ? ` (${pendingChangeCount})` : ''}
+                  {t('session.save')}{pendingChangeCount > 0 ? ` (${pendingChangeCount})` : ''}
                 </Button>
               </div>
             )}
@@ -58,7 +60,7 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
       {session.date_selection_type === 'fixed' ? (
         <div className="p-4 rounded-lg bg-secondary/50">
           <p className="font-medium text-foreground">
-            {session.fixed_date ? format(new Date(session.fixed_date), 'EEEE, MMMM d, yyyy') : 'No date set'}
+            {session.fixed_date ? formatDate(new Date(session.fixed_date), 'full') : t('session.noDate')}
           </p>
         </div>
       ) : session.date_poll ? (
@@ -107,15 +109,15 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
             <div className="flex flex-wrap gap-3 text-xs text-muted-foreground px-1">
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-3 w-3 rounded-sm ring-2 ring-inset ring-primary/60" />
-                in poll
+                {t('session.legendInPoll')}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-3 w-3 rounded-sm bg-emerald-500/20 ring-2 ring-inset ring-emerald-500/60" />
-                will be added
+                {t('session.legendAdded')}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-3 w-3 rounded-sm bg-destructive/20 ring-2 ring-inset ring-destructive/50" />
-                will be removed
+                {t('session.legendRemoved')}
               </span>
             </div>
           )}
@@ -128,8 +130,8 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
             >
               <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showDateList && "rotate-180")} />
               {showDateList
-                ? 'Hide dates'
-                : `${pollOptions.length} date option${pollOptions.length !== 1 ? 's' : ''} · tap to see votes`}
+                ? t('session.hideDates')
+                : t('session.dateOptions', { count: pollOptions.length })}
             </button>
             {showDateList && (
               <div className="space-y-1 mt-1">
@@ -153,7 +155,7 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
                         )}
                       >
                         <span className="font-medium">
-                          {format(new Date(option.date), 'EEE, MMM d')}
+                          {formatDate(new Date(option.date), 'dayShort')}
                           {option.time && (
                             <span className="ml-1 text-muted-foreground font-normal">· {option.time}</span>
                           )}
@@ -162,7 +164,7 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
                           'text-xs',
                           isPendingRemove ? 'text-destructive' : isSelected ? 'text-primary' : 'text-muted-foreground'
                         )}>
-                          {voteCount} vote{voteCount !== 1 ? 's' : ''}
+                          {t('session.votes', { count: voteCount })}
                         </span>
                       </div>
                     );
@@ -172,8 +174,8 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
                     key={`pending-${i}`}
                     className="flex items-center justify-between px-3 py-1.5 rounded-lg text-sm bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
                   >
-                    <span className="font-medium">{format(date, 'EEE, MMM d')} <span className="font-normal text-xs">(pending)</span></span>
-                    <span className="text-xs">new</span>
+                    <span className="font-medium">{formatDate(date, 'dayShort')} <span className="font-normal text-xs">{t('session.pending')}</span></span>
+                    <span className="text-xs">{t('session.new')}</span>
                   </div>
                 ))}
               </div>
@@ -181,7 +183,7 @@ export const DateSection = ({ calendarDefaultMonth, calendarDisabled, calendarMo
           </div>
         </div>
       ) : (
-        <p className="text-muted-foreground">No date poll configured</p>
+        <p className="text-muted-foreground">{t('session.noDatePoll')}</p>
       )}
     </CardContent>
   </Card>

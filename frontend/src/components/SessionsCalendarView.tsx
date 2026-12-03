@@ -14,9 +14,12 @@ import {
   ArrowDownNarrowWide,
   ArrowUpNarrowWide,
 } from 'lucide-react';
-import { format, isSameDay, startOfDay } from 'date-fns';
-import { statusClass } from '../lib/sessionStatus';
+import { isSameDay, startOfDay } from 'date-fns';
+import { statusClass, statusLabel } from '../lib/sessionStatus';
+import { t } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import type { GameSession, PlayGroup } from '../lib/types';
+import { formatDate } from '@/i18n/dates';
 
 // Priority: final_date → fixed_date → min(poll_options.date) → null
 export const getSessionDate = (session: GameSession) => {
@@ -58,21 +61,21 @@ export const SessionCard = ({ session, groups, index }: { session: GameSession; 
       >
         <CardHeader>
           <Badge variant="outline" className={`${statusClass(session.status)} border self-start`}>
-            {session.status}
+            {statusLabel(session.status)}
           </Badge>
-          <CardTitle className="text-xl mt-3">{session.summary || group?.name || 'Game Session'}</CardTitle>
+          <CardTitle className="text-xl mt-3">{session.summary || group?.name || t('session.fallbackTitle')}</CardTitle>
           <CardDescription className="mt-2">
             {effectiveDate ? (
               <div className="flex items-center gap-2 flex-wrap">
                 <Clock className="h-4 w-4 text-primary shrink-0" />
                 <span className="text-base font-semibold text-foreground">
-                  {format(effectiveDate, 'EEEE, MMMM d, yyyy')}
+                  {formatDate(effectiveDate, 'full')}
                 </span>
-                {!isFinal && isFixed && <span className="text-xs text-muted-foreground">(proposed)</span>}
-                {!isFinal && !isFixed && <span className="text-xs text-muted-foreground">(tentative)</span>}
+                {!isFinal && isFixed && <span className="text-xs text-muted-foreground">{t('session.proposedDate')}</span>}
+                {!isFinal && !isFixed && <span className="text-xs text-muted-foreground">{t('session.tentativeDate')}</span>}
               </div>
             ) : (
-              <span className="italic">Date to be determined</span>
+              <span className="italic">{t('session.dateTbd')}</span>
             )}
           </CardDescription>
         </CardHeader>
@@ -113,7 +116,7 @@ const EmptyState = ({ title, description, createHref }: { title: string; descrip
       <p className="text-muted-foreground text-center max-w-md mb-6">{description}</p>
       <Link to={createHref}>
         <Button className="rounded-full" data-testid="empty-create-btn">
-          <Plus className="h-4 w-4 mr-2" /> Create Session
+          <Plus className="h-4 w-4 mr-2" /> {t('session.createSession')}
         </Button>
       </Link>
     </CardContent>
@@ -123,8 +126,8 @@ const EmptyState = ({ title, description, createHref }: { title: string; descrip
 export const SessionsCalendarView = ({
   sessions,
   groups,
-  emptyTitle = 'No Sessions',
-  emptyDescription = 'Create a new session to get started.',
+  emptyTitle = t('session.noSessions'),
+  emptyDescription = t('session.noSessionsHint'),
   createHref = '/sessions/create',
 }: {
   sessions: GameSession[];
@@ -133,6 +136,7 @@ export const SessionsCalendarView = ({
   emptyDescription?: string;
   createHref?: string;
 }) => {
+  useTranslation(); // shows the new language as soon as it changes
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [sortDir, setSortDir] = useState('desc');
 
@@ -230,11 +234,11 @@ export const SessionsCalendarView = ({
           <div className="flex flex-wrap gap-3 text-xs text-muted-foreground px-1">
             <span className="flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded-sm ring-2 ring-inset ring-primary/60" />
-              has sessions
+              {t('session.legendHasSessions')}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded-sm bg-primary" />
-              selected
+              {t('session.legendSelected')}
             </span>
           </div>
         </CardContent>
@@ -244,12 +248,12 @@ export const SessionsCalendarView = ({
         <div className="flex items-center gap-2">
           <p className="text-sm text-muted-foreground">
             {selectedDay
-              ? `Sessions on ${format(selectedDay, 'MMMM d, yyyy')} (${visibleSessions.length})`
-              : `All sessions (${visibleSessions.length})`}
+              ? t('session.onDay', { date: formatDate(selectedDay, 'long'), count: visibleSessions.length })
+              : t('session.all', { count: visibleSessions.length })}
           </p>
           {selectedDay && (
             <Button variant="ghost" size="sm" onClick={() => setSelectedDay(null)}>
-              Clear
+              {t('session.clear')}
             </Button>
           )}
         </div>
@@ -263,13 +267,13 @@ export const SessionsCalendarView = ({
           {sortDir === 'desc'
             ? <ArrowDownNarrowWide className="h-4 w-4" />
             : <ArrowUpNarrowWide className="h-4 w-4" />}
-          {sortDir === 'desc' ? 'Newest first' : 'Oldest first'}
+          {sortDir === 'desc' ? t('session.newestFirst') : t('session.oldestFirst')}
         </Button>
       </div>
 
       {visibleSessions.length === 0 ? (
         <div className="text-center py-8 text-muted-foreground text-sm">
-          No sessions on this day.
+          {t('session.noneOnDay')}
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">

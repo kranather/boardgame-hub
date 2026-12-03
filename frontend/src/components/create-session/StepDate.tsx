@@ -10,6 +10,7 @@ import { cn } from '../../lib/utils';
 import { getRemainingCurrentWeek, getNextWeek, WEEK_STARTS_ON, formatTime } from './dates';
 import { TimeInput } from './TimeInput';
 import type { CreateSessionForm } from './useCreateSessionForm';
+import { formatDate } from '@/i18n/dates';
 
 export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedDate, fixedTime, globalPollTime, selectedDates, setDateSelectionType, setDateTimes, setFixedDate, setFixedTime, setGlobalPollTime, setSelectedDates, setShowFixedTime, setShowGlobalPollTime, setShowPerDayTimes, setStep, showFixedTime, showGlobalPollTime, showPerDayTimes }: Pick<CreateSessionForm, 'canProceedStep3' | 'dateSelectionType' | 'dateTimes' | 'fixedDate' | 'fixedTime' | 'globalPollTime' | 'selectedDates' | 'setDateSelectionType' | 'setDateTimes' | 'setFixedDate' | 'setFixedTime' | 'setGlobalPollTime' | 'setSelectedDates' | 'setShowFixedTime' | 'setShowGlobalPollTime' | 'setShowPerDayTimes' | 'setStep' | 'showFixedTime' | 'showGlobalPollTime' | 'showPerDayTimes'>) => (
   <Card className="bg-card border-border">
@@ -59,7 +60,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
             Select Date
             {fixedDate && (
               <span className="ml-2 text-primary font-semibold">
-                {format(fixedDate, 'EEE, MMM d')}
+                {formatDate(fixedDate, 'dayShort')}
                 {fixedTime && <span className="ml-1">• {formatTime(fixedTime)}</span>}
               </span>
             )}
@@ -211,7 +212,7 @@ export const StepDate = ({ canProceedStep3, dateSelectionType, dateTimes, fixedD
                       const displayTime = perDayTime || globalPollTime;
                       return (
                         <div key={key} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary/30">
-                          <span className="text-sm flex-1">{format(date, 'EEE, MMM d')}</span>
+                          <span className="text-sm flex-1">{formatDate(date, 'dayShort')}</span>
                           {displayTime && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               {formatTime(displayTime)}

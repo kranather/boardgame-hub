@@ -1,4 +1,5 @@
 import { Dice6, Clock } from 'lucide-react';
+import { t } from 'i18next';
 import { Badge } from './ui/badge';
 import { PlayerCountBar } from './PlayerCountBar';
 import type { BoardGame } from '../lib/types';
@@ -121,7 +122,7 @@ const GameRichItem = ({ game, acceptedCount, voteCount }: GameRichItemProps) => 
           )}
           {voteCount != null && (
             <Badge variant="secondary" className="text-xs shrink-0 ml-auto">
-              {voteCount} vote{voteCount !== 1 ? 's' : ''}
+              {t('session.votes', { count: voteCount })}
             </Badge>
           )}
         </div>
