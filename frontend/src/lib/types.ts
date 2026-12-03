@@ -56,3 +56,24 @@ export interface HttpError {
   response?: { status?: number; data?: { detail?: unknown } };
   request?: unknown;
 }
+
+// The profile of the signed-in user (GET /auth/me): the fields the app reads.
+// The rest of the body is kept as it comes.
+export interface User {
+  id: string;
+  email?: string;
+  nickname?: string;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  preferred_color?: string | null;
+  preferred_group_id?: string | null;
+  theme_preference?: string | null;
+  bgg_username?: string | null;
+  calendar_token?: string | null;
+  google_calendar_id?: string | null;
+  google_calendar_name?: string | null;
+  google_calendar_integration_enabled?: boolean;
+  notification_settings?: Record<string, unknown>;
+  oauth_accounts?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}

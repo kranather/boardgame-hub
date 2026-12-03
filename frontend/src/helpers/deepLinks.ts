@@ -1,12 +1,12 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 
-export function registerDeepLinkHandler(navigate) {
+export function registerDeepLinkHandler(navigate: (path: string) => void): () => void {
   if (!Capacitor.isNativePlatform()) {
     return () => {};
   }
 
-  const handle = ({ url }) => {
+  const handle = ({ url }: { url: string }) => {
     try {
       const { pathname, search, hash } = new URL(url);
       navigate(`${pathname}${search}${hash}`);

@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import axios from 'axios';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import axios, { type AxiosInstance } from 'axios';
 import { toast } from 'sonner';
 import { signOutGoogleNative } from '../helpers/googleAuth';
 import {
@@ -11,10 +11,27 @@ import {
   storeToken,
 } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
+import type { User } from '../lib/types';
 
 export { CSRF_HEADER_VALUE };
 
-const AuthContext = createContext(null);
+interface AuthContextValue {
+  user: User | null;
+  token: string | null;
+  loading: boolean;
+  login: (identifier: string, password: string) => Promise<User>;
+  loginViaCookie: () => Promise<User>;
+  loginViaGoogleMobile: (credentials: { idToken: string; serverAuthCode?: string | null }) => Promise<User>;
+  register: (email: string, password: string, nickname: string) => Promise<{ message?: string }>;
+  resendVerification: (email: string) => Promise<string>;
+  deleteAccount: (confirmNickname: string, deleteGoogleCalendar: boolean) => Promise<void>;
+  logoutAll: () => Promise<void>;
+  logout: () => Promise<void>;
+  updateUser: (userData: User | null) => void;
+  api: () => AxiosInstance;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
@@ -24,13 +41,13 @@ export const useAuth = () => {
   return context;
 };
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(getStoredToken());
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(getStoredToken());
   const [loading, setLoading] = useState(true);
 
   // Kept in a ref for the 401 handler of the client, which is created once
-  const userRef = useRef(null);
+  const userRef = useRef<User | null>(null);
   useEffect(() => {
     userRef.current = user;
   }, [user]);
@@ -39,7 +56,7 @@ export const AuthProvider = ({ children }) => {
   // means the session expired or was revoked (F5-10): end it here too, so the
   // protected pages send the user to the login instead of showing errors.
   // A 401 while signed out (a wrong password) is just the answer to show.
-  const clientRef = useRef(null);
+  const clientRef = useRef<AxiosInstance | null>(null);
   if (clientRef.current === null) {
     clientRef.current = createApiClient({
       onUnauthorized: () => {
@@ -54,7 +71,7 @@ export const AuthProvider = ({ children }) => {
     });
   }
   // Pages call api().get(...): the same client every time (F5-01)
-  const api = useCallback(() => clientRef.current, []);
+  const api = useCallback(() => clientRef.current as AxiosInstance, []);
 
   useEffect(() => {
     // Always attempt /auth/me on mount: the user may be authenticated via the
@@ -74,10 +91,10 @@ export const AuthProvider = ({ children }) => {
             storeToken(renewed.data.access_token);
             setToken(renewed.data.access_token);
           }
-        } catch (_) {
+        } catch {
           // the current session is still valid: renew at the next start
         }
-      } catch (error) {
+      } catch {
         if (token) {
           clearStoredToken();
           setToken(null);
@@ -91,7 +108,7 @@ export const AuthProvider = ({ children }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const login = async (identifier, password) => {
+  const login = async (identifier: string, password: string) => {
     const response = await api().post('/auth/login', { identifier, password });
     const { access_token, user: userData } = response.data;
     storeToken(access_token);
@@ -111,7 +128,7 @@ export const AuthProvider = ({ children }) => {
 
   // Always answers with the same message (the backend does not reveal whether
   // the account exists); the caller shows it.
-  const resendVerification = async (email) => {
+  const resendVerification = async (email: string) => {
     const response = await api().post('/auth/resend-verification', { email });
     return response.data.message;
   };
@@ -122,7 +139,7 @@ export const AuthProvider = ({ children }) => {
   // Calendar offline access). We post both to the backend which verifies the
   // id_token, optionally swaps the code, and returns a bearer token in the
   // response body (same pattern as email/password login). No cookie involved.
-  const loginViaGoogleMobile = async ({ idToken, serverAuthCode }) => {
+  const loginViaGoogleMobile = async ({ idToken, serverAuthCode }: { idToken: string; serverAuthCode?: string | null }) => {
     const response = await axios.post(`${API_URL}/auth/google/mobile`, {
       id_token: idToken,
       server_auth_code: serverAuthCode || null,
@@ -138,7 +155,7 @@ export const AuthProvider = ({ children }) => {
   // {message} and the account must be verified via email first. Token and
   // user state are left untouched (writing `undefined` here used to store the
   // string "undefined" as token and send "Bearer undefined" on every call).
-  const register = async (email, password, nickname) => {
+  const register = async (email: string, password: string, nickname: string) => {
     const response = await api().post('/auth/register', {
       email,
       password,
@@ -156,7 +173,7 @@ export const AuthProvider = ({ children }) => {
     // only mean the cookie lingers until its natural expiry — not a blocker.
     try {
       await axios.post(`${API_URL}/auth/logout`, {}, { withCredentials: true });
-    } catch (_) {
+    } catch {
       // ignore
     }
     // On Android, also revoke the cached Google Sign-In session so that the
@@ -168,7 +185,7 @@ export const AuthProvider = ({ children }) => {
 
   // DELETE /users/me (F6-06): the backend deletes everything and clears the
   // cookie; here the local session goes too.
-  const deleteAccount = async (confirmNickname, deleteGoogleCalendar) => {
+  const deleteAccount = async (confirmNickname: string, deleteGoogleCalendar: boolean) => {
     await api().delete('/users/me', {
       data: { confirm_nickname: confirmNickname, delete_google_calendar: deleteGoogleCalendar },
     });
@@ -182,7 +199,7 @@ export const AuthProvider = ({ children }) => {
     await logout();
   };
 
-  const updateUser = (userData) => {
+  const updateUser = (userData: User | null) => {
     setUser(userData);
   };
 
