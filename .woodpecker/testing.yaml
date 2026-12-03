@@ -34,9 +34,14 @@ services:
       POSTGRES_PASSWORD: bgh-ci-only
       POSTGRES_DB: boardgame_hub_test
 
+# Steps run as a graph (depends_on, F9-08): the four checks run side by side
+# after the branch guard, and the database is touched only when all four have
+# passed; from there on, one step after the other. Woodpecker starts at once
+# any step without depends_on, so every step declares it.
 steps:
   - name: branch
     image: alpine:3.20
+    depends_on: []
     environment:
       DEPLOY_HOST: 192.168.1.171
       DEPLOY_BRANCH: development
@@ -48,12 +53,14 @@ steps:
 
   - name: shellcheck
     image: koalaman/shellcheck-alpine:v0.10.0
+    depends_on: [branch]
     commands:
       - shellcheck --version
       - shellcheck cicd/*.sh cicd/ci/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
 
   - name: bats
     image: bats/bats:1.11.0
+    depends_on: [branch]
     commands:
       # git: bump_version.bats and release_notes.bats use a throwaway
       # repository; jq: the body of the GitHub release (release_notes.bats)
@@ -63,12 +70,15 @@ steps:
 
   - name: backend-checks
     image: python:3.12.3
+    depends_on: [branch]
     environment:
       TEST_DATABASE_URL: postgresql://bgh:bgh-ci-only@postgres-test:5432/boardgame_hub_test
     commands:
-      - python -m venv /tmp/venv-checks
-      - /tmp/venv-checks/bin/pip install --quiet --upgrade pip
-      - /tmp/venv-checks/bin/pip install --quiet -r backend/requirements-dev.txt
+      # uv installs the same pinned requirements as pip, in seconds instead
+      # of minutes (F9-08)
+      - pip install --quiet --root-user-action=ignore uv==0.13.12
+      - uv venv /tmp/venv-checks
+      - uv pip install --quiet --python /tmp/venv-checks/bin/python -r backend/requirements-dev.txt
       - cd backend
       - /tmp/venv-checks/bin/ruff check .
       - /tmp/venv-checks/bin/mypy app
@@ -79,6 +89,7 @@ steps:
 
   - name: frontend-build
     image: node:24.11
+    depends_on: [branch]
     environment:
       REACT_APP_BACKEND_URL: https://api-test.lan.kranather.eu
       REACT_APP_ENV: testing
@@ -101,6 +112,7 @@ steps:
   # fails, the pipeline stops here and the database is untouched.
   - name: db-backup
     image: postgres:15
+    depends_on: [shellcheck, bats, backend-checks, frontend-build]
     environment:
       DB_HOST: 192.168.1.106
       DB_PORT: "5432"
@@ -113,6 +125,7 @@ steps:
 
   - name: db-backup-store
     image: alpine:3.20
+    depends_on: [db-backup]
     environment:
       DEPLOY_HOST: 192.168.1.171
       DEPLOY_USER: boardgame-test
@@ -126,6 +139,7 @@ steps:
 
   - name: migrate
     image: python:3.12.3
+    depends_on: [db-backup-store]
     environment:
       DB_HOST: 192.168.1.106
       DB_PORT: "5432"
@@ -141,6 +155,7 @@ steps:
 
   - name: db-privileges
     image: postgres:15
+    depends_on: [migrate]
     environment:
       DB_HOST: 192.168.1.106
       DB_PORT: "5432"
@@ -156,6 +171,7 @@ steps:
 
   - name: deploy-backend
     image: alpine:3.20
+    depends_on: [db-privileges]
     environment:
       DEPLOY_HOST: 192.168.1.171
       DEPLOY_USER: boardgame-test
@@ -200,6 +216,7 @@ steps:
 
   - name: deploy-frontend
     image: alpine:3.20
+    depends_on: [deploy-backend]
     environment:
       DEPLOY_HOST: 192.168.1.171
       DEPLOY_USER: boardgame-test

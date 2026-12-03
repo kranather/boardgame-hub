@@ -174,6 +174,26 @@ testing_step_env() {
   fi
 }
 
+@test "testing pipeline: the checks run side by side, the database only after all of them" {
+  # every step declares depends_on: Woodpecker starts at once any step that
+  # does not, as soon as one step uses it (F9-08)
+  awk '/^  - name: / { name = $3 } /^    depends_on: / { sub(/^    depends_on: /, ""); print name " " $0 }' "$YAML" \
+    > "$BATS_TEST_TMPDIR/graph"
+  printf '%s\n' \
+    'branch []' \
+    'shellcheck [branch]' \
+    'bats [branch]' \
+    'backend-checks [branch]' \
+    'frontend-build [branch]' \
+    'db-backup [shellcheck, bats, backend-checks, frontend-build]' \
+    'db-backup-store [db-backup]' \
+    'migrate [db-backup-store]' \
+    'db-privileges [migrate]' \
+    'deploy-backend [db-privileges]' \
+    'deploy-frontend [deploy-backend]' > "$BATS_TEST_TMPDIR/expected"
+  diff -u "$BATS_TEST_TMPDIR/expected" "$BATS_TEST_TMPDIR/graph"
+}
+
 @test "testing pipeline: every secret ends in _TEST, and they are exactly those created" {
   sed -n 's|^ *from_secret: *||p' "$YAML" | sort -u > "$BATS_TEST_TMPDIR/used"
   if grep -v '_TEST$' "$BATS_TEST_TMPDIR/used"; then echo "a secret without _TEST"; return 1; fi
