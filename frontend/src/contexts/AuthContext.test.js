@@ -5,6 +5,21 @@ import { AuthProvider, useAuth } from './AuthContext';
 
 jest.mock('axios', () => ({ create: jest.fn(), get: jest.fn(), post: jest.fn() }));
 jest.mock('../helpers/googleAuth', () => ({ signOutGoogleNative: jest.fn() }));
+jest.mock('sonner', () => ({ toast: { info: jest.fn(), success: jest.fn(), error: jest.fn() } }));
+// The client of src/lib/api.js, tested there; here it is the instance each
+// test gives to axios.create, and the 401 handler is kept to call it.
+const mockClient = { onUnauthorized: null };
+jest.mock('../lib/api', () => {
+  const actual = jest.requireActual('../lib/api');
+  return {
+    ...actual,
+    // a plain function: CRA resets every jest.fn before each test (resetMocks)
+    createApiClient: (options) => {
+      mockClient.onUnauthorized = options.onUnauthorized;
+      return require('axios').create();
+    },
+  };
+});
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -72,9 +87,8 @@ describe('AuthContext.register', () => {
       );
     });
 
-    for (const [config] of axios.create.mock.calls) {
-      expect(config.headers.Authorization).toBeUndefined();
-    }
+    // no "undefined" token was stored: the client sends no Bearer
+    expect(localStorage.getItem('token')).toBeNull();
     expect(axios.create).toHaveBeenCalled();
   });
 
@@ -229,28 +243,35 @@ describe('AuthContext api client', () => {
     localStorage.clear();
   });
 
-  it('always sends the CSRF header, also without a token (cookie login)', async () => {
-    localStorage.clear();
+  it('gives the same client to every page (F5-01)', async () => {
     await mount();
 
-    auth.api();
-
-    const config = axios.create.mock.calls.at(-1)[0];
-    expect(config.withCredentials).toBe(true);
-    expect(config.headers['X-Requested-With']).toBe('BoardGameHub');
-    expect(config.headers.Authorization).toBeUndefined();
+    expect(auth.api()).toBe(auth.api());
+    expect(axios.create).toHaveBeenCalledTimes(1);
   });
 
-  it('adds the Bearer token when there is one', async () => {
+  it('a 401 while signed in ends the session and says so', async () => {
+    const { toast } = require('sonner');
     localStorage.setItem('token', 'abc');
-    // the token is valid: /auth/me answers, so it is not cleared
     await mount(Promise.resolve({ data: { id: 'u1', nickname: 'ann' } }));
+    expect(auth.user).not.toBeNull();
 
-    auth.api();
+    await act(async () => mockClient.onUnauthorized());
 
-    const config = axios.create.mock.calls.at(-1)[0];
-    expect(config.headers['X-Requested-With']).toBe('BoardGameHub');
-    expect(config.headers.Authorization).toBe('Bearer abc');
+    expect(auth.user).toBeNull();
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(toast.info).toHaveBeenCalled();
+  });
+
+  it('a 401 while signed out (a wrong password) changes nothing', async () => {
+    const { toast } = require('sonner');
+    toast.info.mockClear();
+    await mount();
+
+    await act(async () => mockClient.onUnauthorized());
+
+    expect(auth.user).toBeNull();
+    expect(toast.info).not.toHaveBeenCalled();
   });
 });
 

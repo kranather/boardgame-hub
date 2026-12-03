@@ -1,10 +1,17 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
+import { toast } from 'sonner';
 import { signOutGoogleNative } from '../helpers/googleAuth';
+import {
+  API_URL,
+  CSRF_HEADER_VALUE,
+  clearStoredToken,
+  createApiClient,
+  getStoredToken,
+  storeToken,
+} from '../lib/api';
 
-// Value the backend expects in X-Requested-With (helper_user_service.py)
-export const CSRF_HEADER_VALUE = 'BoardGameHub';
-const API_URL = `${process.env.REACT_APP_BACKEND_URL}/api`;
+export { CSRF_HEADER_VALUE };
 
 const AuthContext = createContext(null);
 
@@ -18,21 +25,34 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token'));
+  const [token, setToken] = useState(getStoredToken());
   const [loading, setLoading] = useState(true);
 
-  const api = useCallback(() => {
-    const instance = axios.create({
-      baseURL: API_URL,
-      withCredentials: true,
-      headers: {
-        // CSRF (F4-04): the backend requires it on writes authenticated by the cookie
-        'X-Requested-With': CSRF_HEADER_VALUE,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  // Kept in a ref for the 401 handler of the client, which is created once
+  const userRef = useRef(null);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  // The one client of the app (F5-01, src/lib/api.js). A 401 while signed in
+  // means the session expired or was revoked (F5-10): end it here too, so the
+  // protected pages send the user to the login instead of showing errors.
+  // A 401 while signed out (a wrong password) is just the answer to show.
+  const clientRef = useRef(null);
+  if (clientRef.current === null) {
+    clientRef.current = createApiClient({
+      onUnauthorized: () => {
+        if (!userRef.current) return;
+        userRef.current = null;
+        clearStoredToken();
+        setToken(null);
+        setUser(null);
+        toast.info('Your session has ended. Please sign in again.');
       },
     });
-    return instance;
-  }, [token]);
+  }
+  // Pages call api().get(...): the same client every time (F5-01)
+  const api = useCallback(() => clientRef.current, []);
 
   useEffect(() => {
     // Always attempt /auth/me on mount: the user may be authenticated via the
@@ -49,7 +69,7 @@ export const AuthProvider = ({ children }) => {
         try {
           const renewed = await api().post('/auth/refresh');
           if (token && renewed.data?.access_token) {
-            localStorage.setItem('token', renewed.data.access_token);
+            storeToken(renewed.data.access_token);
             setToken(renewed.data.access_token);
           }
         } catch (_) {
@@ -57,7 +77,7 @@ export const AuthProvider = ({ children }) => {
         }
       } catch (error) {
         if (token) {
-          localStorage.removeItem('token');
+          clearStoredToken();
           setToken(null);
         }
         setUser(null);
@@ -72,7 +92,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (identifier, password) => {
     const response = await api().post('/auth/login', { identifier, password });
     const { access_token, user: userData } = response.data;
-    localStorage.setItem('token', access_token);
+    storeToken(access_token);
     setToken(access_token);
     setUser(userData);
     return userData;
@@ -106,7 +126,7 @@ export const AuthProvider = ({ children }) => {
       server_auth_code: serverAuthCode || null,
     });
     const { access_token, user: userData } = response.data;
-    localStorage.setItem('token', access_token);
+    storeToken(access_token);
     setToken(access_token);
     setUser(userData);
     return userData;
@@ -126,7 +146,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    localStorage.removeItem('token');
+    clearStoredToken();
     setToken(null);
     setUser(null);
     // Fire-and-forget: the backend clears the HttpOnly cookie. Failures here

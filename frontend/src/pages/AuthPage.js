@@ -12,6 +12,7 @@ import { AppFooter } from '../components/AppFooter';
 import { PRIVACY_POLICY_URL } from '../lib/legal';
 import { isNativeApp, signInWithGoogleNative } from '../helpers/googleAuth';
 import { ResendVerification } from '../components/ResendVerification';
+import { errorMessage } from '../lib/api';
 
 const GOOGLE_LOGIN_URL = `${process.env.REACT_APP_BACKEND_URL}/api/auth/google/login`;
 const ENABLE_REGISTRATION = process.env.REACT_APP_ENABLE_REGISTRATION === 'true';
@@ -56,7 +57,7 @@ const GoogleButton = ({ label }) => {
       toast.success('Signed in with Google!');
       navigate('/dashboard');
     } catch (error) {
-      const message = error?.response?.data?.detail || error?.message || 'Google sign-in failed';
+      const message = errorMessage(error, error?.message || 'Google sign-in failed');
       toast.error(message);
     } finally {
       setBusy(false);
@@ -214,7 +215,7 @@ const LoginForm = () => {
       navigate('/dashboard');
     } catch (error) {
       setNotVerified(error.response?.status === 403);
-      toast.error(error.response?.data?.detail || 'Login failed');
+      toast.error(errorMessage(error, 'Login failed'));
     } finally {
       setLoading(false);
     }
@@ -290,7 +291,7 @@ const RegisterForm = () => {
       //navigate('/dashboard');
       setRegistered(true);
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Registration failed');
+      toast.error(errorMessage(error, 'Registration failed'));
     } finally {
       setLoading(false);
     }

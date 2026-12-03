@@ -6,6 +6,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { useAuth } from '../contexts/AuthContext';
+import { errorMessage } from '../lib/api';
 
 /**
  * "Delete my account" (F6-06). The user confirms by typing their nickname; what
@@ -35,7 +36,7 @@ export const DeleteAccountCard = () => {
       toast.success('Your account has been deleted');
       navigate('/');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Could not delete the account. Try again later.');
+      toast.error(errorMessage(error, 'Could not delete the account. Try again later.'));
       setBusy(false);
     }
   };

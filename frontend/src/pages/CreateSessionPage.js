@@ -16,6 +16,7 @@ import { format, startOfDay } from 'date-fns';
 import { cn } from '../lib/utils';
 import { gamesFromAvailableResponse } from '../lib/availableGames';
 import { toMember } from '../lib/members';
+import { errorMessage } from '../lib/api';
 
 const getRemainingCurrentWeek = () => {
   const today = new Date();
@@ -258,7 +259,7 @@ export const CreateSessionPage = () => {
       toast.success('Session created!');
       navigate(`/sessions/${response.data.id}`);
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to create session');
+      toast.error(errorMessage(error, 'Failed to create session'));
     } finally {
       setCreating(false);
     }

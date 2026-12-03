@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { useAuth } from '../contexts/AuthContext';
+import { errorMessage } from '../lib/api';
 
 // The backend allows one email per minute for each address (F1-12): the button
 // waits as long, so the user is not left clicking on something that does nothing.
@@ -34,7 +35,7 @@ export const ResendVerification = ({ email = '' }) => {
       setWait(RESEND_WAIT_SECONDS);
     } catch (error) {
       // 429: the backend says how long to wait (rate limit, F4-11)
-      toast.error(error.response?.data?.detail || 'Could not send the email. Try again later.');
+      toast.error(errorMessage(error, 'Could not send the email. Try again later.'));
     } finally {
       setSending(false);
     }

@@ -141,7 +141,7 @@ Dentro il CORS c'è `RequestLoggingMiddleware`: una riga di log per richiesta, `
 | Helper puri | `src/lib/` | Testati con Jest (giochi disponibili, destinazione delle notifiche). |
 | Android | `capacitor.config.js`, `src/helpers/` | Google Sign-In nativo, deep link. Dettagli in [`ANDROID.md`](ANDROID.md). |
 
-Ogni pagina chiama l'API direttamente con `api()`; non c'è cache condivisa né gestione centralizzata del 401 (F5-01, F5-02). I profili di membri e partecipanti arrivano già dentro le risposte di gruppi e sessioni (nickname, avatar, colore: F4-08), e le pagine li usano con `toMember` (`src/lib/members.js`, F5-06): niente `GET /users/{id}` per persona.
+Ogni pagina chiama l'API con `api()`, che restituisce **un solo client** (`src/lib/api.js`, F5-01): CSRF, Bearer, chiusura della sessione sul 401 e messaggi d'errore leggibili (`errorMessage`) stanno lì. Non c'è ancora una cache condivisa dei dati (F5-02). I profili di membri e partecipanti arrivano già dentro le risposte di gruppi e sessioni (nickname, avatar, colore: F4-08), e le pagine li usano con `toMember` (`src/lib/members.js`, F5-06): niente `GET /users/{id}` per persona.
 
 ## Ambienti e deploy
 

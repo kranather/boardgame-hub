@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { useAuth } from '../contexts/AuthContext';
+import { errorMessage } from '../lib/api';
 
 /**
  * "Sign out of all devices" (F5-10). A login lasts 30 days and renews itself
@@ -22,7 +23,7 @@ export const SignOutEverywhereCard = () => {
       toast.success('Signed out of all devices');
       navigate('/auth');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Could not sign out of all devices. Try again later.');
+      toast.error(errorMessage(error, 'Could not sign out of all devices. Try again later.'));
       setBusy(false);
     }
   };

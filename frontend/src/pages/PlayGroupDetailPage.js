@@ -15,6 +15,7 @@ import { Users, ArrowLeft, Link2, Copy, MoreVertical, Shield, UserMinus, Plus, P
 import { SessionsCalendarView, isSessionPast } from '../components/SessionsCalendarView';
 
 import { toMember } from '../lib/members';
+import { errorMessage } from '../lib/api';
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
   '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
@@ -105,7 +106,7 @@ export const PlayGroupDetailPage = () => {
       toast.success('Member removed');
       fetchGroup();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to remove member');
+      toast.error(errorMessage(error, 'Failed to remove member'));
     }
   };
 
@@ -115,7 +116,7 @@ export const PlayGroupDetailPage = () => {
       toast.success('Member promoted to admin');
       fetchGroup();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to promote member');
+      toast.error(errorMessage(error, 'Failed to promote member'));
     }
   };
 
@@ -129,12 +130,8 @@ export const PlayGroupDetailPage = () => {
       setDirectInviteIdentifier('');
       toast.success('Invite sent!');
     } catch (error) {
-      // 429: the backend says how long to wait (rate limit, F4-11)
-      toast.error(
-        error.response?.status === 429
-          ? error.response.data.detail
-          : 'Failed to send invite'
-      );
+      // the backend's message, e.g. how long to wait after too many (F4-11)
+      toast.error(errorMessage(error, 'Failed to send invite'));
     } finally {
       setDirectInviteSending(false);
     }
@@ -146,7 +143,7 @@ export const PlayGroupDetailPage = () => {
       toast.success('You left the group');
       navigate('/groups');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to leave group');
+      toast.error(errorMessage(error, 'Failed to leave group'));
     }
   };
 
@@ -162,7 +159,7 @@ export const PlayGroupDetailPage = () => {
       toast.success('Group deleted');
       navigate('/groups');
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to delete group');
+      toast.error(errorMessage(error, 'Failed to delete group'));
     } finally {
       setDeleting(false);
       closeDeleteDialog();
