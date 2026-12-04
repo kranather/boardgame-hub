@@ -170,7 +170,11 @@ async def _dispose_engine():
 
 @pytest.fixture(autouse=True)
 async def _clean_database(_migrated_database) -> None:
-    """Truncate every application table before each test."""
+    """Empty every application table that has rows before each test.
+
+    A TRUNCATE of every table costs about 0.2 s (it makes new files for each of
+    them) and a test touches a handful of the ~25 tables: one query finds the
+    ones with rows and only those are truncated."""
     from sqlalchemy import text
 
     from app.db import engine
@@ -183,8 +187,14 @@ async def _clean_database(_migrated_database) -> None:
             )
         )
         tables = [row[0] for row in rows]
-        if tables:
-            quoted = ", ".join(f'"{t}"' for t in tables)
+        if not tables:
+            return
+        probes = " UNION ALL ".join(
+            f"SELECT '{t}' WHERE EXISTS (SELECT 1 FROM \"{t}\")" for t in tables
+        )
+        used = [row[0] for row in await conn.execute(text(probes))]
+        if used:
+            quoted = ", ".join(f'"{t}"' for t in used)
             await conn.execute(text(f"TRUNCATE {quoted} RESTART IDENTITY CASCADE"))
 
 
