@@ -64,12 +64,14 @@ In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`m
 
 ## Gli step
 
+Dal F9-08 gli step girano come un **grafo** (`depends_on`, come nel testing): dopo `branch` partono insieme `shellcheck`, `bats`, `backend-checks` e `version`; `frontend-build` parte quando `version` ha finito; `db-backup` parte solo quando tutti i controlli e la build sono passati; da lì in poi uno dopo l'altro (`db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`, `build-apk`, `release`). Woodpecker avvia subito ogni step senza `depends_on`, quindi ogni step lo dichiara. `version` non ha `when`: fuori da `main` si salta da solo ([`version.sh`](../cicd/ci/version.sh)), perché la build ci dipende e un passo saltato da cui dipende un altro è meglio non usarlo. `migrate` installa le dipendenze con `uv`.
+
 | Step | Immagine | Cosa fa | Se fallisce |
 |---|---|---|---|
 | `branch` | `alpine:3.20` | [`guard-branch.sh`](../cicd/ci/guard-branch.sh): `main`, oppure `DEPLOY_ANY_BRANCH=yes`; il CT 170 deve essere in [`cicd/known_hosts`](../cicd/known_hosts) | nulla è stato toccato |
 | `shellcheck`, `bats` | versioni fissate | script di deploy e di CI, test di `cicd/tests/` (anche il calcolo della versione, su un repository git temporaneo: lo step installa `git`) | nulla è stato toccato |
 | `backend-checks` | `python:3.12.3` | `ruff`, `mypy`, `pytest` su un PostgreSQL usa e getta (servizio `postgres-test`, con `fsync` spento da `fast_test_database.py`: la suite fa migliaia di commit), con i test divisi in processi paralleli (`cicd/ci/run_backend_tests.py`, `BACKEND_TEST_PROCESSES`, un database per processo, gruppi bilanciati con `backend-test-weights.json`) | nulla è stato toccato |
-| `version` (solo `main`) | `node:24.11` | [`version.sh prepare`](../cicd/ci/version.sh): nuova versione in `frontend/package.json` (Conventional Commits, [`RELEASE.md`](RELEASE.md)), **senza commit** | nulla è stato toccato |
+| `version` (fa qualcosa solo su `main`) | `node:24.11` | [`version.sh prepare`](../cicd/ci/version.sh): nuova versione in `frontend/package.json` (Conventional Commits, [`RELEASE.md`](RELEASE.md)), **senza commit** | nulla è stato toccato |
 | `frontend-build` | `node:24.11` | `frontend/.env` di produzione ([`write-frontend-env.sh`](../cicd/ci/write-frontend-env.sh)), `pnpm install`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` | nulla è stato toccato |
 | `db-backup` | `postgres:15` | [`db-backup.sh`](../cicd/ci/db-backup.sh): `pg_dump -Fc` di `boardgame_hub` in rete, come `boardgame_hub_migrations`; controlla l'archivio con `pg_restore --list`. Il file resta nello spazio di lavoro (`db-backup/`, modo 600) | nulla è stato toccato: il DB non si migra |
 | `db-backup-store` | `alpine:3.20` | [`db-backup-store.sh`](../cicd/ci/db-backup-store.sh): copia il dump sul CT 170 in `/opt/boardgame-hub/backups/` con la chiave di deploy, confronta lo `sha256`, poi cancella i dump oltre gli ultimi 5; cancella la copia nello spazio di lavoro | nulla è stato toccato: il DB non si migra |

@@ -35,9 +35,16 @@ services:
       POSTGRES_PASSWORD: bgh-ci-only
       POSTGRES_DB: boardgame_hub_test
 
+# Steps run as a graph (depends_on, F9-08): the checks run side by side after
+# the branch guard, the React build once the version is prepared, and the
+# database is touched only when all of them have passed; from there on, one step
+# after the other. `version` has no `when`: it skips by itself outside main
+# (a step that depends on a skipped one is a case better not to rely on).
+# Woodpecker starts at once any step without depends_on, so every step declares it.
 steps:
   - name: branch
     image: alpine:3.20
+    depends_on: []
     environment:
       DEPLOY_HOST: 192.168.1.170
     commands:
@@ -47,12 +54,14 @@ steps:
 
   - name: shellcheck
     image: koalaman/shellcheck-alpine:v0.10.0
+    depends_on: [branch]
     commands:
       - shellcheck --version
       - shellcheck cicd/*.sh cicd/ci/*.sh frontend/scripts/*.sh .githooks/commit-msg cicd/tests/*.bash cicd/tests/*.bats
 
   - name: bats
     image: bats/bats:1.11.0
+    depends_on: [branch]
     commands:
       # git: bump_version.bats and release_notes.bats use a throwaway
       # repository; jq: the body of the GitHub release (release_notes.bats)
@@ -62,6 +71,7 @@ steps:
 
   - name: backend-checks
     image: python:3.12.3
+    depends_on: [branch]
     environment:
       TEST_DATABASE_URL: postgresql://bgh:bgh-ci-only@postgres-test:5432/boardgame_hub_test
       BACKEND_TEST_PROCESSES: "3"
@@ -85,16 +95,16 @@ steps:
   # React build and the APK use it; "release" pushes it at the end.
   - name: version
     image: node:24.11
+    depends_on: [branch]
     environment:
       GITHUB_TOKEN:
         from_secret: GITHUB_TOKEN
     commands:
       - bash cicd/ci/version.sh prepare
-    when:
-      - evaluate: 'CI_COMMIT_BRANCH == "main"'
 
   - name: frontend-build
     image: node:24.11
+    depends_on: [version]
     environment:
       REACT_APP_BACKEND_URL: https://api.kranather.eu
       REACT_APP_ENV: production
@@ -123,6 +133,7 @@ steps:
   # fails, the pipeline stops here and the database is untouched.
   - name: db-backup
     image: postgres:15
+    depends_on: [shellcheck, bats, backend-checks, frontend-build]
     environment:
       DB_HOST: 192.168.1.106
       DB_PORT: "5432"
@@ -135,6 +146,7 @@ steps:
 
   - name: db-backup-store
     image: alpine:3.20
+    depends_on: [db-backup]
     environment:
       DEPLOY_HOST: 192.168.1.170
       DEPLOY_USER: boardgame
@@ -148,6 +160,7 @@ steps:
 
   - name: migrate
     image: python:3.12.3
+    depends_on: [db-backup-store]
     environment:
       DB_HOST: 192.168.1.106
       DB_PORT: "5432"
@@ -163,6 +176,7 @@ steps:
 
   - name: db-privileges
     image: postgres:15
+    depends_on: [migrate]
     environment:
       DB_HOST: 192.168.1.106
       DB_PORT: "5432"
@@ -178,6 +192,7 @@ steps:
 
   - name: deploy-backend
     image: alpine:3.20
+    depends_on: [db-privileges]
     environment:
       DEPLOY_HOST: 192.168.1.170
       DEPLOY_USER: boardgame
@@ -226,6 +241,7 @@ steps:
 
   - name: deploy-frontend
     image: alpine:3.20
+    depends_on: [deploy-backend]
     environment:
       DEPLOY_HOST: 192.168.1.170
       DEPLOY_USER: boardgame
@@ -253,6 +269,7 @@ steps:
   # take the digest of the new tag on Docker Hub and build an APK before merging.
   - name: build-apk
     image: mingc/android-build-box@sha256:47a26138302605eb8a37b024e8a263af0812c14800813458bc674df47cc26331
+    depends_on: [deploy-frontend]
     environment:
       ENV_NAME: production
       ANDROID_KEYSTORE_BASE64:
@@ -272,6 +289,7 @@ steps:
   # APK leaves no tag behind (F8-09).
   - name: release
     image: node:24.11
+    depends_on: [build-apk]
     environment:
       GITHUB_TOKEN:
         from_secret: GITHUB_TOKEN

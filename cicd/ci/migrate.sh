@@ -16,9 +16,10 @@ source "$SCRIPT_DIR/db-urls.sh"
 build_db_urls --with-migrations
 
 cd "$REPO_DIR/backend"
-python -m venv /tmp/venv-migrate
-/tmp/venv-migrate/bin/pip install --quiet --upgrade pip
-/tmp/venv-migrate/bin/pip install --quiet -r requirements.txt
+# uv installs the same pinned requirements as pip, in seconds (F9-08)
+pip install --quiet --root-user-action=ignore uv==0.13.12
+uv venv /tmp/venv-migrate
+uv pip install --quiet --python /tmp/venv-migrate/bin/python -r requirements.txt
 echo "Database $DB_NAME on $DB_HOST: revision before"
 /tmp/venv-migrate/bin/python -m alembic current
 /tmp/venv-migrate/bin/python -m alembic upgrade head
