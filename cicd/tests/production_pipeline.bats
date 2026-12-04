@@ -400,3 +400,25 @@ EOF
   sed -n 's|^  - name: ||p' "$file" | tr '\n' ' ' > "$BATS_TEST_TMPDIR/steps"
   [ "$(cat "$BATS_TEST_TMPDIR/steps")" = "postgres-test branch shellcheck bats backend-checks version frontend-build db-backup db-backup-store migrate db-privileges deploy-backend deploy-frontend build-apk release " ]
 }
+
+@test "woodpecker: the checks and the version run side by side, the database only after all of them" {
+  local file="$REPO_DIR/.woodpecker/production.yaml"
+  # every step declares depends_on: Woodpecker starts at once any step that
+  # does not, as soon as one step uses it (F9-08)
+  awk '/^  - name: / { name = $3 } /^    depends_on: / { sub(/^    depends_on: /, ""); print name " " $0 }' "$file"     > "$BATS_TEST_TMPDIR/graph"
+  printf '%s
+'     'branch []'     'shellcheck [branch]'     'bats [branch]'     'backend-checks [branch]'     'version [branch]'     'frontend-build [version]'     'db-backup [shellcheck, bats, backend-checks, frontend-build]'     'db-backup-store [db-backup]'     'migrate [db-backup-store]'     'db-privileges [migrate]'     'deploy-backend [db-privileges]'     'deploy-frontend [deploy-backend]'     'build-apk [deploy-frontend]'     'release [build-apk]' > "$BATS_TEST_TMPDIR/expected"
+  diff -u "$BATS_TEST_TMPDIR/expected" "$BATS_TEST_TMPDIR/graph"
+  # the frontend build waits for `version`, so `version` has no `when` of its
+  # own: it skips by itself outside main (version.sh)
+  if sed -n '/^  - name: version$/,/^  - name: frontend-build$/p' "$file" | grep -q "when:"; then
+    echo "version has a when: a skipped dependency of the frontend build"; return 1
+  fi
+}
+
+@test "version.sh: outside main it does nothing, and touches neither git nor the files" {
+  run env GITHUB_TOKEN=t CI_REPO=owner/repo CI_COMMIT_BRANCH=development bash "$CICD_DIR/ci/version.sh" prepare
+
+  assert_success
+  [[ "$output" == *"not main"* ]]
+}

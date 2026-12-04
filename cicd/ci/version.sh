@@ -16,6 +16,14 @@ source "$SCRIPT_DIR/db-urls.sh"  # for require
 [ "$#" -eq 1 ] || { echo "uso: $(basename "$0") prepare|publish" >&2; exit 2; }
 require GITHUB_TOKEN CI_REPO CI_COMMIT_BRANCH
 
+# The step has no `when` in the pipeline (the frontend build depends on it, and a
+# dependency that is skipped is better not relied upon): outside main it does
+# nothing, as before.
+if [ "$CI_COMMIT_BRANCH" != main ]; then
+  echo "version $1: branch $CI_COMMIT_BRANCH, not main: nothing to do"
+  exit 0
+fi
+
 cd "$REPO_DIR"
 git config user.name "Woodpecker CI"
 git config user.email "woodpecker@kranather.eu"
