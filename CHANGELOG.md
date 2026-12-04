@@ -2,6 +2,95 @@
 
 Una sezione per versione, la più recente in alto, scritta dalla pipeline al rilascio (cicd/release-notes.sh, docs/RELEASE.md). Le versioni fino a v1.4.0 sono state ricostruite dai tag il 2026-11-29: non hanno righe per gli utenti né il numero del build.
 
+## v1.6.0 — 2026-12-04
+
+### Per chi usa l'app
+
+- quando la sessione scade o viene chiusa da un altro dispositivo, l'app riporta al login invece di mostrare errori, e i messaggi d'errore sui dati inseriti sono leggibili.
+- l'accesso con Google non chiede più ogni volta i permessi, e l'app ti tiene connesso per 30 giorni dall'ultima apertura. Dalle impostazioni puoi uscire da tutti i dispositivi.
+- se il server si riavvia durante l'import della collezione BGG, l'app lo dice e si può rilanciare; i giochi già importati restano.
+- le pagine dei gruppi e delle sessioni si aprono più velocemente.
+- se un collegamento a Google non è più leggibile, basta collegarlo di nuovo; il resto dell'app continua a funzionare.
+- nella libreria puoi nascondere un gioco dalle proposte quando crei una sessione.
+- dalle impostazioni si può cancellare il proprio account e tutti i propri dati.
+- se l'email di verifica non arriva, si può chiederne una nuova con un pulsante.
+- dopo troppi tentativi di accesso, registrazione o invito l'app chiede di attendere qualche minuto.
+
+### Per chi sviluppa
+
+Build: [Woodpecker #28](https://cicd.lan.kranather.eu/repos/1/pipeline/28) · commit [623fb31](https://github.com/kranather/Bgg.Test.Ai/commit/623fb31ef9a6d156bf703ebdad8159b932da4785) · 2026-12-04
+
+#### Novità
+
+- **backend**: REGISTRATION_ENABLED closes the register endpoint ([c72a560](https://github.com/kranather/Bgg.Test.Ai/commit/c72a560d7e433095e2f6b35a3c0d9d293a6425fc))
+- **frontend**: serve the fonts and the images from the app ([95686e1](https://github.com/kranather/Bgg.Test.Ai/commit/95686e1629cff3cab0628717dca46eebc8072383))
+- **frontend**: translate the dashboard, landing page and the rest ([95ca0a1](https://github.com/kranather/Bgg.Test.Ai/commit/95ca0a1c9f533d42e39c1deabc4513fbce7d79e0))
+- **frontend**: translate the library ([082f2d7](https://github.com/kranather/Bgg.Test.Ai/commit/082f2d72b293c77e362493e7b20259d5cc720551))
+- **frontend**: translate the session creation wizard ([08927bc](https://github.com/kranather/Bgg.Test.Ai/commit/08927bc0edc29a457ec2977d3259597b768a1d3a))
+- **frontend**: translate the sessions list, calendar and detail ([d6cec88](https://github.com/kranather/Bgg.Test.Ai/commit/d6cec8823be16c504167f3c9f7d2798eaaca0527))
+- **frontend**: translate the groups pages ([8a4a96b](https://github.com/kranather/Bgg.Test.Ai/commit/8a4a96b1304c2f36357a1d6d18882f23006ba266))
+- **frontend**: translate sign-in, settings and the footer ([fe0e83f](https://github.com/kranather/Bgg.Test.Ai/commit/fe0e83f03147eb4a7915c8a6ce8e5b1ae4240c93))
+- **frontend**: add i18n with English as the reference language ([f66462f](https://github.com/kranather/Bgg.Test.Ai/commit/f66462f53112010cf2ed415b39de22335a7fc91d))
+- show the editions of a game as one entry when choosing a game ([116f7f9](https://github.com/kranather/Bgg.Test.Ai/commit/116f7f977a1c3102a04e8ddbe3b5e1ab9a079a24))
+- **frontend**: read server data through TanStack Query ([edaacdb](https://github.com/kranather/Bgg.Test.Ai/commit/edaacdb41011c566af695252c0f0b8515eee4b94))
+- **auth**: consent once, 30-day sessions renewed at start, sign out everywhere ([1f948b9](https://github.com/kranather/Bgg.Test.Ai/commit/1f948b9bdd4053be3178fcac6623382d145fc556))
+- **bgg**: keep the state of the collection import in the database ([2b87ffa](https://github.com/kranather/Bgg.Test.Ai/commit/2b87ffa119e67902aa49eeaaa1744f3a1db0b7d0))
+- **db**: look games up by an indexed normalized name for the deduplication ([147aeca](https://github.com/kranather/Bgg.Test.Ai/commit/147aeca0999c614a37dc7977034d00c40555ec49))
+- **db**: drop the legacy column gamesessions.date_options ([3e22f5e](https://github.com/kranather/Bgg.Test.Ai/commit/3e22f5ecd902e3bc8ded434b9534bd7ce7d68553))
+- **db**: use a date for the token expiry and a uuid with a foreign key for the favourite group ([410165e](https://github.com/kranather/Bgg.Test.Ai/commit/410165e2d4d430b97ca113c2d29483f4b84f019b))
+- **db**: add indexes for the sessions of a group, the scheduler and notifications ([8d49e9a](https://github.com/kranather/Bgg.Test.Ai/commit/8d49e9aa6ac533421df2057bc4f5afcd5f812a1e))
+- **db**: add GIN indexes on the JSONB lists searched with @> ([e1063aa](https://github.com/kranather/Bgg.Test.Ai/commit/e1063aa809b57527faaaf2b60e4d5b07d31ba754))
+- **db**: add the missing foreign keys ([8580cdd](https://github.com/kranather/Bgg.Test.Ai/commit/8580cdd9f8c288aaa7855b19a2de797ece0fd5ce))
+- **api**: put member and participant profiles in group and session responses ([c74f505](https://github.com/kranather/Bgg.Test.Ai/commit/c74f5059992cb3b49bb07569b8756e5fc38a5e1c))
+- **library**: let users hide a game from the sessions they create ([56153f1](https://github.com/kranather/Bgg.Test.Ai/commit/56153f1ac556baa1e24d4a71d1aaa23fcb47e9d1))
+- **auth**: require a custom header on cookie-authenticated writes (CSRF) ([66b73b2](https://github.com/kranather/Bgg.Test.Ai/commit/66b73b20534842cf54734258b7008f91cdf83252))
+- **users**: let users delete their account and all their data ([c266a38](https://github.com/kranather/Bgg.Test.Ai/commit/c266a3834b4190d8c95a0674ac25fcf172d3d492))
+- **auth**: let users ask for a new verification email ([c3c8753](https://github.com/kranather/Bgg.Test.Ai/commit/c3c8753fb545a704d293b11ffd721cbba9fe5c8b))
+- **auth**: rate limit login, register, resend-verification and direct-invite ([a2c8640](https://github.com/kranather/Bgg.Test.Ai/commit/a2c86401fdf6090529effa06738d243f836fc94a))
+
+#### Correzioni
+
+- **frontend**: give the page tests 30 seconds on the CI ([e79a52e](https://github.com/kranather/Bgg.Test.Ai/commit/e79a52ef5b93e5994db7ea452692a9444090c892))
+- **backend**: grant the app role the group tables and every later table ([7cc4a66](https://github.com/kranather/Bgg.Test.Ai/commit/7cc4a66d941797eeebf4b1ccb97269e172beb42a))
+- **backend**: minor cleanups of the review (sort order, LIKE wildcards, invite code) ([c5a38df](https://github.com/kranather/Bgg.Test.Ai/commit/c5a38dff4b86e485423a85b364e578c8a1c177ac))
+- **auth**: treat a Google token that cannot be decrypted as missing ([9d3c529](https://github.com/kranather/Bgg.Test.Ai/commit/9d3c529095ab76e43b6eba3592ca40a7d0c906af))
+- **email**: send emails in a thread so they do not block the event loop ([20d4ed0](https://github.com/kranather/Bgg.Test.Ai/commit/20d4ed0a17c0f7f0944c699c36224ea7e3f89054))
+- **auth**: create Google users with one shared function and a valid nickname ([14f35b6](https://github.com/kranather/Bgg.Test.Ai/commit/14f35b694a873e734f20ddfb4f3161a19d217f83))
+
+#### Prestazioni
+
+- **frontend**: read members and participants from the responses, not one request each ([4ade932](https://github.com/kranather/Bgg.Test.Ai/commit/4ade9321eb2856ad72ea4b07fee561a03ab8e18f))
+
+#### Refactor
+
+- **auth**: the web keeps its session in the HttpOnly cookie only ([9e3dea4](https://github.com/kranather/Bgg.Test.Ai/commit/9e3dea4a8724df406263ad2a0f862362ee66956d))
+- **frontend**: convert the pages, App and index to TypeScript ([8d95e2a](https://github.com/kranather/Bgg.Test.Ai/commit/8d95e2a9994d19d7a6a3b692f5f1eab6538bdd2d))
+- **frontend**: convert the components to TypeScript ([0d387a4](https://github.com/kranather/Bgg.Test.Ai/commit/0d387a40c8303ad729ccc1e903b2fd3bfd825a78))
+- **frontend**: convert the shadcn ui components to TypeScript ([80662c5](https://github.com/kranather/Bgg.Test.Ai/commit/80662c584925c4efbde50f3e7c0271554ba09dee))
+- **frontend**: convert helpers and AuthContext to TypeScript ([77ead0f](https://github.com/kranather/Bgg.Test.Ai/commit/77ead0f0b49d26ed1b0401953269c084d505f2b4))
+- **frontend**: add TypeScript and convert src/lib ([cabab55](https://github.com/kranather/Bgg.Test.Ai/commit/cabab556d44aa2910693361a1df00bff582e456a))
+- **backend**: the polls of a session become tables ([63ccb23](https://github.com/kranather/Bgg.Test.Ai/commit/63ccb2347979a34c1952a0c1cf016f65e22a5dd4))
+- **backend**: the participants of a session become a table ([639cbad](https://github.com/kranather/Bgg.Test.Ai/commit/639cbadd6defc3111eca15bab79dc7aad8b07ccd))
+- **backend**: members and invitations of a group become tables ([4dd6f1c](https://github.com/kranather/Bgg.Test.Ai/commit/4dd6f1c196b5a858320ab90e411bc0049c2f0949))
+- **frontend**: split the library page into a hook and one component per block ([0b35a48](https://github.com/kranather/Bgg.Test.Ai/commit/0b35a48d81454589b2a1b01e4fa37fba7f4c25c0))
+- **frontend**: split the session detail page into a hook and one component per section ([031d4f5](https://github.com/kranather/Bgg.Test.Ai/commit/031d4f55c3282ed8da29b243ddbc261714a78ade))
+- **frontend**: split the session creation wizard into a hook and one component per step ([41ebbb4](https://github.com/kranather/Bgg.Test.Ai/commit/41ebbb46e0c8494de97cf26631c01ff3f1ebf08e))
+- **frontend**: keep the session statuses in one module ([45bc995](https://github.com/kranather/Bgg.Test.Ai/commit/45bc995f4d12d8f7a3460e175fa62d88d0adda22))
+- **frontend**: one API client, back to the login on a 401, readable errors ([f9959b3](https://github.com/kranather/Bgg.Test.Ai/commit/f9959b319dc0e60d21e895ebeeb4e0073449d2e1))
+- **api**: declare the response model of every JSON endpoint ([a0fd8a7](https://github.com/kranather/Bgg.Test.Ai/commit/a0fd8a7717c0190511fa4b540a6ae046afb312ab))
+- **gamesessions**: move the session rules from the router to a service ([1c177c2](https://github.com/kranather/Bgg.Test.Ai/commit/1c177c2ed8333a93f8a642bf769e9d30c465d972))
+
+#### Pipeline e deploy
+
+- **cicd**: the bats check of the test runner matches only the command line ([03ecc79](https://github.com/kranather/Bgg.Test.Ai/commit/03ecc79f75868e64daddbc48d3cb79a10a61be4b))
+- **cicd**: run the production pipeline as a graph and use uv in migrate ([41b031c](https://github.com/kranather/Bgg.Test.Ai/commit/41b031c86fdef57ff4ad1e2fcf8044d107460440))
+- **backend**: run the backend tests in parallel processes ([72b2ea8](https://github.com/kranather/Bgg.Test.Ai/commit/72b2ea87c4b2aa8996b714b845181f69d9e5592f))
+- **frontend**: move from Create React App to Vite, Vitest and pnpm ([6ac4c53](https://github.com/kranather/Bgg.Test.Ai/commit/6ac4c53504ebdd35afa79c79a34daf9e30b20816))
+- **ci**: run the testing checks side by side and drop the noise of the builds ([396f29d](https://github.com/kranather/Bgg.Test.Ai/commit/396f29dc6158690357c6105af3223a116e977919))
+- **cicd**: start only one workflow on a manual run ([a9725b7](https://github.com/kranather/Bgg.Test.Ai/commit/a9725b74a5c2fccebf2c10b40f544a29fa5a130a))
+- **cicd**: always pick the workflow when starting a pipeline by hand ([33779e7](https://github.com/kranather/Bgg.Test.Ai/commit/33779e72591c1d39a4d7d1dd98700266db3dfe3d))
+- **cicd**: add the testing environment pipeline for CT 171 ([f6cc022](https://github.com/kranather/Bgg.Test.Ai/commit/f6cc0222f871354ff8903e97e69da29d5be7c4d6))
+
 ## v1.5.1 — 2026-11-30
 
 ### Per chi usa l'app
