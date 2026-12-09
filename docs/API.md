@@ -113,6 +113,7 @@ Sempre la libreria **dell'utente corrente**.
 |---|---|---|---|
 | GET | `/library/` | utente | Giochi posseduti, con `is_visible` |
 | POST | `/library/{game_id}` | utente | Aggiunge un gioco del catalogo |
+| DELETE | `/library/` | utente | Svuota la libreria, compresi i giochi nascosti; risponde `{"deleted": n}`. Catalogo e sessioni non cambiano. `409` se c'è un import della collezione BGG in corso (GH-9) |
 | DELETE | `/library/{game_id}` | utente | Rimuove |
 | PATCH | `/library/{game_id}/visibility?visible=` | utente | Nasconde/mostra il gioco nelle proposte per le sessioni; 404 se non è in libreria |
 

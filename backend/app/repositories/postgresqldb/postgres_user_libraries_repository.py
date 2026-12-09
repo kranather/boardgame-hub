@@ -101,6 +101,19 @@ class PostgresUserLibrariesRepository(PostgresRepository, UserLibrariesRepositor
             row.games = [g for g in row.games if g["boardgame_id"] != boardgame_id_str]
             flag_modified(row, "games")
 
+    async def clear(self, user_id: uuid.UUID) -> int:
+        async with self._db() as session:
+            row = await session.get(
+                UserLibraryTable, user_id, with_for_update=True, populate_existing=True
+            )
+            if not row or not row.games:
+                return 0
+
+            removed = len(row.games)
+            row.games = []
+            flag_modified(row, "games")
+            return removed
+
     async def set_visibility(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
     ) -> bool:

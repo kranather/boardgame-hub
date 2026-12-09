@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { LANGUAGES } from '@/i18n';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { DeleteAccountCard } from '../components/DeleteAccountCard';
+import { ClearLibraryCard } from '../components/ClearLibraryCard';
 import { SignOutEverywhereCard } from '../components/SignOutEverywhereCard';
 import {
   Bell,
@@ -616,6 +617,8 @@ export const SettingsPage = () => {
           {saving ? t('settings.saving') : t('settings.save')}
         </Button>
       </div>
+
+      <ClearLibraryCard />
 
       <SignOutEverywhereCard />
 
