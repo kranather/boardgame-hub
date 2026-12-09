@@ -115,7 +115,7 @@ erDiagram
 | `email` | text | no | Salvata in minuscolo; indice unico `ix_users_email_lower` su `lower(email)` (F1-09) |
 | `nickname` | text | no | Indice unico `ix_users_nickname_lower` su `lower(nickname)` |
 | `password_hash` | text | no | bcrypt (costo 12); per gli utenti Google è l'hash di un valore casuale |
-| `avatar_url`, `bgg_username` | text | sì | |
+| `avatar_url`, `bgg_username` | text | sì | `avatar_url`: indirizzo della foto, non l'immagine. Al login Google viene aggiornato con la foto attuale di Google, se l'utente non ne ha messa una sua nelle impostazioni (GH-8) |
 | `theme_preference` | varchar | no | default ORM `light`; la registrazione scrive `dark` |
 | `is_email_verified` | boolean | no | |
 | `created_at` | timestamptz | no | |

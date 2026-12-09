@@ -46,7 +46,7 @@ from app.dependencies import (
     get_user_repository,
 )
 from app.helpers.google_oauth_verifier import verify_google_id_token
-from app.helpers.google_user import create_google_user
+from app.helpers.google_user import create_google_user, refresh_google_avatar
 from app.helpers.helper_service import create_token
 from app.helpers.helper_user_service import get_current_user, set_auth_cookie
 from app.models.auth import GoogleMobileLoginRequest, TokenResponse
@@ -212,6 +212,9 @@ async def google_callback(
     token_version = 0
     if existing_user:
         await users_repo.upsert_oauth_account(existing_user.id, oauth_account)
+        await refresh_google_avatar(
+            users_repo, existing_user.id, existing_user.avatar_url, user_info.get("picture")
+        )
         user_id = existing_user.id
         token_version = existing_user.token_version
     else:
@@ -366,8 +369,11 @@ async def google_login_mobile(
             granted_scopes=merged_scopes,
         )
         await users_repo.upsert_oauth_account(existing_user.id, oauth_account)
+        avatar_url = await refresh_google_avatar(
+            users_repo, existing_user.id, existing_user.avatar_url, user_info.get("picture")
+        )
         user_id = existing_user.id
-        user_db = existing_user
+        user_db = existing_user.model_copy(update={"avatar_url": avatar_url})
     else:
         oauth_account = OAuthAccountSchemaDb(
             provider=OAuthProvider.GOOGLE,

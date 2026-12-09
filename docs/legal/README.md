@@ -38,6 +38,12 @@ Con soli cookie tecnici **il banner non serve** (Linee guida cookie del Garante,
 | Cloudflare | — | tutto il traffico verso l'app (TLS termina lì) |
 | BoardGameGeek | XML API (`config.py`) | immagini dei giochi e logo "Powered by BGG" (`cf.geekdo-images.com`) |
 
+**Immagini esterne: perché non le salviamo noi (GH-8, 2026-12-10).** Le immagini dei giochi e le foto del profilo restano sui server di BGG e di Google: nel DB c'è solo l'indirizzo.
+- **Cache:** BGG le serve da CloudFront con `Cache-Control: public, max-age=157680000` (5 anni), Google con `max-age=86400` (1 giorno). Una copia sul CT 170 non migliorerebbe la cache.
+- **Diritti:** le copertine sono protette dal copyright dei produttori o di chi le ha caricate su BGG; una copia sul nostro server sarebbe una riproduzione, mentre il link no. I termini d'uso dell'API XML di BGG vanno letti prima di cambiare idea.
+- **Peso:** il problema reale è il peso, perché `image_url` è l'originale caricato su BGG (circa 200-800 KB). Lo risolve la miniatura di BGG (GH-12).
+- **Foto Google:** le chiediamo senza `Referer` (`referrerPolicy="no-referrer"`), perché Google spesso rifiuta le richieste che arrivano da altri siti. Se non si carica, si vede l'iniziale del nome.
+
 Dal F6-07 (dicembre 2026) i caratteri (`@fontsource/manrope`, `@fontsource/inter`, `@fontsource/jetbrains-mono`, solo il sottoinsieme latino) e le quattro immagini della pagina iniziale e di accesso (`frontend/public/images/`, scaricate da Unsplash e Pexels, licenze che non chiedono attribuzione) sono nel bundle dell'app: Google Fonts, Unsplash e Pexels non vedono più l'IP dell'utente e sono fuori dall'informativa. Restano esterni le foto del profilo di Google, le immagini dei giochi e il logo di BoardGameGeek.
 
 ## Punti da decidere prima di pubblicare

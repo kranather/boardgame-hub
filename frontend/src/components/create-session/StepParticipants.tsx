@@ -6,6 +6,7 @@ import { Checkbox } from '../ui/checkbox';
 import { ArrowLeft, ArrowRight, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { CreateSessionForm } from './useCreateSessionForm';
+import { UserAvatar } from '../UserAvatar';
 
 export const StepParticipants = ({ canProceedStep2, groupMemberDetails, selectedParticipants, setSelectedParticipants, setStep, user }: Pick<CreateSessionForm, 'canProceedStep2' | 'groupMemberDetails' | 'selectedParticipants' | 'setSelectedParticipants' | 'setStep' | 'user'>) => (
   <Card className="bg-card border-border">
@@ -27,7 +28,6 @@ export const StepParticipants = ({ canProceedStep2, groupMemberDetails, selected
           {groupMemberDetails.map(member => {
             const isSelected = selectedParticipants.includes(member.user_id);
             const color = member.preferred_color || 'hsl(var(--primary))';
-            const initial = (member.display_name || member.nickname || '?')[0].toUpperCase();
             const isMe = member.user_id === user?.id;
             return (
               <div
@@ -41,16 +41,12 @@ export const StepParticipants = ({ canProceedStep2, groupMemberDetails, selected
                 )}
               >
                 <Checkbox checked={isSelected} onCheckedChange={() => {}} className="pointer-events-none shrink-0" />
-                {member.avatar_url ? (
-                  <img src={member.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover shrink-0" />
-                ) : (
-                  <div
-                    className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium text-white shrink-0"
-                    style={{ backgroundColor: color }}
-                  >
-                    {initial}
-                  </div>
-                )}
+                <UserAvatar
+                  url={member.avatar_url}
+                  name={member.display_name || member.nickname}
+                  color={color}
+                  textClassName="text-xs"
+                />
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-foreground truncate">
                     {member.display_name || member.nickname}

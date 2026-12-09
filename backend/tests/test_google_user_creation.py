@@ -149,3 +149,65 @@ async def test_web_callback_creates_the_same_user(client, monkeypatch, google_id
     me = await client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200, me.text
     assert me.json()["nickname"] == "mariotest"
+
+
+# --- the Google photo is kept up to date (GH-8) ------------------------------------
+
+PHOTO_OLD = "https://lh3.googleusercontent.com/a/old-photo=s96-c"
+PHOTO_NEW = "https://lh3.googleusercontent.com/a/new-photo=s96-c"
+
+
+@pytest.fixture
+def google_photo(monkeypatch):
+    """Google returns the photo in identity['picture'] for a fixed email."""
+    identity = {"email": "photo@" + EMAIL_DOMAIN, "picture": PHOTO_OLD}
+    monkeypatch.setattr(google_auth_router, "GOOGLE_CLIENT_ID", "client-id")
+    monkeypatch.setattr(
+        google_auth_router,
+        "verify_google_id_token",
+        lambda token, expected_nonce=None: dict(identity),
+    )
+    return identity
+
+
+async def _mobile_login(client) -> dict:
+    response = await client.post("/api/auth/google/mobile", json={"id_token": "x"})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_a_new_google_photo_replaces_the_old_one(client, google_photo):
+    assert (await _mobile_login(client))["user"]["avatar_url"] == PHOTO_OLD
+    google_photo["picture"] = PHOTO_NEW
+
+    login = await _mobile_login(client)
+
+    assert login["user"]["avatar_url"] == PHOTO_NEW
+    me = await client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {login['access_token']}"}
+    )
+    assert me.json()["avatar_url"] == PHOTO_NEW
+
+
+async def test_a_photo_chosen_in_settings_is_kept(client, google_photo):
+    login = await _mobile_login(client)
+    headers = {"Authorization": f"Bearer {login['access_token']}"}
+    custom = "https://example.com/me.png"
+    response = await client.patch("/api/users/me", json={"avatar_url": custom}, headers=headers)
+    assert response.status_code == 200, response.text
+    google_photo["picture"] = PHOTO_NEW
+
+    assert (await _mobile_login(client))["user"]["avatar_url"] == custom
+
+
+async def test_no_photo_from_google_keeps_the_saved_one(client, google_photo):
+    await _mobile_login(client)
+    google_photo["picture"] = None
+
+    assert (await _mobile_login(client))["user"]["avatar_url"] == PHOTO_OLD
+
+
+async def test_a_lookalike_host_is_not_a_google_photo():
+    assert google_user._is_google_photo(PHOTO_OLD)
+    assert not google_user._is_google_photo("https://googleusercontent.com.evil.example/x.png")
+    assert not google_user._is_google_photo("https://example.com/me.png")

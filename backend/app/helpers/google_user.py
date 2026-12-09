@@ -3,6 +3,7 @@ time, shared by the web flow (callback) and the mobile flow (F4-10)."""
 import re
 import secrets
 import uuid
+from urllib.parse import urlparse
 
 from app.helpers.helper_service import (
     generate_uuid,
@@ -19,6 +20,7 @@ from app.repositories.models.user_repo import (
     NewUserDb,
     NotificationSettingsSchemaDb,
     OAuthAccountSchemaDb,
+    UserUpdateDb,
 )
 
 _NICKNAME_BASE_MAX = 20
@@ -87,3 +89,28 @@ async def create_google_user(
     )
     await user_libraries_repo.create(UserLibraryDb(user_id=user_id, games=[]))
     return user_id
+
+
+def _is_google_photo(url: str) -> bool:
+    host = urlparse(url).hostname or ""
+    return host == "googleusercontent.com" or host.endswith(".googleusercontent.com")
+
+
+async def refresh_google_avatar(
+    users_repo: UserRepository,
+    user_id: uuid.UUID,
+    current: str | None,
+    picture: str | None,
+) -> str | None:
+    """Keep the Google photo up to date at every Google sign-in (GH-8).
+
+    It used to be saved only when the account was created: when Google
+    changed the address, the old one stopped loading. A photo the user set in
+    Settings (any other address) is never replaced. Returns the avatar to use.
+    """
+    if not picture or picture == current:
+        return current
+    if current and not _is_google_photo(current):
+        return current
+    await users_repo.update(user_id, UserUpdateDb(avatar_url=picture))
+    return picture
