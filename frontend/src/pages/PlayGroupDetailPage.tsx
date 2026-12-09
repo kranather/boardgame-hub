@@ -21,6 +21,7 @@ import { errorMessage } from '../lib/api';
 import { queryKeys } from '../lib/queryClient';
 import { groupSessions } from '../lib/sessionStatus';
 import type { GameSession, PlayGroup } from '../lib/types';
+import { UserAvatar } from '../components/UserAvatar';
 const PRESET_COLORS = [
   '#8b5cf6', '#3b82f6', '#06b6d4', '#22c55e',
   '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
@@ -355,21 +356,13 @@ export const PlayGroupDetailPage = () => {
                 className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 min-w-0"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  {member.avatar_url ? (
-                    <div
-                      className="h-10 w-10 rounded-full overflow-hidden shrink-0"
-                      style={{ outline: `2px solid ${memberColor}`, outlineOffset: '2px' }}
-                    >
-                      <img src={member.avatar_url} alt="" className="h-full w-full object-cover" />
-                    </div>
-                  ) : (
-                    <div
-                      className="h-10 w-10 rounded-full flex items-center justify-center text-sm font-medium text-white shrink-0"
-                      style={{ backgroundColor: memberColor }}
-                    >
-                      {(member.display_name || member.nickname || '?')[0].toUpperCase()}
-                    </div>
-                  )}
+                  <UserAvatar
+                    url={member.avatar_url}
+                    name={member.display_name || member.nickname}
+                    color={memberColor}
+                    ringColor={memberColor}
+                    className="h-10 w-10"
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-medium text-foreground truncate">

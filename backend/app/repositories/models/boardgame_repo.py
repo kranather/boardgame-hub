@@ -40,6 +40,7 @@ class BoardGameDb(BaseModel):
     playing_time: int | None = None
     year_released: int | None = None
     image_url: str | None = None
+    thumbnail_url: str | None = None
     description: str | None = None
     metadata_sources: List[MetadataSourceDb] = []
     bgg_id: str | None = None
@@ -79,6 +80,7 @@ class NewBoardGameDb(BaseModel):
     playing_time: int | None = None
     year_released: int | None = None
     image_url: str | None = None
+    thumbnail_url: str | None = None
     description: str | None = None
     metadata_sources: List[MetadataSourceDb] = []
     bgg_id: str | None = None
@@ -102,6 +104,7 @@ class UpdateBoardGameDb(BaseModel):
     playing_time: int | None = None
     year_released: int | None = None
     image_url: str | None = None
+    thumbnail_url: str | None = None
     description: str | None = None
     metadata_sources: List[MetadataSourceDb] = []
     bgg_id: str | None = None

@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { cn } from '../lib/utils';
 import { queryKeys } from '../lib/queryClient';
 import { PRIVACY_POLICY_URL } from '../lib/legal';
+import { UserAvatar } from './UserAvatar';
 import {
   dropdownNotifications,
   inviteResponseErrorMessage,
@@ -276,24 +277,12 @@ export const Layout = ({ children }: { children: ReactNode }) => {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="gap-2 rounded-full" data-testid="user-menu-btn">
-                    {user?.avatar_url ? (
-                      <div
-                        className="h-8 w-8 rounded-full overflow-hidden"
-                        style={{
-                          outline: `2px solid ${user?.preferred_color || 'hsl(var(--primary))'}`,
-                          outlineOffset: '2px',
-                        }}
-                      >
-                        <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
-                      </div>
-                    ) : (
-                      <div
-                        className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-medium text-white"
-                        style={{ backgroundColor: user?.preferred_color || 'hsl(var(--primary) / 0.2)' }}
-                      >
-                        {(user?.display_name || user?.nickname || '?')[0].toUpperCase()}
-                      </div>
-                    )}
+                    <UserAvatar
+                      url={user?.avatar_url}
+                      name={user?.display_name || user?.nickname}
+                      color={user?.preferred_color || 'hsl(var(--primary) / 0.2)'}
+                      ringColor={user?.preferred_color || 'hsl(var(--primary))'}
+                    />
                     <span className="hidden sm:inline text-foreground">{user?.display_name || user?.nickname}</span>
                     <ChevronDown className="h-4 w-4 text-muted-foreground" />
                   </Button>

@@ -41,6 +41,7 @@ class BggGameData(BaseModel):
     playing_time: int | None = None
     year_released: int | None = None
     image_url: str | None = None
+    thumbnail_url: str | None = None
     description: str | None = None
     subtype: str | None = None
     parent_bgg_id: str | None = None

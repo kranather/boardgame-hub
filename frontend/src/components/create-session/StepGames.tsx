@@ -13,6 +13,7 @@ import GameRichItem from '../GameRichItem';
 import { cn } from '../../lib/utils';
 import { groupEditions, representativeEdition, ownersLabel } from '../../lib/availableGames';
 import type { AvailableGame } from '../../lib/types';
+import { listImage } from '../../lib/library';
 import type { CreateSessionForm } from './useCreateSessionForm';
 
 export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSearch, gameSelectionType, gameSource, groupSize, handleFixedGameSelect, handleGameToggle, openExpansions, playerFilters, selectedExpansionsByGame, selectedGameIds, setFixedGameId, setGameSearch, setGameSelectionType, setGameSource, setOpenExpansions, setPlayerFilters, setSelectedExpansionsByGame, setSelectedGameIds, setShowGameSourcePicker, setSortBy, setStep, showGameSourcePicker, sortBy, navigate }: Pick<CreateSessionForm, 'availableGames' | 'canProceedStep4' | 'fixedGameId' | 'gameSearch' | 'gameSelectionType' | 'gameSource' | 'groupSize' | 'handleFixedGameSelect' | 'handleGameToggle' | 'openExpansions' | 'playerFilters' | 'selectedExpansionsByGame' | 'selectedGameIds' | 'setFixedGameId' | 'setGameSearch' | 'setGameSelectionType' | 'setGameSource' | 'setOpenExpansions' | 'setPlayerFilters' | 'setSelectedExpansionsByGame' | 'setSelectedGameIds' | 'setShowGameSourcePicker' | 'setSortBy' | 'setStep' | 'showGameSourcePicker' | 'sortBy'> & { navigate: (path: string) => void }) => (
@@ -298,8 +299,8 @@ export const StepGames = ({ availableGames, canProceedStep4, fixedGameId, gameSe
                         onClick={(e) => e.stopPropagation()}
                         className="self-center shrink-0"
                       />
-                      {exp.image_url
-                        ? <img src={exp.image_url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
+                      {listImage(exp)
+                        ? <img src={listImage(exp) ?? undefined} alt="" loading="lazy" decoding="async" className="h-8 w-8 rounded object-cover shrink-0" />
                         : <div className="h-8 w-8 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-4 w-4 text-muted-foreground" /></div>
                       }
                       <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{exp.canonical_name}</p>

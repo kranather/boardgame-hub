@@ -6,6 +6,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Dice6, Trash2, Plus } from 'lucide-react';
 import GameRichItem from '../GameRichItem';
 import { cn } from '../../lib/utils';
+import { listImage } from '../../lib/library';
 import type { SessionDetail } from './useSessionDetail';
 
 export const GameSection = ({ acceptedCount, canVote, games, handleOpenGamePicker, handleRemoveGameOption, isAdmin, selectedExpansionVotesByOption, selectedGameOptions, session, toggleExpansionVote, toggleGameOption }: Pick<SessionDetail, 'acceptedCount' | 'canVote' | 'games' | 'handleOpenGamePicker' | 'handleRemoveGameOption' | 'isAdmin' | 'selectedExpansionVotesByOption' | 'selectedGameOptions' | 'session' | 'toggleExpansionVote' | 'toggleGameOption'>) => (
@@ -38,8 +39,8 @@ export const GameSection = ({ acceptedCount, canVote, games, handleOpenGamePicke
                 return (
                   <div key={eid} className="ml-6 flex items-center gap-3 p-2 rounded-lg border border-primary/30 bg-primary/5">
                     <Checkbox checked disabled className="self-center shrink-0" />
-                    {exp.image_url
-                      ? <img src={exp.image_url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
+                    {listImage(exp)
+                      ? <img src={listImage(exp) ?? undefined} alt="" loading="lazy" decoding="async" className="h-8 w-8 rounded object-cover shrink-0" />
                       : <div className="h-8 w-8 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-4 w-4 text-muted-foreground" /></div>
                     }
                     <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{exp.canonical_name}</p>
@@ -73,8 +74,8 @@ export const GameSection = ({ acceptedCount, canVote, games, handleOpenGamePicke
                           expChecked ? "border-primary/50 bg-primary/5" : "border-border hover:bg-secondary/50"
                         )}
                       >
-                        {exp.image_url
-                          ? <img src={exp.image_url} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
+                        {listImage(exp)
+                          ? <img src={listImage(exp) ?? undefined} alt="" loading="lazy" decoding="async" className="h-8 w-8 rounded object-cover shrink-0" />
                           : <div className="h-8 w-8 rounded bg-secondary flex items-center justify-center shrink-0"><Dice6 className="h-4 w-4 text-muted-foreground" /></div>
                         }
                         <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{exp.canonical_name}</p>

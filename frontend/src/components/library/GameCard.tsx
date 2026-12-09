@@ -5,6 +5,7 @@ import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
 import { Dice6, Clock, Users, Star, Trash2, Eye, EyeOff } from 'lucide-react';
 import { isGameVisible } from '../../lib/library';
+import { GameImage } from '../GameImage';
 import type { LibraryGame } from '../../lib/types';
 
 interface GameCardProps {
@@ -24,12 +25,13 @@ export const GameCard = ({ game, index, onRemove, onToggleVisibility, onSelect, 
       style={{ animationDelay: `${index * 30}ms` }}
       onClick={onSelect}
     >
-      {game.image_url ? (
-        <div className="aspect-square overflow-hidden">
-          <img
-            src={game.image_url}
+      {game.image_url || game.thumbnail_url ? (
+        <div className="aspect-square overflow-hidden bg-secondary/50">
+          <GameImage
+            thumbnail={game.thumbnail_url}
+            image={game.image_url}
             alt={game.canonical_name}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="transition-transform duration-300 group-hover:scale-105"
           />
         </div>
       ) : (

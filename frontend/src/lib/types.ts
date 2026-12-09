@@ -53,6 +53,8 @@ export interface BoardGame {
   playing_time?: number | null;
   year_released?: number | null;
   image_url?: string | null;
+  /** BGG thumbnail, about 200x150 (GH-12); missing for games imported before */
+  thumbnail_url?: string | null;
   description?: string | null;
   bgg_id?: string | null;
   subtype?: string | null;

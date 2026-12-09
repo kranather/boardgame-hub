@@ -307,6 +307,7 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
     max_players_elem = item.find("maxplayers")
     playing_time_elem = item.find("playingtime")
     image_elem = item.find("image")
+    thumbnail_elem = item.find("thumbnail")
     description_elem = item.find("description")
     year_elem = item.find("yearpublished")
 
@@ -349,6 +350,7 @@ def _parse_bgg_thing(item: ET.Element, bgg_id: str) -> BggGameData:
         playing_time=_get_int(playing_time_elem),
         year_released=_get_int(year_elem),
         image_url=image_elem.text if image_elem is not None else None,
+        thumbnail_url=thumbnail_elem.text if thumbnail_elem is not None else None,
         description=description,
         subtype=item.get("type"),
         parent_bgg_id=parent_bgg_id,
@@ -521,6 +523,7 @@ async def _upsert_game(
         playing_time=game_data.playing_time,
         year_released=game_data.year_released,
         image_url=game_data.image_url,
+        thumbnail_url=game_data.thumbnail_url,
         description=game_data.description,
         bgg_id=game_data.bgg_id,
         subtype=game_data.subtype,

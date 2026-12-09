@@ -3,6 +3,7 @@ import { t } from 'i18next';
 import { Badge } from './ui/badge';
 import { PlayerCountBar } from './PlayerCountBar';
 import type { BoardGame } from '../lib/types';
+import { listImage } from '../lib/library';
 
 export const weightColor = (w: number) => {
   if (w <= 2) return '#4ade80';
@@ -54,10 +55,12 @@ const GameRichItem = ({ game, acceptedCount, voteCount }: GameRichItemProps) => 
     <div className="flex gap-3 flex-1 min-w-0">
       {/* Thumbnail — fixed column, vertically centered */}
       <div className="shrink-0 self-center">
-        {game.image_url ? (
+        {listImage(game) ? (
           <img
-            src={game.image_url}
+            src={listImage(game) ?? undefined}
             alt=""
+            loading="lazy"
+            decoding="async"
             className="h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem] rounded-lg object-cover"
           />
         ) : (
