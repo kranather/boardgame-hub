@@ -16,8 +16,8 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<LibraryFiltersState>({
-    minPlayers: null,
-    maxPlayers: null,
+    players: null,
+    bestOnly: false,
     minWeight: null,
     maxWeight: null,
     minTime: null,
@@ -35,8 +35,10 @@ export const useLibrary = ({ navigate }: { navigate: (path: string) => void }) =
   // list stays on screen: `loading` is only the first load.
   const params = new URLSearchParams();
   if (searchQuery) params.append('search', searchQuery);
-  if (filters.minPlayers) params.append('min_players', String(filters.minPlayers));
-  if (filters.maxPlayers) params.append('max_players', String(filters.maxPlayers));
+  if (filters.players) {
+    params.append('players', String(filters.players));
+    if (filters.bestOnly) params.append('best_only', 'true');
+  }
   const { data: games = [], isLoading: loading, error: loadError } = useQuery({
     queryKey: queryKeys.library(params.toString()),
     queryFn: async (): Promise<LibraryGame[]> => (await api().get(`/library?${params.toString()}`)).data.games,

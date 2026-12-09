@@ -1,9 +1,13 @@
-// Search box and players filter (F5-05).
+// Search box, players filter and "Best only" switch (F5-05, GH-13).
 import { t } from 'i18next';
 import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Switch } from '../ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Search } from 'lucide-react';
 import type { Library } from './useLibrary';
+
+const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 export const LibraryFilters = ({ searchQuery, setSearchQuery, filters, setFilters }: Pick<Library, 'searchQuery' | 'setSearchQuery' | 'filters' | 'setFilters'>) => (
   <div className="flex flex-col sm:flex-row gap-4">
@@ -17,21 +21,33 @@ export const LibraryFilters = ({ searchQuery, setSearchQuery, filters, setFilter
         data-testid="library-search-input"
       />
     </div>
-    <Select 
-      value={filters.minPlayers?.toString() || 'any'}
-      onValueChange={(v) => setFilters({ ...filters, minPlayers: v === 'any' ? null : parseInt(v) })}
-    >
-      <SelectTrigger className="w-40">
-        <SelectValue placeholder={t('library.detail.players')} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="any">{t('library.filters.any')}</SelectItem>
-        <SelectItem value="2">{t('library.filters.plus2')}</SelectItem>
-        <SelectItem value="3">{t('library.filters.plus3')}</SelectItem>
-        <SelectItem value="4">{t('library.filters.plus4')}</SelectItem>
-        <SelectItem value="5">{t('library.filters.plus5')}</SelectItem>
-        <SelectItem value="6">{t('library.filters.plus6')}</SelectItem>
-      </SelectContent>
-    </Select>
+    <div className="flex items-center gap-4">
+      <Select
+        value={filters.players?.toString() || 'any'}
+        onValueChange={(v) => setFilters(v === 'any'
+          ? { ...filters, players: null, bestOnly: false }
+          : { ...filters, players: parseInt(v) })}
+      >
+        <SelectTrigger className="w-48" aria-label={t('library.detail.players')}>
+          <SelectValue placeholder={t('library.detail.players')} />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="any">{t('library.filters.any')}</SelectItem>
+          {PLAYER_COUNTS.map((n) => (
+            <SelectItem key={n} value={String(n)}>{t('library.filters.players', { count: n })}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div className="flex items-center gap-2" title={t('library.filters.bestOnlyHint')}>
+        <Switch
+          id="library-best-only"
+          checked={filters.bestOnly}
+          disabled={filters.players === null}
+          onCheckedChange={(checked) => setFilters({ ...filters, bestOnly: checked })}
+          data-testid="library-best-only"
+        />
+        <Label htmlFor="library-best-only" className="whitespace-nowrap">{t('library.filters.bestOnly')}</Label>
+      </div>
+    </div>
   </div>
 );

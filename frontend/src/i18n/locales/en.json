@@ -582,11 +582,10 @@
     "filters": {
       "search": "Search your library...",
       "any": "Any players",
-      "plus2": "2+ players",
-      "plus3": "3+ players",
-      "plus4": "4+ players",
-      "plus5": "5+ players",
-      "plus6": "6+ players"
+      "players_one": "{{count}} player",
+      "players_other": "{{count}} players",
+      "bestOnly": "Best only",
+      "bestOnlyHint": "Only the games that BoardGameGeek voters rate best with this number of players"
     }
   },
   "errors": {

@@ -111,7 +111,7 @@ Sempre la libreria **dell'utente corrente**.
 
 | Metodo | Percorso | Chi | Note |
 |---|---|---|---|
-| GET | `/library/` | utente | Giochi posseduti, con `is_visible` |
+| GET | `/library/` | utente | Giochi posseduti, con `is_visible`. Filtri: `search`; `players=N` (giochi con `min_players <= N <= max_players`); con `players`, `best_only=true` tiene solo i giochi con `player_count[N] = "Best"` (GH-13). `min_players`/`max_players` restano per le app vecchie |
 | POST | `/library/{game_id}` | utente | Aggiunge un gioco del catalogo |
 | DELETE | `/library/` | utente | Svuota la libreria, compresi i giochi nascosti; risponde `{"deleted": n}`. Catalogo e sessioni non cambiano. `409` se c'è un import della collezione BGG in corso (GH-9) |
 | DELETE | `/library/{game_id}` | utente | Rimuove |

@@ -43,7 +43,7 @@ Un gruppo di amici che gioca da tavolo deve potersi organizzare senza chat infin
 ### Giochi e libreria
 
 - Catalogo di giochi condiviso tra tutti gli utenti, con deduplica dei nomi equivalenti e fonti dei metadati.
-- Libreria personale: aggiunta da catalogo, rimozione, ricerca e filtri (giocatori, durata, generi). Dalle impostazioni si svuota tutta la libreria, dopo una conferma (GH-9).
+- Libreria personale: aggiunta da catalogo, rimozione, ricerca e filtri (giocatori, con "Solo Best" dai voti di BoardGameGeek; durata, generi). Dalle impostazioni si svuota tutta la libreria, dopo una conferma (GH-9).
 - BoardGameGeek: ricerca, import del singolo gioco, import asincrono dell'intera collezione con avanzamento.
 - Dettagli: [`INTEGRATIONS.md`](INTEGRATIONS.md).
 

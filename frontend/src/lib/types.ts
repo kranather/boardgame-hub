@@ -99,8 +99,8 @@ export interface BggSearchResult {
 }
 
 export interface LibraryFiltersState {
-  minPlayers: number | null;
-  maxPlayers: number | null;
+  players: number | null;
+  bestOnly: boolean;
   minWeight: number | null;
   maxWeight: number | null;
   minTime: number | null;

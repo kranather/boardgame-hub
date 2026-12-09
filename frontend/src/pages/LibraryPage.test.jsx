@@ -82,13 +82,43 @@ test('typing in the search asks the library for it', async () => {
   await waitFor(() => expect(libraryCalls()).toContain('/library?search=az'));
 });
 
-test('the players filter asks the library for games with at least that many players', async () => {
+test('the players filter asks the library for games playable with that many players', async () => {
   renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   await click(screen.getByRole('combobox'));
-  await click(await screen.findByRole('option', { name: '3+ players' }));
+  await click(await screen.findByRole('option', { name: '3 players' }));
 
-  await waitFor(() => expect(libraryCalls()).toContain('/library?min_players=3'));
+  await waitFor(() => expect(libraryCalls()).toContain('/library?players=3'));
+});
+
+test('"Best only" works once a number of players is chosen (GH-13)', async () => {
+  renderWithClient(<LibraryPage />);
+  await screen.findByText('Catan');
+  const bestOnly = screen.getByRole('switch', { name: 'Best only' });
+  expect(bestOnly).toBeDisabled();
+
+  await click(screen.getByRole('combobox'));
+  await click(await screen.findByRole('option', { name: '2 players' }));
+  await waitFor(() => expect(bestOnly).toBeEnabled());
+  await click(bestOnly);
+
+  await waitFor(() => expect(libraryCalls()).toContain('/library?players=2&best_only=true'));
+});
+
+test('"Best only" turns off when the players go back to "Any"', async () => {
+  renderWithClient(<LibraryPage />);
+  await screen.findByText('Catan');
+  await click(screen.getByRole('combobox'));
+  await click(await screen.findByRole('option', { name: '2 players' }));
+  await click(screen.getByRole('switch', { name: 'Best only' }));
+  await waitFor(() => expect(libraryCalls()).toContain('/library?players=2&best_only=true'));
+
+  await click(screen.getByRole('combobox'));
+  await click(await screen.findByRole('option', { name: 'Any players' }));
+
+  const bestOnly = screen.getByRole('switch', { name: 'Best only' });
+  await waitFor(() => expect(bestOnly).toBeDisabled());
+  expect(bestOnly).not.toBeChecked();
 });
 
 test('a game is removed from the library', async () => {

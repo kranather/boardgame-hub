@@ -582,11 +582,10 @@
     "filters": {
       "search": "Cerca nella tua libreria...",
       "any": "Qualsiasi numero di giocatori",
-      "plus2": "2+ giocatori",
-      "plus3": "3+ giocatori",
-      "plus4": "4+ giocatori",
-      "plus5": "5+ giocatori",
-      "plus6": "6+ giocatori"
+      "players_one": "{{count}} giocatore",
+      "players_other": "{{count}} giocatori",
+      "bestOnly": "Solo Best",
+      "bestOnlyHint": "Solo i giochi che i votanti di BoardGameGeek considerano migliori con questo numero di giocatori"
     }
   },
   "errors": {
