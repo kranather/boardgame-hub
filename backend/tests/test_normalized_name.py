@@ -30,12 +30,11 @@ async def _stored(game_id) -> str:
         )).scalar_one()
 
 
-async def test_a_manual_game_and_an_imported_one_store_their_normalized_name(client, make_user):
-    user = await make_user()
-    manual = await _create_manual(client, user, "Château Roquefort")
+async def test_a_manual_game_and_an_imported_one_store_their_normalized_name():
+    manual = await _create_manual("Château Roquefort")
     imported = await _import_bgg("822", "Carcassonne 2nd Edition", 2015)
 
-    assert await _stored(manual["id"]) == normalize_game_name("Château Roquefort") == "chateau roquefort"
+    assert await _stored(manual) == normalize_game_name("Château Roquefort") == "chateau roquefort"
     assert await _stored(imported) == "carcassonne"
 
 
@@ -48,13 +47,12 @@ async def test_the_lookup_goes_through_the_index(client):
     assert "ix_boardgames_normalized_name" in plan, plan
 
 
-async def test_the_dedup_still_links_an_edition_to_the_manual_game(client, make_user):
-    user = await make_user()
-    manual = await _create_manual(client, user, "Carcassonne")
+async def test_the_dedup_still_links_an_edition_to_the_manual_game():
+    manual = await _create_manual("Carcassonne")
 
     game_id = await _import_bgg("822", "Carcassonne 2nd Edition")
 
-    assert str(game_id) == manual["id"]
+    assert str(game_id) == manual
 
 
 def test_the_migration_normalizes_exactly_like_the_application():

@@ -13,20 +13,6 @@ class MetadataSource(BaseModel):
     last_updated: datetime
 
 
-class BoardGameCreate(BaseModel):
-    canonical_name: str
-    min_players: int | None = None
-    max_players: int | None = None
-    player_count: Dict[int, RecommendType] | None = None
-    genres: List[str]| None = []
-    categories: List[str]| None = []
-    weight: float| None = None
-    playing_time: int| None = None
-    year_released: int| None = None
-    image_url: str| None = None
-    description: str| None = None
-
-
 class BoardGameResponse(BaseModel):
     model_config = ConfigDict(extra="ignore", from_attributes=True)
     id: uuid.UUID
@@ -111,14 +97,3 @@ class BoardGameMetadataResponse(BaseModel):
     source_count: int
     has_manual: bool
     has_bgg: bool
-
-class ExistingGameSummary(BaseModel):
-    id: str
-    canonical_name: str
-    source_count: int
-
-class CheckDuplicateResponse(BaseModel):
-    is_duplicate: bool
-    existing_game: ExistingGameSummary | None = None
-    normalized_input: str
-    normalized_match: str | None = None

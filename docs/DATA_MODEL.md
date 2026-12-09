@@ -221,7 +221,7 @@ I voti di chi rifiuta o esce dal gruppo vengono rimossi (F1-19, F1-20). Il codic
 | `weight`, `average_rating` | float | sì | Peso e voto medio BGG |
 | `image_url`, `description` | text | sì | |
 | `metadata_sources` | jsonb array | no | Da dove arrivano i dati, vedi sotto |
-| `bgg_id` | varchar | sì | Indice unico **parziale** `boardgames_bgg_id_unique WHERE bgg_id IS NOT NULL` (i giochi manuali non hanno `bgg_id`) |
+| `bgg_id` | varchar | sì | Indice unico **parziale** `boardgames_bgg_id_unique WHERE bgg_id IS NOT NULL` (i giochi inseriti a mano prima di Q7 non hanno `bgg_id`) |
 | `subtype` | varchar | sì | Tipo BGG: `boardgame` (gioco base) o `boardgameexpansion` |
 | `parent_bgg_id` | varchar | sì | Per le espansioni: `bgg_id` del gioco base |
 | `created_at` | timestamptz | no | |

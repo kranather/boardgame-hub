@@ -370,18 +370,45 @@ def make_group(client):
     return _make
 
 
+async def insert_manual_boardgame(name: str, **fields: Any) -> uuid.UUID:
+    """Insert a game without bgg_id and with a "manual" source, as the old
+    POST /boardgames did (removed with Q7): such rows can still be in the
+    database, and the BGG import links them by name."""
+    from app.helpers.helper_service import now_iso
+    from app.repositories.models.boardgame_repo import (
+        MetadataSourceDb, MetadataSourceType, NewBoardGameDb,
+    )
+    from app.repositories.postgresqldb.postgres_boardgames_repository import (
+        PostgresBoardGameRepository,
+    )
+
+    data = {"canonical_name": name, **fields}
+    return await PostgresBoardGameRepository().create(NewBoardGameDb(
+        id=uuid.uuid4(),
+        **data,
+        metadata_sources=[MetadataSourceDb(
+            source=MetadataSourceType.MANUAL, data=data, last_updated=now_iso(),
+        )],
+        bgg_id=None,
+        created_at=now_iso(),
+    ))
+
+
 @pytest.fixture
 def make_boardgame(client):
-    """Factory: create a manual boardgame (added to the owner's library)."""
+    """Factory: create a game without bgg_id in the owner's library."""
 
     async def _make(owner: ApiUser, name: str | None = None, **fields: Any) -> dict:
-        payload = {
-            "canonical_name": name or f"Game {uuid.uuid4().hex[:8]}",
-            "min_players": 2,
-            "max_players": 4,
-            **fields,
-        }
-        response = await client.post("/api/boardgames/", json=payload, headers=owner.headers)
+        from app.repositories.postgresqldb.postgres_user_libraries_repository import (
+            PostgresUserLibrariesRepository,
+        )
+
+        game_id = await insert_manual_boardgame(
+            name or f"Game {uuid.uuid4().hex[:8]}",
+            **{"min_players": 2, "max_players": 4, **fields},
+        )
+        await PostgresUserLibrariesRepository().add_boardgame(uuid.UUID(owner.id), game_id)
+        response = await client.get(f"/api/boardgames/{game_id}", headers=owner.headers)
         assert response.status_code == 200, response.text
         return response.json()
 

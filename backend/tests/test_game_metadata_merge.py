@@ -1,8 +1,8 @@
 """Metadata source merging (F1-10).
 
 Regression: adding a *new* metadata source to an existing game (e.g. a BGG
-import of a game first created manually, or a manual entry of a game that
-came from BGG) appended to the default list of UpdateBoardGameDb without
+import of a game first created manually, or a new import of the same BGG game)
+appended to the default list of UpdateBoardGameDb without
 marking the field as set, so the repository ignored it and the source was
 never stored.
 """
@@ -50,48 +50,24 @@ async def test_bgg_import_adds_source_to_manual_game(client, make_user, make_boa
     assert game["max_players"] == 4  # set manually by make_boardgame, kept
 
 
-async def test_manual_entry_adds_source_to_existing_game(client, make_user, make_boardgame):
-    owner = await make_user()
-    other = await make_user()
-    game = await make_boardgame(owner, name="Cascadia")
-    # Simulate a game that came from BGG only
-    from app.repositories.models.boardgame_repo import (
-        MetadataSourceDb, MetadataSourceType, UpdateBoardGameDb,
-    )
+async def test_same_source_is_replaced_not_duplicated(client, make_user):
+    from app.api.bgg_router import _upsert_game
+    from app.models.bgg import BggGameData
     from app.repositories.postgresqldb.postgres_boardgames_repository import (
         PostgresBoardGameRepository,
     )
-    await PostgresBoardGameRepository().update(
-        uuid.UUID(game["id"]),
-        UpdateBoardGameDb(metadata_sources=[MetadataSourceDb(
-            source=MetadataSourceType.BOARDGAMEGEEK, data={"bgg_id": "314343"},
-            last_updated=datetime.now(timezone.utc),
-        )]),
+
+    user = await make_user()
+    repo = PostgresBoardGameRepository()
+    game_id = await _upsert_game(BggGameData(bgg_id="342942", canonical_name="Ark Nova"), repo)
+
+    again = await _upsert_game(
+        BggGameData(bgg_id="342942", canonical_name="Ark Nova", playing_time=150), repo
     )
 
-    response = await client.post(
-        "/api/boardgames/", json={"canonical_name": "Cascadia"}, headers=other.headers
-    )
-
-    assert response.status_code == 200, response.text
-    assert response.json()["id"] == game["id"]
-    assert set(_sources(await _get_game(client, owner, game["id"]))) == {"boardgamegeek", "manual"}
-
-
-async def test_same_source_is_replaced_not_duplicated(client, make_user, make_boardgame):
-    owner = await make_user()
-    other = await make_user()
-    game = await make_boardgame(owner, name="Ark Nova")
-
-    response = await client.post(
-        "/api/boardgames/",
-        json={"canonical_name": "Ark Nova", "playing_time": 150},
-        headers=other.headers,
-    )
-
-    assert response.status_code == 200, response.text
-    sources = (await _get_game(client, owner, game["id"]))["metadata_sources"]
-    assert [s["source"] for s in sources] == ["manual"]
+    assert again == game_id
+    sources = (await _get_game(client, user, str(game_id)))["metadata_sources"]
+    assert [s["source"] for s in sources] == ["boardgamegeek"]
     assert sources[0]["data"]["playing_time"] == 150
 
 

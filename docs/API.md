@@ -101,9 +101,7 @@ Il catalogo dei giochi è **condiviso** tra tutti gli utenti.
 
 | Metodo | Percorso | Chi | Note |
 |---|---|---|---|
-| POST | `/boardgames/` | utente | Gioco manuale (deduplicato) aggiunto alla propria libreria |
 | GET | `/boardgames/` | utente | Catalogo; filtri `search`, `min_players`, `max_players`, `min_time`, `max_time`, `genres`, ... (vedi `/docs`) |
-| GET | `/boardgames/check-duplicate/{name}` | utente | Cerca giochi con nome equivalente |
 | GET | `/boardgames/{game_id}` | utente | |
 | GET | `/boardgames/{game_id}/sources` | utente | Fonti dei metadati |
 
