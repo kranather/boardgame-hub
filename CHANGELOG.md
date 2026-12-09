@@ -2,6 +2,35 @@
 
 Una sezione per versione, la più recente in alto, scritta dalla pipeline al rilascio (cicd/release-notes.sh, docs/RELEASE.md). Le versioni fino a v1.4.0 sono state ricostruite dai tag il 2026-11-29: non hanno righe per gli utenti né il numero del build.
 
+## v1.7.0 — 2026-12-09
+
+### Per chi usa l'app
+
+- nella libreria le immagini dei giochi compaiono subito in versione leggera e poi diventano nitide; per i giochi già in libreria serve rifare l'import della collezione BGG.
+- la foto del profilo Google si aggiorna a ogni accesso e, se non si carica, al suo posto compare l'iniziale del nome.
+- nell'app Android e sugli smartphone il cestino per togliere un gioco dalla libreria ora si vede sempre.
+- nella libreria il filtro dei giocatori mostra solo i giochi che si giocano con quel numero, e l'interruttore "Solo Best" lascia quelli migliori secondo BoardGameGeek.
+- dalle impostazioni ora si può svuotare tutta la libreria dei giochi, dopo una conferma.
+
+### Per chi sviluppa
+
+Build: [Woodpecker #32](https://cicd.lan.kranather.eu/repos/1/pipeline/32) · commit [f794d99](https://github.com/kranather/Bgg.Test.Ai/commit/f794d9962962d622ac595b06deb81024d596fb1f) · 2026-12-09
+
+#### Novità
+
+- **library**: BGG thumbnails for lists and a light library grid ([dbdad75](https://github.com/kranather/Bgg.Test.Ai/commit/dbdad754b3780626ae5ae9ce88d4f526dc90ba33))
+- **library**: players filter with a "Best only" switch ([88a9044](https://github.com/kranather/Bgg.Test.Ai/commit/88a90447986da39b153c764840c033a3ea19bc49))
+- **library**: clear the whole library from Settings ([c363215](https://github.com/kranather/Bgg.Test.Ai/commit/c363215f53f97babe055853d4d28e0fd9b237862))
+
+#### Correzioni
+
+- **avatar**: keep the Google photo up to date and fall back to the initial ([a520bfa](https://github.com/kranather/Bgg.Test.Ai/commit/a520bfabe1d994e057e8fee0b21f84ec857a20b5))
+- **library**: show the remove button on touch screens ([456ab92](https://github.com/kranather/Bgg.Test.Ai/commit/456ab9296ad97e8a64be5ffc17a695c1d285a551))
+
+#### Refactor
+
+- remove manual game creation ([e71b5b8](https://github.com/kranather/Bgg.Test.Ai/commit/e71b5b88a712a95632159c8fd4560afae4d976b7))
+
 ## v1.6.0 — 2026-12-04
 
 ### Per chi usa l'app
