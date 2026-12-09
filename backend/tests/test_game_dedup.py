@@ -32,12 +32,11 @@ async def _count_games() -> int:
         return (await session.execute(select(func.count()).select_from(BoardGameTable))).scalar_one()
 
 
-async def _create_manual(client, user, name: str, **fields) -> dict:
-    response = await client.post(
-        "/api/boardgames/", json={"canonical_name": name, **fields}, headers=user.headers
-    )
-    assert response.status_code == 200, response.text
-    return response.json()
+async def _create_manual(name: str, **fields) -> str:
+    """A game without bgg_id, as manual entry created them before Q7."""
+    from tests.conftest import insert_manual_boardgame
+
+    return str(await insert_manual_boardgame(name, **fields))
 
 
 async def test_same_name_different_bgg_ids_are_different_games():
@@ -55,49 +54,25 @@ async def test_editions_with_different_bgg_ids_are_not_merged():
     assert first != revised
 
 
-async def test_bgg_import_links_the_single_matching_manual_game(client, make_user):
-    user = await make_user()
-    manual = await _create_manual(client, user, "Spirit Island", year_released=2017)
+async def test_bgg_import_links_the_single_matching_manual_game():
+    manual = await _create_manual("Spirit Island", year_released=2017)
 
     game_id = await _import_bgg("162886", "Spirit Island", 2017)
 
-    assert str(game_id) == manual["id"]
+    assert str(game_id) == manual
     assert await _count_games() == 1
 
 
-async def test_bgg_import_does_not_link_manual_game_with_other_year(client, make_user):
-    user = await make_user()
-    manual = await _create_manual(client, user, "Dune", year_released=1979)
+async def test_bgg_import_does_not_link_manual_game_with_other_year():
+    manual = await _create_manual("Dune", year_released=1979)
 
     game_id = await _import_bgg("283355", "Dune", 2019)
 
-    assert str(game_id) != manual["id"]
+    assert str(game_id) != manual
     assert await _count_games() == 2
 
 
-async def test_ambiguous_manual_entry_creates_a_new_game(client, make_user):
-    await _import_bgg("121", "Dune", 1979)
-    await _import_bgg("283355", "Dune", 2019)
-    user = await make_user()
-
-    game = await _create_manual(client, user, "Dune")
-
-    assert game["bgg_id"] is None
-    assert await _count_games() == 3
-
-
-async def test_manual_entry_with_year_picks_the_right_edition(client, make_user):
-    await _import_bgg("121", "Dune", 1979)
-    dune_2019 = await _import_bgg("283355", "Dune", 2019)
-    user = await make_user()
-
-    game = await _create_manual(client, user, "Dune", year_released=2019)
-
-    assert game["id"] == str(dune_2019)
-    assert await _count_games() == 2
-
-
-async def test_dedup_works_beyond_the_first_1000_games(client, make_user):
+async def test_dedup_works_beyond_the_first_1000_games():
     from app.db import engine
 
     now = datetime.now(timezone.utc)
@@ -116,9 +91,8 @@ async def test_dedup_works_beyond_the_first_1000_games(client, make_user):
             ),
             rows,
         )
-    user = await make_user()
 
-    game = await _create_manual(client, user, "Twilight Imperium")
+    game_id = await _import_bgg("958", "Twilight Imperium")
 
-    assert game["id"] == str(target_id)
+    assert game_id == target_id
     assert await _count_games() == 1001

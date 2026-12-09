@@ -573,24 +573,6 @@
       "plus4": "4+ giocatori",
       "plus5": "5+ giocatori",
       "plus6": "6+ giocatori"
-    },
-    "manual": {
-      "title": "Aggiungi un gioco a mano",
-      "description": "Aggiungi un gioco alla tua collezione",
-      "name": "Nome del gioco *",
-      "minPlayers": "Giocatori minimi",
-      "maxPlayers": "Giocatori massimi",
-      "year": "Anno",
-      "time": "Durata (min)",
-      "weight": "Peso (1-5)",
-      "categories": "Categorie (separate da virgola)",
-      "categoriesPlaceholder": "Strategia, Famiglia, Economia",
-      "mechanics": "Meccaniche (separate da virgola)",
-      "mechanicsPlaceholder": "Piazzamento lavoratori, Gestione della mano",
-      "add": "Aggiungi",
-      "adding": "Aggiunta...",
-      "added": "Gioco aggiunto!",
-      "addFailed": "Non è stato possibile aggiungere il gioco"
     }
   },
   "errors": {

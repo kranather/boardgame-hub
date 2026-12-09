@@ -174,15 +174,6 @@ async def test_invited_user_ids_still_filter_participants(client, make_user, mak
     assert {p["user_id"] for p in session["participants"]} == {admin.id, invited.id}
 
 
-async def test_check_duplicate_named_sources_is_not_captured(client, make_user):
-    user = await make_user()
-
-    response = await client.get("/api/boardgames/check-duplicate/sources", headers=user.headers)
-
-    assert response.status_code == 200, response.text
-    assert response.json()["is_duplicate"] is False
-
-
 # ---------------------------------------------------------------------------
 # Group / session edge cases
 # ---------------------------------------------------------------------------

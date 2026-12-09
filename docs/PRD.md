@@ -66,7 +66,7 @@ Ogni voce rimanda al task o alla decisione aperta del [piano](plans/IMPROVEMENT_
 | Limite | Effetto | Riferimento |
 |---|---|---|
 | Registrazione nascosta solo nel frontend | `POST /api/auth/register` resta aperto a chi lo chiama direttamente | Q6 |
-| Inserimento manuale dei giochi disattivato nella UI | l'unica fonte di giochi è BoardGameGeek, che richiede il token BGG | Q7 |
+| Nessun inserimento manuale dei giochi | l'unica fonte di giochi è BoardGameGeek, che richiede il token BGG; un gioco che non è su BGG non si può aggiungere (decisione utente 2026-12-09) | Q7 |
 | UI solo in inglese | — | Q5, F6-04 |
 | Edizioni dello stesso gioco | compaiono come giochi distinti nella scelta | F5-15 |
 | Notifiche | aggiornate con polling periodico (30 s, sospeso a scheda nascosta), non in tempo reale | F5-02 |
@@ -87,4 +87,4 @@ Già pianificati, senza decisioni aperte:
 - **Refactor del backend** (sessione DB per richiesta, service delle sessioni, foreign key e indici) e **del frontend** (client API unico, cache delle richieste, pagine più piccole): fasi F4 e F5.
 - **Funzionalità minori** elencate nei limiti noti: F5-12, F5-13, F5-15.
 
-Decisioni aperte che cambiano il prodotto: autenticazione web solo via cookie (Q3), lingua (Q5), registrazione su invito (Q6), inserimento manuale dei giochi (Q7).
+Decisioni aperte che cambiano il prodotto: autenticazione web solo via cookie (Q3), lingua (Q5), registrazione su invito (Q6).

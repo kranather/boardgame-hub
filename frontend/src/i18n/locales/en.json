@@ -573,24 +573,6 @@
       "plus4": "4+ players",
       "plus5": "5+ players",
       "plus6": "6+ players"
-    },
-    "manual": {
-      "title": "Add Game Manually",
-      "description": "Add a game to your collection",
-      "name": "Game Name *",
-      "minPlayers": "Min Players",
-      "maxPlayers": "Max Players",
-      "year": "Year",
-      "time": "Playing Time (min)",
-      "weight": "Weight (1-5)",
-      "categories": "Categories (comma-separated)",
-      "categoriesPlaceholder": "Strategy, Family, Economic",
-      "mechanics": "Mechanics (comma-separated)",
-      "mechanicsPlaceholder": "Worker Placement, Hand Management",
-      "add": "Add Game",
-      "adding": "Adding...",
-      "added": "Game added!",
-      "addFailed": "Failed to add game"
     }
   },
   "errors": {

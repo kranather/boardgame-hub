@@ -32,24 +32,6 @@ async def _count_games(**where) -> int:
         return (await session.execute(query)).scalar_one()
 
 
-async def test_create_manual_boardgame_adds_it_to_library(client, make_user):
-    user = await make_user()
-
-    response = await client.post(
-        "/api/boardgames/",
-        json={"canonical_name": "Azul", "min_players": 2, "max_players": 4},
-        headers=user.headers,
-    )
-    assert response.status_code == 200, response.text
-    game = response.json()
-    assert game["canonical_name"] == "Azul"
-    assert game["bgg_id"] is None
-
-    response = await client.get("/api/library/", headers=user.headers)
-    assert response.status_code == 200
-    assert [g["id"] for g in response.json()["games"]] == [game["id"]]
-
-
 async def test_repository_create_returns_inserted_id():
     from app.repositories.postgresqldb.postgres_boardgames_repository import (
         PostgresBoardGameRepository,

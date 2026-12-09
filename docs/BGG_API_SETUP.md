@@ -95,7 +95,7 @@ Risposta senza token:
 - **Import singolo gioco** (`/api/bgg/import/{bgg_id}`)
 - **Import collezione completa** (`/api/bgg/import-collection/start`, poi `status` e `acknowledge`: job asincrono)
 
-> **Nota**: L'aggiunta manuale dei giochi funziona sempre, anche senza token BGG.
+> **Nota**: BoardGameGeek è l'unica fonte dei giochi: senza token BGG non se ne possono aggiungere. L'inserimento manuale è stato tolto (Q7, 2026-12-09).
 
 ---
 
