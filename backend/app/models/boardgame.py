@@ -27,6 +27,7 @@ class BoardGameResponse(BaseModel):
     playing_time: int| None = None
     year_released: int| None = None
     image_url: str| None = None
+    thumbnail_url: str| None = None
     description: str| None = None
     metadata_sources: List[MetadataSource] = []
     bgg_id: str| None = None
@@ -84,6 +85,7 @@ class BoardGame(BaseModel):
     playing_time: int| None = None
     year_released: int| None = None
     image_url: str| None = None
+    thumbnail_url: str| None = None
     description: str| None = None
     metadata_sources: List[MetadataSource] = []
     bgg_id: str| None = None

@@ -1,4 +1,4 @@
-import { hiddenCount, isGameVisible, withVisibility } from './library';
+import { hiddenCount, isGameVisible, listImage, withVisibility } from './library';
 
 const games = [
   { id: 'a', is_visible: true },
@@ -21,5 +21,17 @@ describe('library visibility helpers', () => {
   it('counts the hidden games', () => {
     expect(hiddenCount(games)).toBe(1);
     expect(hiddenCount(withVisibility(games, 'c', false))).toBe(2);
+  });
+});
+
+describe('listImage (GH-12)', () => {
+  it('prefers the BGG thumbnail', () => {
+    expect(listImage({ thumbnail_url: 'thumb', image_url: 'full' })).toBe('thumb');
+  });
+  it('falls back to the full image for games imported before', () => {
+    expect(listImage({ thumbnail_url: null, image_url: 'full' })).toBe('full');
+  });
+  it('is null without pictures', () => {
+    expect(listImage({})).toBeNull();
   });
 });

@@ -219,7 +219,8 @@ I voti di chi rifiuta o esce dal gruppo vengono rimossi (F1-19, F1-20). Il codic
 | `player_count` | jsonb object | sì | Raccomandazione per numero di giocatori, vedi sotto |
 | `genres`, `categories` | text[] | sì | Meccaniche e categorie BGG; l'ORM scrive `[]` ma il DB non ha default: una riga con NULL si legge come lista vuota (validator di `BoardGameDb`, F4-13) |
 | `weight`, `average_rating` | float | sì | Peso e voto medio BGG |
-| `image_url`, `description` | text | sì | |
+| `image_url`, `description` | text | sì | `image_url`: l'immagine originale su BGG (`__original`, circa 200-800 KB), usata nel dettaglio del gioco |
+| `thumbnail_url` | text | sì | La miniatura di BGG (circa 200×150, pochi KB): liste e prima immagine della griglia della libreria (GH-12, migrazione `3c4d5e6f7a8b`). Vuota per i giochi importati prima: la riempie il prossimo import BGG |
 | `metadata_sources` | jsonb array | no | Da dove arrivano i dati, vedi sotto |
 | `bgg_id` | varchar | sì | Indice unico **parziale** `boardgames_bgg_id_unique WHERE bgg_id IS NOT NULL` (i giochi inseriti a mano prima di Q7 non hanno `bgg_id`) |
 | `subtype` | varchar | sì | Tipo BGG: `boardgame` (gioco base) o `boardgameexpansion` |

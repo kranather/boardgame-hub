@@ -112,6 +112,7 @@ async def merge_game_metadata(
             "playing_time",
             "weight",
             "image_url",
+            "thumbnail_url",
             "description",
             "year_released",
         ]:

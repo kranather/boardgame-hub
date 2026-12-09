@@ -111,6 +111,7 @@ class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
                 playing_time=boardgame.playing_time,
                 year_released=boardgame.year_released,
                 image_url=boardgame.image_url,
+                thumbnail_url=boardgame.thumbnail_url,
                 description=boardgame.description,
                 metadata_sources=[s.model_dump(mode="json") for s in boardgame.metadata_sources],
                 bgg_id=boardgame.bgg_id,
@@ -151,6 +152,7 @@ class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
             if 'playing_time'    in explicitly_set: row.playing_time    = update_data.playing_time
             if 'year_released' in explicitly_set: row.year_released = update_data.year_released
             if 'image_url'     in explicitly_set: row.image_url     = update_data.image_url
+            if 'thumbnail_url' in explicitly_set: row.thumbnail_url = update_data.thumbnail_url
             if 'description'   in explicitly_set: row.description   = update_data.description
             if 'metadata_sources' in explicitly_set: row.metadata_sources = [s.model_dump(mode="json") for s in update_data.metadata_sources]
             if 'bgg_id'           in explicitly_set: row.bgg_id           = update_data.bgg_id
