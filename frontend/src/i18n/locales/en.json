@@ -526,6 +526,7 @@
     "hide": "Hide from sessions",
     "hiddenHint": "Hidden from sessions: click to offer it again",
     "show": "Show in sessions",
+    "remove": "Remove from library",
     "expansions": "Expansions",
     "bgg": {
       "button": "Search BGG",

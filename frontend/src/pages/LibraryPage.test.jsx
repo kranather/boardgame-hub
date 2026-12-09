@@ -125,7 +125,7 @@ test('a game is removed from the library', async () => {
   renderWithClient(<LibraryPage />);
   await screen.findByText('Catan');
   const card = screen.getByText('Catan').closest('.group');
-  await click(card.querySelector('button.top-2.right-2'));
+  await click(within(card).getByRole('button', { name: 'Remove from library' }));
 
   await waitFor(() => expect(mockApi.delete).toHaveBeenCalledWith('/library/g1'));
   expect(toast.success).toHaveBeenCalledWith('Game removed from library');
