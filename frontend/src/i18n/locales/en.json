@@ -45,7 +45,9 @@
     "delete": "Delete",
     "continue": "Continue",
     "back": "Back",
-    "next": "Next"
+    "next": "Next",
+    "yes": "Yes",
+    "no": "No"
   },
   "footer": {
     "poweredBy": "Powered by BoardGameGeek",
@@ -193,6 +195,18 @@
       "busy": "Signing out...",
       "done": "Signed out of all devices",
       "failed": "Could not sign out of all devices. Try again later."
+    },
+    "clearLibrary": {
+      "title": "Library",
+      "description": "Remove every game from your library, hidden ones too. Sessions already created keep their games.",
+      "button": "Clear library",
+      "busy": "Clearing...",
+      "confirmTitle": "Are you sure?",
+      "confirmDescription": "Every game will be removed from your library. You can import them again from BoardGameGeek.",
+      "done_one": "Removed {{count}} game from your library",
+      "done_other": "Removed {{count}} games from your library",
+      "importRunning": "A BoardGameGeek import is running: wait for it to finish, then try again.",
+      "failed": "Could not clear the library. Try again later."
     },
     "deleteAccount": {
       "title": "Delete account",

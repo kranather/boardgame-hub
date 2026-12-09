@@ -1,11 +1,16 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from app.models.common import MessageResponse
+from app.models.common import DeletedResponse, MessageResponse
 from app.helpers.helper_user_service import get_current_user
 
 from app.models.boardgame import BoardGameResponse, LibraryGameResponse, UserLibraryResponse
-from app.dependencies import get_boardgames_repository, get_user_libraries_repository
+from app.dependencies import (
+    get_boardgames_repository,
+    get_import_job_repository,
+    get_user_libraries_repository,
+)
+from app.repositories.abstractions.import_job_repository import ImportJobRepository
 from app.repositories.abstractions.user_libraries_repository import (
     UserLibrariesRepository,
 )
@@ -58,6 +63,25 @@ async def get_my_library(
         ],
         total=len(games),
     )
+
+
+@library_router.delete("/", response_model=DeletedResponse)
+async def clear_my_library(
+    current_user: UserResponse = Depends(get_current_user),
+    user_libraries_repo: UserLibrariesRepository = Depends(
+        get_user_libraries_repository
+    ),
+    import_jobs_repo: ImportJobRepository = Depends(get_import_job_repository),
+):
+    """Remove every game from the caller's library (GH-9). The catalogue and
+    the sessions are not touched. Refused while a BGG collection import is
+    running, which would fill the library again."""
+    job = await import_jobs_repo.get(current_user.id)
+    if job is not None and job.status == "running":
+        raise HTTPException(status_code=409, detail="Import in progress")
+
+    removed = await user_libraries_repo.clear(current_user.id)
+    return DeletedResponse(deleted=removed)
 
 
 @library_router.post("/{game_id}", response_model=MessageResponse)

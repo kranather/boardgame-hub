@@ -45,7 +45,9 @@
     "delete": "Elimina",
     "continue": "Continua",
     "back": "Indietro",
-    "next": "Avanti"
+    "next": "Avanti",
+    "yes": "Sì",
+    "no": "No"
   },
   "footer": {
     "poweredBy": "Con dati di BoardGameGeek",
@@ -193,6 +195,18 @@
       "busy": "Uscita in corso...",
       "done": "Sei uscito da tutti i dispositivi",
       "failed": "Non è stato possibile uscire da tutti i dispositivi. Riprova più tardi."
+    },
+    "clearLibrary": {
+      "title": "Libreria",
+      "description": "Togli tutti i giochi dalla tua libreria, anche quelli nascosti. Le sessioni già create mantengono i loro giochi.",
+      "button": "Svuota libreria",
+      "busy": "Svuoto...",
+      "confirmTitle": "Sei sicuro?",
+      "confirmDescription": "Tutti i giochi verranno tolti dalla tua libreria. Potrai importarli di nuovo da BoardGameGeek.",
+      "done_one": "Tolto {{count}} gioco dalla tua libreria",
+      "done_other": "Tolti {{count}} giochi dalla tua libreria",
+      "importRunning": "È in corso un import da BoardGameGeek: aspetta che finisca e riprova.",
+      "failed": "Non è stato possibile svuotare la libreria. Riprova più tardi."
     },
     "deleteAccount": {
       "title": "Elimina l'account",

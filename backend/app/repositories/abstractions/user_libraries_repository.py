@@ -34,6 +34,12 @@ class UserLibrariesRepository(ABC):
         pass
 
     @abstractmethod
+    async def clear(self, user_id: uuid.UUID) -> int:
+        """Remove every game from the user's library, keeping the library.
+        Returns how many games were removed (0 if there is no library)."""
+        pass
+
+    @abstractmethod
     async def set_visibility(
         self, user_id: uuid.UUID, boardgame_id: uuid.UUID, is_visible: bool = True
     ) -> bool:
