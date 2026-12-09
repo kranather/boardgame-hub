@@ -80,8 +80,13 @@ export const GameCard = ({ game, index, onRemove, onToggleVisibility, onSelect, 
       <Button
         variant="ghost"
         size="icon"
-        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full h-8 w-8"
+        // Shown on hover with a mouse; always on touch screens, which have no
+        // hover (GH-10); and with the keyboard focus.
+        className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100 transition-opacity bg-background/80 hover:bg-destructive hover:text-destructive-foreground rounded-full h-8 w-8"
         onClick={(e) => { e.stopPropagation(); onRemove(); }}
+        title={t('library.remove')}
+        aria-label={t('library.remove')}
+        data-testid={`library-remove-${game.id}`}
       >
         <Trash2 className="h-4 w-4" />
       </Button>
