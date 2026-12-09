@@ -120,6 +120,10 @@ class BoardGameNameEntry(BaseModel):
 class BoardGameFilter(BaseModel):
     game_ids: List[uuid.UUID] | None = None
     canonical_name: str | None = None
+    # games playable with exactly this many players: min <= N <= max (GH-13)
+    players: int | None = None
+    # with `players`: only the games that BGG voters rate "Best" at N
+    best_only: bool = False
     min_players: int | None = None
     max_players: int | None = None
     min_weight: float | None = None

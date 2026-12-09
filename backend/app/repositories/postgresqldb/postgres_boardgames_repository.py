@@ -13,6 +13,7 @@ from app.repositories.models.boardgame_repo import (
     BoardGameDb,
     BoardGameFilter,
     NewBoardGameDb,
+    RecommendType,
     UpdateBoardGameDb,
 )
 
@@ -169,6 +170,17 @@ class PostgresBoardGameRepository(PostgresRepository, BoardgamesRepository):
             # "%" and "_" typed by the user are letters, not wildcards (F4-13)
             pattern = f"%{_escape_like(filter.canonical_name)}%"
             query = query.where(BoardGameTable.canonical_name.ilike(pattern, escape="\\"))
+        if filter.players is not None:
+            query = query.where(
+                BoardGameTable.min_players <= filter.players,
+                BoardGameTable.max_players >= filter.players,
+            )
+            if filter.best_only:
+                # player_count is JSONB {"2": "Best", ...}; NULL never matches
+                query = query.where(
+                    BoardGameTable.player_count[str(filter.players)].astext
+                    == RecommendType.BEST.value
+                )
         if filter.min_players is not None:
             query = query.where(BoardGameTable.min_players <= filter.min_players)
         if filter.max_players is not None:

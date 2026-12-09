@@ -172,3 +172,51 @@ async def test_clear_is_allowed_after_the_import_has_finished(client, make_user,
 
     assert response.status_code == 200, response.text
     assert response.json() == {"deleted": 1}
+
+
+# ---------------------------------------------------------------------------
+# Players filter with "Best only" (GH-13)
+# ---------------------------------------------------------------------------
+
+async def _names(client, user, **params) -> set[str]:
+    response = await client.get("/api/library/", params=params, headers=user.headers)
+    assert response.status_code == 200, response.text
+    return {g["canonical_name"] for g in response.json()["games"]}
+
+
+async def _shelf(user, make_boardgame) -> None:
+    await make_boardgame(user, name="Duo", min_players=1, max_players=2,
+                         player_count={1: "Recommended", 2: "Best"})
+    await make_boardgame(user, name="Family", min_players=2, max_players=4,
+                         player_count={2: "Recommended", 3: "Best", 4: "Best"})
+    await make_boardgame(user, name="Party", min_players=3, max_players=8,
+                         player_count={3: "Not Recommended", 4: "Recommended", 6: "Best"})
+    await make_boardgame(user, name="No votes", min_players=2, max_players=4, player_count=None)
+
+
+async def test_players_filter_keeps_only_games_playable_with_that_number(client, make_user, make_boardgame):
+    # Regression: only min_players <= N was checked, so a 1-2 player game
+    # was offered for 4 players.
+    user = await make_user()
+    await _shelf(user, make_boardgame)
+
+    assert await _names(client, user, players=4) == {"Family", "Party", "No votes"}
+    assert await _names(client, user, players=1) == {"Duo"}
+    assert await _names(client, user, players=8) == {"Party"}
+
+
+async def test_best_only_keeps_the_games_best_with_that_number(client, make_user, make_boardgame):
+    user = await make_user()
+    await _shelf(user, make_boardgame)
+
+    assert await _names(client, user, players=2, best_only="true") == {"Duo"}
+    assert await _names(client, user, players=4, best_only="true") == {"Family"}
+    # "Recommended" is not enough, and games without BGG votes never match
+    assert await _names(client, user, players=5, best_only="true") == set()
+
+
+async def test_best_only_without_players_changes_nothing(client, make_user, make_boardgame):
+    user = await make_user()
+    await _shelf(user, make_boardgame)
+
+    assert await _names(client, user, best_only="true") == {"Duo", "Family", "Party", "No votes"}

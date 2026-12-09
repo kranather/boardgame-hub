@@ -27,6 +27,9 @@ library_router = APIRouter(prefix="/library", tags=["library"])
 @library_router.get("/", response_model=UserLibraryResponse)
 async def get_my_library(
     search: str | None = None,
+    players: int | None = Query(None, ge=1),
+    best_only: bool = False,
+    # kept for apps that still send them; the web app sends `players` (GH-13)
     min_players: int | None = None,
     max_players: int | None = None,
     current_user: UserResponse = Depends(get_current_user),
@@ -46,6 +49,9 @@ async def get_my_library(
 
     if search:
         boardgame_filter.canonical_name = search
+    if players:
+        boardgame_filter.players = players
+        boardgame_filter.best_only = best_only
     if min_players:
         boardgame_filter.min_players = min_players
     if max_players:
