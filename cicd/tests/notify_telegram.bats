@@ -11,13 +11,13 @@ setup() {
   unset TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID ENV_LABEL
   export REQUEST="$BATS_TEST_TMPDIR/request"
   # curl: keeps its arguments and its standard input (the URL with the token),
-  # prints the HTTP code FAKE_HTTP_CODE and exits with FAKE_CURL_STATUS
+  # prints FAKE_BODY and the HTTP code FAKE_HTTP_CODE, and exits with FAKE_CURL_STATUS
   cat > "$FAKE_BIN/curl" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "$REQUEST"
 cat > "$REQUEST.config"
 echo "curl: (fake) https://api.telegram.org/bot123456:fake-token/sendMessage" >&2
-printf '%s' "${FAKE_HTTP_CODE:-200}"
+printf '%s\n%s' "${FAKE_BODY:-}" "${FAKE_HTTP_CODE:-200}"
 exit "${FAKE_CURL_STATUS:-0}"
 FAKE
   # git: the title of the commit, or failure with FAKE_GIT_FAIL=1
@@ -86,6 +86,14 @@ sent() { grep -qxF -- "$1" "$REQUEST"; }
   assert_success
   [[ "$output" == *"Telegram ha risposto 401"* ]]
   [[ "$output" != *"$TOKEN"* ]]
+}
+
+@test "Telegram refuses: the log says why" {
+  FAKE_HTTP_CODE=400 FAKE_BODY='{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}' \
+    run bash "$SCRIPT" start
+
+  assert_success
+  [[ "$output" == *"Telegram ha risposto 400: Bad Request: chat not found"* ]]
 }
 
 @test "missing secrets or wrong argument: a warning, exit status 0, no request" {
