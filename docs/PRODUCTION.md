@@ -64,11 +64,12 @@ In Woodpecker: repository → **Run pipeline** (evento `manual`) → branch **`m
 
 ## Gli step
 
-Dal F9-08 gli step girano come un **grafo** (`depends_on`, come nel testing): dopo `branch` partono insieme `shellcheck`, `bats`, `backend-checks` e `version`; `frontend-build` parte quando `version` ha finito; `db-backup` parte solo quando tutti i controlli e la build sono passati; da lì in poi uno dopo l'altro (`db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`, `build-apk`, `release`). Woodpecker avvia subito ogni step senza `depends_on`, quindi ogni step lo dichiara. `version` non ha `when`: fuori da `main` si salta da solo ([`version.sh`](../cicd/ci/version.sh)), perché la build ci dipende e un passo saltato da cui dipende un altro è meglio non usarlo. `migrate` installa le dipendenze con `uv`.
+Dal F9-08 gli step girano come un **grafo** (`depends_on`, come nel testing): dopo `branch` partono insieme `notify-start`, `shellcheck`, `bats`, `backend-checks` e `version`; `frontend-build` parte quando `version` ha finito; `db-backup` parte solo quando tutti i controlli e la build sono passati; da lì in poi uno dopo l'altro (`db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`, `build-apk`, `release`). Woodpecker avvia subito ogni step senza `depends_on`, quindi ogni step lo dichiara. `version` non ha `when`: fuori da `main` si salta da solo ([`version.sh`](../cicd/ci/version.sh)), perché la build ci dipende e un passo saltato da cui dipende un altro è meglio non usarlo. `migrate` installa le dipendenze con `uv`.
 
 | Step | Immagine | Cosa fa | Se fallisce |
 |---|---|---|---|
 | `branch` | `alpine:3.20` | [`guard-branch.sh`](../cicd/ci/guard-branch.sh): `main`, oppure `DEPLOY_ANY_BRANCH=yes`; il CT 170 deve essere in [`cicd/known_hosts`](../cicd/known_hosts) | nulla è stato toccato |
+| `notify-start` | `alpine:3.20` | messaggio Telegram "started" ([Notifiche Telegram](#notifiche-telegram)) | niente: la pipeline prosegue |
 | `shellcheck`, `bats` | versioni fissate | script di deploy e di CI, test di `cicd/tests/` (anche il calcolo della versione, su un repository git temporaneo: lo step installa `git`) | nulla è stato toccato |
 | `backend-checks` | `python:3.12.3` | `ruff`, `mypy`, `pytest` su un PostgreSQL usa e getta (servizio `postgres-test`, con `fsync` spento da `fast_test_database.py`: la suite fa migliaia di commit), con i test divisi in processi paralleli (`cicd/ci/run_backend_tests.py`, `BACKEND_TEST_PROCESSES`, un database per processo, gruppi bilanciati con `backend-test-weights.json`) | nulla è stato toccato |
 | `version` (fa qualcosa solo su `main`) | `node:24.11` | [`version.sh prepare`](../cicd/ci/version.sh): nuova versione in `frontend/package.json` (Conventional Commits, [`RELEASE.md`](RELEASE.md)), **senza commit** | nulla è stato toccato |
@@ -81,10 +82,20 @@ Dal F9-08 gli step girano come un **grafo** (`depends_on`, come nel testing): do
 | `deploy-frontend` | `alpine:3.20` | [`remote-deploy.sh frontend`](../cicd/ci/remote-deploy.sh): `rsync` della build, poi [`deploy-nginx.sh`](../cicd/deploy-nginx.sh): configurazione, `nginx -t`, reload, controllo dei due host | configurazione non valida → rimessa la precedente |
 | `build-apk` (solo `main`) | `mingc/android-build-box` (fissata per digest, F8-11) | [`build-apk.sh`](../cicd/ci/build-apk.sh): APK firmato `com.boardgame.hub` dalla build dello step `frontend-build`, in `dist/` | sito già aggiornato, nessun tag |
 | `release` (solo `main`) | `node:24.11` | [`version.sh publish`](../cicd/ci/version.sh) (commit `chore(release)`, tag, push su `main`), poi [`github-release.sh`](../cicd/ci/github-release.sh) con l'APK | sito già aggiornato, versione non pubblicata |
+| `notify-end` (su `main`, dopo `release`), `notify-end-branch` (altri branch, dopo `deploy-frontend`) | `alpine:3.20` | messaggio Telegram "success" o "failure" | niente |
 
 - L'ordine è voluto. Prima vengono i controlli, che non toccano nulla. Il database si migra solo quando codice e build sono buoni, e solo dopo che un backup è stato fatto, controllato e copiato sul CT 170: se `db-backup` o `db-backup-store` falliscono, la pipeline si ferma lì. La versione si pubblica solo dopo un deploy riuscito (F8-09): un build fallito non lascia tag.
 - Nel file YAML non c'è nessun `$`. Woodpecker sostituisce le variabili nel file prima di eseguirlo, e una sconosciuta diventa vuota senza errori. Un test `bats` lo controlla.
 - Lo step `release` fa un commit su `main`. Il merge successivo `development` → `main` non va in conflitto, perché `development` non tocca la riga della versione.
+
+## Notifiche Telegram
+
+Il bot "HomeLab alert" scrive quando una pipeline, di produzione o di testing, parte e quando finisce (issue GH-25, [`notify-telegram.sh`](../cicd/ci/notify-telegram.sh)). Il messaggio ha ambiente, branch, commit (SHA corto e titolo), esito (`started`, `success`, `failure`) e link alla pipeline; il link si apre solo dalla LAN.
+
+- **Segreti:** `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`, **gli stessi per le due pipeline** (senza `_TEST`), limitati all'evento `manual`. Devono esistere **prima** di lanciare una pipeline: con un segreto mancante Woodpecker non la compila e non parte nessuno step.
+- **Mai bloccante:** lo script esce sempre con 0, `curl` aspetta al massimo 10 secondi e gli step hanno `failure: ignore`. Se il messaggio non parte, il motivo è nel log dello step.
+- **Il token non finisce nei log:** `curl` legge l'URL dallo standard input e i suoi messaggi d'errore sono scartati.
+- **Fine dopo un errore:** gli step di fine hanno `status: [success, failure]` e leggono `CI_PIPELINE_STATUS`. Se la pipeline viene uccisa (*killed*) o annullata, il messaggio di fine può non arrivare.
 
 ## Configurazione e segreti
 
@@ -106,6 +117,7 @@ Segreti di Woodpecker, tutti limitati all'evento `manual`. Un test `bats` contro
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `deploy-backend` (il client id anche in `frontend-build`) | client OAuth **Web** |
 | `BGG_API_TOKEN`, `EMAIL_API_TOKEN`, `SEQ_API_KEY` | `deploy-backend` | BoardGameGeek, Resend, Seq (`boardgamehub-backend`, solo `Ingest`) |
 | `GITHUB_TOKEN` | `version`, `release` | push di commit e tag, release |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | `notify-start`, `notify-end`, `notify-end-branch` | bot e chat delle [notifiche](#notifiche-telegram), condivisi con il testing |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | `build-apk` | keystore PKCS12 di produzione (le due password coincidono) |
 
 Un segreto che finisce nel `.env` del backend ha lo **stesso nome** della variabile letta dall'app (per esempio `BGG_API_TOKEN`, come in `backend/env.example`); un test `bats` lo controlla. Fanno eccezione le due password del DB, che entrano negli URL `DATABASE_URL*`, e la chiave SSH e il keystore, che nel `.env` non ci vanno.
