@@ -93,7 +93,7 @@ Dal F9-08 gli step girano come un **grafo** (`depends_on`, come nel testing): do
 Il bot "HomeLab alert" scrive quando una pipeline, di produzione o di testing, parte e quando finisce (issue GH-25, [`notify-telegram.sh`](../cicd/ci/notify-telegram.sh)). Il messaggio ha ambiente, branch, commit (SHA corto e titolo), esito (`started`, `success`, `failure`) e link alla pipeline; il link si apre solo dalla LAN.
 
 - **Segreti:** `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`, **gli stessi per le due pipeline** (senza `_TEST`), limitati all'evento `manual`. Devono esistere **prima** di lanciare una pipeline: con un segreto mancante Woodpecker non la compila e non parte nessuno step.
-- **Mai bloccante:** lo script esce sempre con 0, `curl` aspetta al massimo 10 secondi e gli step hanno `failure: ignore`. Se il messaggio non parte, il motivo è nel log dello step.
+- **Mai bloccante:** lo script esce sempre con 0, `curl` aspetta al massimo 10 secondi e gli step hanno `failure: ignore`. Se il messaggio non parte, il motivo è nel log dello step, con la descrizione dell'errore data da Telegram (per esempio `400: Bad Request: chat not found`: `TELEGRAM_CHAT_ID` sbagliato, o il bot non è nella chat).
 - **Il token non finisce nei log:** `curl` legge l'URL dallo standard input e i suoi messaggi d'errore sono scartati.
 - **Fine dopo un errore:** gli step di fine hanno `status: [success, failure]` e leggono `CI_PIPELINE_STATUS`. Se la pipeline viene uccisa (*killed*) o annullata, il messaggio di fine può non arrivare.
 
