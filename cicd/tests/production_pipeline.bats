@@ -367,6 +367,8 @@ POSTGRES_DB_APP_PASSWORD
 POSTGRES_DB_MIGRATIONS_PASSWORD
 SEQ_API_KEY
 SSH_KEY_DEPLOY
+TELEGRAM_BOT_TOKEN
+TELEGRAM_CHAT_ID
 TOKEN_ENCRYPTION_KEY
 EOF
   diff -u "$BATS_TEST_TMPDIR/created" "$BATS_TEST_TMPDIR/used"
@@ -398,7 +400,7 @@ EOF
   local file="$REPO_DIR/.woodpecker/production.yaml"
   grep -qx "  - event: manual" "$file"
   sed -n 's|^  - name: ||p' "$file" | tr '\n' ' ' > "$BATS_TEST_TMPDIR/steps"
-  [ "$(cat "$BATS_TEST_TMPDIR/steps")" = "postgres-test branch shellcheck bats backend-checks version frontend-build db-backup db-backup-store migrate db-privileges deploy-backend deploy-frontend build-apk release " ]
+  [ "$(cat "$BATS_TEST_TMPDIR/steps")" = "postgres-test branch notify-start shellcheck bats backend-checks version frontend-build db-backup db-backup-store migrate db-privileges deploy-backend deploy-frontend build-apk release notify-end notify-end-branch " ]
 }
 
 @test "woodpecker: the checks and the version run side by side, the database only after all of them" {
@@ -407,7 +409,7 @@ EOF
   # does not, as soon as one step uses it (F9-08)
   awk '/^  - name: / { name = $3 } /^    depends_on: / { sub(/^    depends_on: /, ""); print name " " $0 }' "$file"     > "$BATS_TEST_TMPDIR/graph"
   printf '%s
-'     'branch []'     'shellcheck [branch]'     'bats [branch]'     'backend-checks [branch]'     'version [branch]'     'frontend-build [version]'     'db-backup [shellcheck, bats, backend-checks, frontend-build]'     'db-backup-store [db-backup]'     'migrate [db-backup-store]'     'db-privileges [migrate]'     'deploy-backend [db-privileges]'     'deploy-frontend [deploy-backend]'     'build-apk [deploy-frontend]'     'release [build-apk]' > "$BATS_TEST_TMPDIR/expected"
+'     'branch []'     'notify-start [branch]'     'shellcheck [branch]'     'bats [branch]'     'backend-checks [branch]'     'version [branch]'     'frontend-build [version]'     'db-backup [shellcheck, bats, backend-checks, frontend-build]'     'db-backup-store [db-backup]'     'migrate [db-backup-store]'     'db-privileges [migrate]'     'deploy-backend [db-privileges]'     'deploy-frontend [deploy-backend]'     'build-apk [deploy-frontend]'     'release [build-apk]'     'notify-end [release]'     'notify-end-branch [deploy-frontend]' > "$BATS_TEST_TMPDIR/expected"
   diff -u "$BATS_TEST_TMPDIR/expected" "$BATS_TEST_TMPDIR/graph"
   # the frontend build waits for `version`, so `version` has no `when` of its
   # own: it skips by itself outside main (version.sh)

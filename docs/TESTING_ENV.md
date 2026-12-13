@@ -58,7 +58,7 @@ La guardia del primo step ([`guard-branch.sh`](../cicd/ci/guard-branch.sh)) rest
 | Login Google | client OAuth di produzione | un client OAuth Web **separato**, nello stesso progetto Google Cloud, con la stessa schermata di consenso (pubblicata) |
 | Database | `boardgame_hub`, vuoto alla nascita | `boardgame_hub_testing`: i dati della vecchia produzione |
 
-Gli step sono gli stessi: `branch`, `shellcheck`, `bats`, `backend-checks`, `frontend-build`, `db-backup`, `db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`. Dal F9-08 il testing li esegue come un grafo (`depends_on`): dopo `branch` i quattro controlli (`shellcheck`, `bats`, `backend-checks`, `frontend-build`) partono insieme, e `db-backup` parte solo quando sono passati tutti e quattro; da lì in poi uno dopo l'altro. Woodpecker fa partire subito ogni step senza `depends_on` appena uno lo usa, quindi ogni step lo dichiara; un test `bats` controlla il grafo. `backend-checks` installa le dipendenze con `uv` invece di `pip`. La produzione resta in sequenza finché il grafo non ha girato bene sul testing. Il backup prima delle migrazioni finisce in `/opt/boardgame-hub-test/backups/` (ultimi 5), come in produzione.
+Gli step sono gli stessi: `branch`, `notify-start`, `shellcheck`, `bats`, `backend-checks`, `frontend-build`, `db-backup`, `db-backup-store`, `migrate`, `db-privileges`, `deploy-backend`, `deploy-frontend`, `notify-end` (i due `notify-*` mandano le [notifiche Telegram](PRODUCTION.md#notifiche-telegram), senza mai bloccare la pipeline). Dal F9-08 il testing li esegue come un grafo (`depends_on`): dopo `branch` i quattro controlli (`shellcheck`, `bats`, `backend-checks`, `frontend-build`) partono insieme, e `db-backup` parte solo quando sono passati tutti e quattro; da lì in poi uno dopo l'altro. Woodpecker fa partire subito ogni step senza `depends_on` appena uno lo usa, quindi ogni step lo dichiara; un test `bats` controlla il grafo. `backend-checks` installa le dipendenze con `uv` invece di `pip`. La produzione resta in sequenza finché il grafo non ha girato bene sul testing. Il backup prima delle migrazioni finisce in `/opt/boardgame-hub-test/backups/` (ultimi 5), come in produzione.
 
 ### Niente email
 
@@ -80,7 +80,7 @@ Nel testing non si costruisce l'APK (decisione dell'utente, 2026-12-02). Per que
 
 ## Segreti di Woodpecker
 
-Tutti limitati all'evento `manual`, tutti con `_TEST`. Un test `bats` ([`testing_pipeline.bats`](../cicd/tests/testing_pipeline.bats)) controlla che la pipeline usi esattamente questi e nessun segreto di produzione.
+Tutti limitati all'evento `manual`, tutti con `_TEST` tranne i due di Telegram, condivisi con la produzione. Un test `bats` ([`testing_pipeline.bats`](../cicd/tests/testing_pipeline.bats)) controlla che la pipeline usi esattamente questi e nessun segreto di produzione.
 
 | Segreto | Usato da | Contenuto |
 |---|---|---|
@@ -91,6 +91,7 @@ Tutti limitati all'evento `manual`, tutti con `_TEST`. Un test `bats` ([`testing
 | `GOOGLE_CLIENT_ID_TEST`, `GOOGLE_CLIENT_SECRET_TEST` | `deploy-backend` (il client id anche in `frontend-build`) | client OAuth **Web** di testing |
 | `BGG_API_TOKEN_TEST` | `deploy-backend` | BoardGameGeek (può avere lo stesso valore di produzione) |
 | `SEQ_API_KEY_TEST` | `deploy-backend` | chiave di Seq con solo `Ingest`. Se manca, i log vanno solo alla console (avviso nel deploy) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | `notify-start`, `notify-end` | bot e chat delle notifiche ([`PRODUCTION.md`](PRODUCTION.md#notifiche-telegram)) |
 
 `TOKEN_ENCRYPTION_KEY_TEST` deve essere quella con cui sono stati cifrati i token Google già presenti in `boardgame_hub_testing`, **se** si vuole che quei token funzionino; altrimenti i token vanno ricreati rifacendo il login. Non è un problema per il resto dell'app.
 

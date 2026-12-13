@@ -50,6 +50,22 @@ steps:
     commands:
       - sh cicd/ci/guard-branch.sh
 
+  # Telegram (GH-25): best effort, never fails the run. In parallel with the
+  # checks, after the guard.
+  - name: notify-start
+    image: alpine:3.20
+    depends_on: [branch]
+    failure: ignore
+    environment:
+      ENV_LABEL: production
+      TELEGRAM_BOT_TOKEN:
+        from_secret: TELEGRAM_BOT_TOKEN
+      TELEGRAM_CHAT_ID:
+        from_secret: TELEGRAM_CHAT_ID
+    commands:
+      - apk add --no-cache bash curl git
+      - bash cicd/ci/notify-telegram.sh start
+
   # --- checks: nothing is touched yet ------------------------------------------
 
   - name: shellcheck
@@ -299,3 +315,42 @@ steps:
       - bash cicd/ci/github-release.sh
     when:
       - evaluate: 'CI_COMMIT_BRANCH == "main"'
+
+  # --- end -------------------------------------------------------------------------
+
+  # Success or failure (GH-25): status in `when` makes it run after a failed step
+  # too. Two steps, one of which runs: outside main `release` is filtered out, and
+  # depending on a filtered step is a compile error in Woodpecker.
+  - name: notify-end
+    image: alpine:3.20
+    depends_on: [release]
+    failure: ignore
+    environment:
+      ENV_LABEL: production
+      TELEGRAM_BOT_TOKEN:
+        from_secret: TELEGRAM_BOT_TOKEN
+      TELEGRAM_CHAT_ID:
+        from_secret: TELEGRAM_CHAT_ID
+    commands:
+      - apk add --no-cache bash curl git
+      - bash cicd/ci/notify-telegram.sh end
+    when:
+      - evaluate: 'CI_COMMIT_BRANCH == "main"'
+        status: [success, failure]
+
+  - name: notify-end-branch
+    image: alpine:3.20
+    depends_on: [deploy-frontend]
+    failure: ignore
+    environment:
+      ENV_LABEL: production
+      TELEGRAM_BOT_TOKEN:
+        from_secret: TELEGRAM_BOT_TOKEN
+      TELEGRAM_CHAT_ID:
+        from_secret: TELEGRAM_CHAT_ID
+    commands:
+      - apk add --no-cache bash curl git
+      - bash cicd/ci/notify-telegram.sh end
+    when:
+      - evaluate: 'CI_COMMIT_BRANCH != "main"'
+        status: [success, failure]

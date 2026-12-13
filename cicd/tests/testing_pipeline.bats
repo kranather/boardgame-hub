@@ -169,7 +169,7 @@ testing_step_env() {
 @test "testing pipeline: manual only, and the steps in the safe order, without version, APK or release" {
   grep -qx "  - event: manual" "$YAML"
   sed -n 's|^  - name: ||p' "$YAML" | tr '\n' ' ' > "$BATS_TEST_TMPDIR/steps"
-  [ "$(cat "$BATS_TEST_TMPDIR/steps")" = "postgres-test branch shellcheck bats backend-checks frontend-build db-backup db-backup-store migrate db-privileges deploy-backend deploy-frontend " ]
+  [ "$(cat "$BATS_TEST_TMPDIR/steps")" = "postgres-test branch notify-start shellcheck bats backend-checks frontend-build db-backup db-backup-store migrate db-privileges deploy-backend deploy-frontend notify-end " ]
   if grep -qiE 'GITHUB_TOKEN|ANDROID_|version\.sh|github-release' "$YAML"; then
     echo "testing publishes versions, tags or releases"; return 1
   fi
@@ -182,6 +182,7 @@ testing_step_env() {
     > "$BATS_TEST_TMPDIR/graph"
   printf '%s\n' \
     'branch []' \
+    'notify-start [branch]' \
     'shellcheck [branch]' \
     'bats [branch]' \
     'backend-checks [branch]' \
@@ -191,13 +192,15 @@ testing_step_env() {
     'migrate [db-backup-store]' \
     'db-privileges [migrate]' \
     'deploy-backend [db-privileges]' \
-    'deploy-frontend [deploy-backend]' > "$BATS_TEST_TMPDIR/expected"
+    'deploy-frontend [deploy-backend]' \
+    'notify-end [deploy-frontend]' > "$BATS_TEST_TMPDIR/expected"
   diff -u "$BATS_TEST_TMPDIR/expected" "$BATS_TEST_TMPDIR/graph"
 }
 
-@test "testing pipeline: every secret ends in _TEST, and they are exactly those created" {
+@test "testing pipeline: every secret but the Telegram ones ends in _TEST, and they are exactly those created" {
   sed -n 's|^ *from_secret: *||p' "$YAML" | sort -u > "$BATS_TEST_TMPDIR/used"
-  if grep -v '_TEST$' "$BATS_TEST_TMPDIR/used"; then echo "a secret without _TEST"; return 1; fi
+  # one bot and one chat for both environments (GH-25)
+  if grep -v -e '_TEST$' -e '^TELEGRAM_' "$BATS_TEST_TMPDIR/used"; then echo "a secret without _TEST"; return 1; fi
   sort > "$BATS_TEST_TMPDIR/created" <<'EOF'
 BGG_API_TOKEN_TEST
 GOOGLE_CLIENT_ID_TEST
@@ -207,6 +210,8 @@ POSTGRES_DB_APP_PASSWORD_TEST
 POSTGRES_DB_MIGRATIONS_PASSWORD_TEST
 SEQ_API_KEY_TEST
 SSH_KEY_DEPLOY_TEST
+TELEGRAM_BOT_TOKEN
+TELEGRAM_CHAT_ID
 TOKEN_ENCRYPTION_KEY_TEST
 EOF
   diff -u "$BATS_TEST_TMPDIR/created" "$BATS_TEST_TMPDIR/used"
