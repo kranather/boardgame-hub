@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useState, useEffect, type ReactNode } from 'react';
-import type { AppNotification, GameSession, PlayGroup } from '../lib/types';
+import type { GameSession, PlayGroup } from '../lib/types';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
@@ -17,20 +17,17 @@ export const DashboardPage = () => {
   const { user, api } = useAuth();
   const [sessions, setSessions] = useState<GameSession[]>([]);
   const [groups, setGroups] = useState<PlayGroup[]>([]);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [sessionsRes, groupsRes, notificationsRes] = await Promise.all([
+        const [sessionsRes, groupsRes] = await Promise.all([
           api().get('/gamesessions?include_closed=false'),
           api().get('/playgroups'),
-          api().get('/notifications?unread_only=true'),
         ]);
         setSessions(sessionsRes.data.slice(0, 5));
         setGroups(groupsRes.data);
-        setNotifications(notificationsRes.data.slice(0, 5));
       } catch (error) {
         console.error('Failed to fetch dashboard data:', error);
       } finally {
@@ -68,7 +65,7 @@ export const DashboardPage = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <StatCard 
           icon={<Users className="h-5 w-5" />}
           title={t('groups.title')}
@@ -82,13 +79,6 @@ export const DashboardPage = () => {
           value={sessions.filter(s => s.status !== 'closed' && s.status !== 'cancelled').length}
           description={t('dashboard.statSessions')}
           linkTo="/sessions"
-        />
-        <StatCard 
-          icon={<Dice6 className="h-5 w-5" />}
-          title={t('notifications.title')}
-          value={notifications.length}
-          description="Unread messages"
-          linkTo="/notifications"
         />
       </div>
 
